@@ -1,4 +1,4 @@
-Build 3 of Decentral IA adds signing, contacts, filters, chat location and private map notes. No radio needed for this test.
+Build 4 of Decentral IA adds search, a distance filter and lists for reports on the same spot, on top of build 3. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -8,5 +8,8 @@ Build 3 of Decentral IA adds signing, contacts, filters, chat location and priva
 6. Filters button on the map: hide a category, try "Only signed by me and my contacts", then check History in Reports.
 7. Press and hold the map to add a note. Edit it, then delete it.
 8. Stop the test mesh, send a signed report, then start it again with the desktop connected first.
+9. Send two reports from the same place. Tap the pin with the number and open each one.
+10. Reports tab: pull down and search for a word.
+11. Filters: keep only reports within 1 mile, then measure from a different part of the map.
 
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.
