@@ -1,6 +1,8 @@
 """Run after npm run build from the desktop directory."""
 
 import sys
+import shutil
+from pathlib import Path
 from PyInstaller.__main__ import run
 
 args = [
@@ -18,8 +20,10 @@ args = [
     "meshtastic",
     "--copy-metadata",
     "meshtastic",
-    "--hidden-import",
+    "--collect-submodules",
     "bleak",
+    "--add-data",
+    "LICENSE:.",
     "--hidden-import",
     "uvicorn.logging",
     "--hidden-import",
@@ -36,7 +40,6 @@ if sys.platform == "darwin":
 run(args + ["run.py"])
 if sys.platform == "darwin":
     import plistlib, subprocess
-    from pathlib import Path
 
     app = Path("dist/Decentral IA.app")
     path = app / "Contents/Info.plist"
@@ -49,4 +52,16 @@ if sys.platform == "darwin":
     path.write_bytes(plistlib.dumps(info))
     subprocess.run(
         ["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True
+    )
+elif sys.platform in ("win32", "linux"):
+    windows = sys.platform == "win32"
+    target = "Windows" if windows else "Linux"
+    bundle = Path("dist/Decentral IA")
+    for name in ("README.md", "INTEROP.md", "LICENSE"):
+        shutil.copy2(name, bundle)
+    shutil.make_archive(
+        f"dist/Decentral-IA-{target}-x64",
+        "zip" if windows else "gztar",
+        root_dir="dist",
+        base_dir=bundle.name,
     )

@@ -13,12 +13,16 @@ from station.protocol import distance, interpret
 from station.radio import Radio
 from station.store import Store
 
+shared = Path(__file__).resolve().parents[2] / "docs/message-format/examples.json"
 fixture = Path(
     os.environ.get(
-        "DIA_EXAMPLES", Path(__file__).parent / "message-format/examples.json"
+        "DIA_EXAMPLES",
+        shared
+        if shared.is_file()
+        else Path(__file__).parent / "message-format/examples.json",
     )
 )
-examples = json.loads(fixture.read_text())
+examples = json.loads(fixture.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("case", examples, ids=[s["text"] for s in examples])

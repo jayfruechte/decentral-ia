@@ -1,6 +1,8 @@
 import argparse
 import hashlib
 import socket
+import sys
+import webbrowser
 import threading
 from pathlib import Path
 import time
@@ -43,12 +45,16 @@ def main():
     sock = socket.socket()
     sock.bind(("127.0.0.1", args.port))
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+    if sys.stdout is None:
+        # Windowed Windows builds have no console, including for radio library logs.
+        import os
+
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     print(url, flush=True)
     server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False))
     if args.browser:
         server.run(sockets=[sock])
         return
-    import webview
 
     t = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     t.start()
@@ -56,6 +62,21 @@ def main():
         if not t.is_alive():
             raise SystemExit("Cannot start station")
         time.sleep(0.02)
+    if sys.platform.startswith("linux"):
+        # System browsers support WebGL 2 without bundling a distro-specific GTK stack.
+        try:
+            webbrowser.open(url)
+            while t.is_alive():
+                t.join(0.5)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.should_exit = True
+            t.join(3)
+        return
+
+    import webview
+
     webview.create_window(
         "Decentral IA", url, width=1400, height=890, min_size=(960, 650)
     )

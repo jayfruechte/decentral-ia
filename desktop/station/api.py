@@ -1,7 +1,7 @@
 import mimetypes
 import time
 
-mimetypes.add_type("text/javascript", ".mjs")
+
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -13,6 +13,11 @@ from pydantic import BaseModel
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
+
+# Windows may register JavaScript as text/plain, breaking module loading.
+for suffix in (".js", ".mjs"):
+    mimetypes.add_type("text/javascript", suffix)
+mimetypes.add_type("text/css", ".css")
 
 SAMPLES = [
     "#WEATHER 41.6102,-93.6475 | Strong winds near Drake",

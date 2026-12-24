@@ -155,6 +155,9 @@ export function Atlas({
         attributionControl: false,
         dragRotate: false,
       });
+      m.once("idle", () => {
+        m.getCanvas().dataset.ready = "true";
+      });
       m.on("click", (e) => click.current(e.lngLat.lng, e.lngLat.lat));
       m.on("error", (e) => {
         console.error(e.error);

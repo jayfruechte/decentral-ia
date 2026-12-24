@@ -1,4 +1,6 @@
 import sys
+import tempfile
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -13,10 +15,11 @@ with sync_playwright() as p:
         "console",
         lambda m: print(m.text[:220]) if m.type in ("error", "warning") else None,
     )
-    page.set_default_timeout(5000)
+    page.set_default_timeout(20000)
     page.goto(sys.argv[1])
-    page.wait_for_timeout(3200)
-    page.screenshot(path="/tmp/decentral-ia-ui.png")
+    page.locator('canvas[data-ready="true"]').wait_for()
+    page.locator(".pin").first.wait_for()
+    page.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-ui.png")
     assert not page.locator(".maperror").count()
     page.get_by_text("Smoke reported near intersection").click()
     page.get_by_text("Verify", exact=True).click()
