@@ -59,7 +59,10 @@ final class NetworkRadio: RadioLink {
     /// Connects to the saved radio. Also called when the app comes back to the screen.
     func start() {
         guard saved != nil else { return }
-        if let connection, connection.state == .ready { return }
+        switch connection?.state {
+        case .setup, .preparing, .ready: return // already there, or on the way
+        default: break
+        }
         open(again: connection != nil)
     }
 

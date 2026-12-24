@@ -59,6 +59,7 @@ struct ComposeReport: View {
                 Picker("Category", selection: $category) {
                     ForEach(Compose.categories, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }
+                .pickerStyle(.navigationLink) // room for long names at large text sizes
                 TextField("What's happening? Keep it short.", text: $description, axis: .vertical).lineLimit(2...5)
             }
             Section("Location") {

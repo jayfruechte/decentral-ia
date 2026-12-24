@@ -15,7 +15,9 @@ struct OutgoingRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.text)
                 HStack(alignment: .firstTextBaseline) {
-                    Label(stale ? "Not sent" : item.state.label, systemImage: symbol(stale: stale))
+                    // One that was never handed over is plainly "not sent". An uncertain one may have gone.
+                    Label(stale && item.state == .waiting ? "Not sent" : item.state.label,
+                          systemImage: symbol(stale: stale && item.state == .waiting))
                     Spacer()
                     Text(item.createdAt, format: .dateTime.hour().minute())
                 }

@@ -5,6 +5,7 @@ struct ChatScreen: View {
     @State private var draft = ""
     @State private var confirmingPublic = false
     @State private var error: String?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private enum Entry: Identifiable {
         case heard(HeardMessage), mine(Outgoing)
@@ -31,29 +32,33 @@ struct ChatScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let problem = model.problem {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
-                ForEach(entries) { entry in
-                    switch entry {
-                    case .heard(let message):
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(message.senderName).font(.subheadline.bold())
-                                Spacer()
-                                Text(message.at, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+            ScrollViewReader { scroll in
+                List {
+                    if let problem = model.problem {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    }
+                    ForEach(entries) { entry in
+                        switch entry {
+                        case .heard(let message):
+                            VStack(alignment: .leading, spacing: 3) {
+                                heading {
+                                    Text(message.senderName).font(.subheadline.bold())
+                                    if !textSize.isAccessibilitySize { Spacer() }
+                                    Text(message.at, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Text(message.text)
                             }
-                            Text(message.text)
-                        }
-                        .accessibilityElement(children: .combine)
-                    case .mine(let item):
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.channel == model.channel?.title ? "You" : "You, on \(item.channel)").font(.subheadline.bold())
-                            OutgoingRow(item: item)
+                            .accessibilityElement(children: .combine)
+                        case .mine(let item):
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.channel == model.channel?.title ? "You" : "You, on \(item.channel)").font(.subheadline.bold())
+                                OutgoingRow(item: item)
+                            }
                         }
                     }
                 }
+                .onAppear { scroll.scrollTo(entries.last?.id, anchor: .bottom) }
+                .onChange(of: entries.last?.id) { _, last in scroll.scrollTo(last, anchor: .bottom) }
             }
             .listStyle(.plain)
             .defaultScrollAnchor(.bottom)
@@ -74,9 +79,15 @@ struct ChatScreen: View {
         }
     }
 
+    /// Side by side normally, stacked when the text is very large.
+    private var heading: AnyLayout {
+        textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+    }
+
     private var composer: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .bottom) {
+            let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing)) : AnyLayout(HStackLayout(alignment: .bottom))
+            row {
                 TextField("Message", text: $draft, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
                 Button("Send") { send() }.buttonStyle(.borderedProminent)
                     .disabled(model.channel == nil || Compose.oneLine(draft).isEmpty || Compose.bytes(Compose.oneLine(draft)) > Compose.maxBytes)
