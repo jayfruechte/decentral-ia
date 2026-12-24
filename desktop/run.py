@@ -24,6 +24,13 @@ def main():
         action="store_true",
         help="iPhone simulator drill via loopback on channel 1",
     )
+    group.add_argument(
+        "--phone-drill",
+        nargs="?",
+        const="auto",
+        metavar="PRIVATE_IP",
+        help="Host an unencrypted temporary test mesh for a phone on trusted Wi-Fi",
+    )
     group.add_argument("--radio", help="usb:/dev/... or ble:address or tcp:hostname")
     p.add_argument("--channel", type=int, choices=range(8), default=0)
     p.add_argument(
@@ -36,6 +43,12 @@ def main():
     )
     p.add_argument("--port", type=int, default=0)
     args = p.parse_args()
+    drill = None
+    if args.phone_drill:
+        from station.drill import PhoneDrill
+
+        drill = PhoneDrill(args.phone_drill)
+        args.test_mesh = True
     root = Path.home() / ".decentral-ia"
     if not args.demo and not args.test_mesh:
         root.mkdir(mode=0o700, exist_ok=True)
@@ -43,7 +56,12 @@ def main():
         f"{args.workspace}/{args.radio}/{args.channel}".encode()
     ).hexdigest()[:16]
     app = make_app(
-        root / (name + ".sqlite"), args.radio, args.channel, args.demo, args.test_mesh
+        root / (name + ".sqlite"),
+        args.radio,
+        args.channel,
+        args.demo,
+        args.test_mesh,
+        drill,
     )
     sock = socket.socket()
     sock.bind(("127.0.0.1", args.port))

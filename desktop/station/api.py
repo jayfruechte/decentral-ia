@@ -30,6 +30,15 @@ SAMPLES = [
 class Message(BaseModel):
     text: str
     transmit: bool = False
+    signed: bool = False
+
+
+class ContactAction(BaseModel):
+    action: str
+    name: str = ""
+    password: str = ""
+    pk: str = ""
+    code: str = ""
 
 
 class Change(BaseModel):
@@ -38,11 +47,15 @@ class Change(BaseModel):
     lat: float | None = None
 
 
-def make_app(path, uri=None, channel=0, demo=False, test_mesh=False):
+def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None):
     if test_mesh:
         if demo or uri:
             raise ValueError("Test mesh requires an isolated workspace")
-        path, uri, channel = ":memory:", "tcp:127.0.0.1", 1
+        path, uri, channel = (
+            ":memory:",
+            "tcp:" + (drill.host if drill else "127.0.0.1"),
+            1,
+        )
     store = Store(":memory:" if demo else path)
     if demo:
         if uri:
@@ -97,7 +110,16 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False):
             "demo": demo,
             "radio": bool(uri),
             "testMesh": test_mesh,
+            "phone": f"{drill.host} · {drill.count()} peers" if drill else "",
         }
+
+    @app.post("/api/contacts")
+    def contacts(m: ContactAction):
+        with store.lock, store.db:
+            try:
+                return store.contacts.act(**m.model_dump())
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/resolve")
     def resolve(m: Message):
@@ -133,7 +155,9 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False):
         if reading.kind == "SOS":
             raise HTTPException(400, "SOS is unavailable. This app cannot summon help.")
         try:
-            return store.add(m.text, "You", delivery="Queued" if m.transmit else "")
+            return store.add(
+                m.text, "You", signed=m.signed, delivery="Queued" if m.transmit else ""
+            )
         except ValueError as e:
             raise HTTPException(400, str(e))
 

@@ -58,27 +58,51 @@ def mesh_drill(command, mesh):
                 raise RuntimeError(state["status"])
             stations.append((proc, url))
 
+        def contact(index, **payload):
+            req = Request(
+                stations[index][1] + "contacts",
+                data=json.dumps(payload).encode(),
+                headers={"Content-Type": "application/json", "X-Decentral": "1"},
+            )
+            with urlopen(req, timeout=10) as res:
+                return json.load(res)
+
+        identity = contact(
+            0, action="create", name="Demo", password=os.urandom(18).hex()
+        )
+        peer = contact(1, action="preview", code=identity["code"])
+        contact(1, action="confirm", code=identity["code"], pk=peer["pk"])
         for sender, receiver in [(0, 1), (1, 0)]:
             text = f"#SUPPLIES 41.58638,-93.67435 | Café drill {sender}"
             req = Request(
                 stations[sender][1] + "messages",
-                data=json.dumps({"text": text, "transmit": True}).encode(),
+                data=json.dumps(
+                    {"text": text, "transmit": True, "signed": sender == 0}
+                ).encode(),
                 headers={"Content-Type": "application/json", "X-Decentral": "1"},
             )
             with urlopen(req, timeout=5) as response:
                 assert response.status == 200
             proc, url = stations[receiver]
-            for _ in range(60):
+            for _ in range(100):
                 received = [
                     r
                     for r in wait_ready(proc, url + "state")["entries"]
-                    if r["origin"] == "Mesh" and r["body"] == text
+                    if r["origin"] == "Mesh" and r["body"].startswith(text)
                 ]
                 if received:
                     (report,) = received
-                    assert (
-                        report["source"] == "Unsigned" and report["status"] == "Pending"
-                    )
+                    assert report["status"] == "Pending"
+                    if sender == 0:
+                        if report["source"] != "App-signed":
+                            time.sleep(0.25)
+                            continue
+                        assert (
+                            report["callsign"] == "Demo"
+                            and report["signer"] == peer["pk"]
+                        )
+                    else:
+                        assert report["source"] == "Unsigned" and report["body"] == text
                     assert (report["lat"], report["lon"]) == (41.58638, -93.67435)
                     break
                 time.sleep(0.25)

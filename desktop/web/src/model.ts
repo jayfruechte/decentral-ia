@@ -27,6 +27,11 @@ export type Entry = {
   created: number;
   delivery: string;
   source: string;
+  signer?: string;
+  callsign?: string;
+  revoked?: number;
+  observed?: number;
+  phase?: number;
   note: string;
 };
 export type State = {
@@ -35,6 +40,7 @@ export type State = {
   radio: boolean;
   demo: boolean;
   testMesh: boolean;
+  phone?: string;
   channel: number;
 };
 export const types: Record<

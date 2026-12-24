@@ -19,10 +19,12 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import { api, category, clock, types, type Entry, type State } from "./model";
+import { Contacts, displayKey } from "./Contacts";
 import { Atlas } from "./Atlas";
 import "./style.css";
 
 function App() {
+  const [signing, sign] = useState(false);
   const [data, set] = useState<State>({
     entries: [],
     status: "Starting",
@@ -146,9 +148,10 @@ function App() {
       (match?.point || place.trim() || "NOLOC") +
       (note.trim() ? " | " + note.trim() : "")
     : chat.trim();
-  const size = new TextEncoder().encode(text).length;
+  const signed = compose && signing;
+  const size = new TextEncoder().encode(text).length + (signed ? 38 : 0);
   const submit = () =>
-    request("messages", { text, transmit }, () => {
+    request("messages", { text, transmit, signed }, () => {
       if (compose) {
         write("");
         locate("");
@@ -182,7 +185,9 @@ function App() {
       </div>
       <button
         className="primary wide"
-        disabled={busy || !text || size > 165 || !!(transmit && unresolved)}
+        disabled={
+          busy || !text || size > 165 || !!((transmit || signed) && unresolved)
+        }
         onClick={submit}
       >
         <Send size={16} />
@@ -209,6 +214,7 @@ function App() {
           <strong className="drill">TEST MESH · UNENCRYPTED</strong>
         )}
         {data.demo && <strong className="drill">DRILL · SIMULATED</strong>}
+        <Contacts temporary={data.demo || data.testMesh} onChange={sign} />
         <span className="connection">
           <Radio size={17} />
           {data.status}
@@ -298,6 +304,11 @@ function App() {
               </label>
               {match?.note && <p className="warning">{match.note}</p>}
               <div className="preview">{text}</div>
+              <p>
+                {signed
+                  ? "Signing on · includes 38 bytes for the report ID."
+                  : "Unsigned · unlock signing in Contacts."}
+              </p>
               {controls}
             </div>
           ) : selected ? (
@@ -309,6 +320,21 @@ function App() {
               <h2>{category(selected.kind).label}</h2>
               <span className="badge">{selected.status}</span>{" "}
               <span className="badge">{selected.source}</span>
+              {selected.signer && (
+                <>
+                  <p>
+                    {selected.revoked
+                      ? "Revoked key"
+                      : selected.callsign ||
+                        (selected.origin === "You"
+                          ? "Your signature"
+                          : "Unknown signer")}{" "}
+                    · observed{" "}
+                    {new Date(selected.observed! * 1000).toLocaleString()}
+                  </p>
+                  <code>{displayKey(selected.signer)}</code>
+                </>
+              )}
               {selected.note && <p className="warning">{selected.note}</p>}
               <h3>{selected.detail || selected.location}</h3>
               <p>
@@ -419,6 +445,9 @@ function App() {
                     <article key={r.id}>
                       <b>{r.origin}</b> · {clock(r.created)}
                       <p>{r.body}</p>
+                      {r.phase === 1 && r.delivery !== "Handed to radio"
+                        ? "Signature · "
+                        : ""}
                       {r.delivery}
                       {tab === "Outbox" && (
                         <div className="actions">
@@ -483,11 +512,13 @@ function App() {
           <footer>
             <span className="led" />{" "}
             {data.testMesh
-              ? "Local simulator · changes reset on exit"
+              ? data.phone
+                ? "Wi-Fi " + data.phone
+                : "Local simulator · resets on exit"
               : data.demo
                 ? "Demo · changes reset on exit"
                 : data.radio
-                  ? "Unsigned text · channel " + data.channel
+                  ? "Private radio · channel " + data.channel
                   : "Local workspace · no radio"}
             <button title="Station details" onClick={() => change("Station")}>
               <ArrowUpRight size={16} />
@@ -517,9 +548,17 @@ function App() {
               OpenStreetMap data, 23 Dec 2026 · ODbL
             </p>
             <p>
+              {data.phone && (
+                <>
+                  iPhone Radio → Wi-Fi → {data.phone}. Choose Test Mesh. Keep
+                  the app open. Anyone on this network can read or inject drill
+                  messages. Close this station to stop.
+                  <br />
+                </>
+              )}
               Start with --radio usb:PORT, ble:ADDRESS or tcp:HOST and --channel
-              INDEX to use a configured private channel. All outgoing messages
-              are unsigned. This build cannot summon help.
+              INDEX to use a configured private channel. Unlock Contacts to sign
+              new reports. Chat stays unsigned. This build cannot summon help.
             </p>
           </div>
         )}

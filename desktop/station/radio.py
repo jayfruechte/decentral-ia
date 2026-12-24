@@ -4,6 +4,7 @@ from collections import deque
 from threading import Event, RLock, Thread
 
 from google.protobuf.unknown_fields import UnknownFieldSet
+from .signing import PORT
 
 
 def radio_signed(packet):
@@ -91,6 +92,9 @@ class Radio:
             return
         now = time.time()
         heard = timestamp(packet.get("rxTime"), now)
+        if d.get("portnum") in ("PRIVATE_APP", PORT):
+            self.store.companion(sender, d.get("payload"))
+            return
         if d.get("portnum") == "POSITION_APP":
             pos = d.get("position", {})
             bits = pos.get("precisionBits", 0)
@@ -172,8 +176,12 @@ class Radio:
                 while not self.stop.wait(0.5) and not self.lost.is_set():
                     if time.monotonic() >= next_send:
                         if self.store.dispatch(
-                            lambda text, device=device: device.sendText(
-                                text, channelIndex=self.channel
+                            lambda text, device=device: (
+                                device.sendData(
+                                    text, portNum=PORT, channelIndex=self.channel
+                                )
+                                if isinstance(text, bytes)
+                                else device.sendText(text, channelIndex=self.channel)
                             )
                         ):
                             next_send = time.monotonic() + 10

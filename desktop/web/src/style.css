@@ -419,3 +419,73 @@ textarea {
   max-width: 420px;
   z-index: 3;
 }
+.contactToggle {
+  color: #eafffa;
+  background: #214451;
+  white-space: nowrap;
+}
+.contacts {
+  width: min(780px, 94vw);
+  max-height: 85vh;
+  border: 0;
+  padding: 26px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.contacts::backdrop {
+  background: #08283599;
+}
+.contacts h2 {
+  margin: 0;
+}
+.contactGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+}
+.contactGrid > div {
+  min-width: 0;
+}
+.contacts img {
+  display: block;
+  max-width: 100%;
+}
+.contacts code,
+.form code {
+  display: block;
+  overflow-wrap: anywhere;
+  background: #edf4f4;
+  padding: 9px;
+  border-radius: 6px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+.contacts input,
+.contacts textarea {
+  width: 100%;
+  display: block;
+  margin: 10px 0;
+  border: 1px solid #cbd7d9;
+  border-radius: 6px;
+  padding: 9px;
+}
+.contacts summary {
+  cursor: pointer;
+  margin: 12px 0;
+}
+.contacts .warning {
+  position: sticky;
+  bottom: 0;
+  background: #ffedcd;
+  padding: 8px;
+}
+@media (max-width: 1150px) {
+  header .station {
+    display: none;
+  }
+  header {
+    gap: 10px;
+  }
+}

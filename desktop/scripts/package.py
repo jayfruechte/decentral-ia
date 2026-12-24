@@ -7,6 +7,10 @@ from PyInstaller.__main__ import run
 
 args = [
     "--noconfirm",
+    "--paths",
+    "../tools/testmesh",
+    "--hidden-import",
+    "testmesh",
     "--windowed",
     "--name",
     "Decentral IA",

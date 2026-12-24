@@ -45,5 +45,26 @@ with sync_playwright() as p:
     report.click()
     page.get_by_text("Restore", exact=True).click()
     report.get_by_text("Pending", exact=True).wait_for()
+    import base64
+    import secrets
+
+    page.get_by_role("button", name="Contacts", exact=True).click()
+    page.get_by_placeholder("Callsign").fill("Demo")
+    page.get_by_placeholder("Passphrase", exact=False).fill(secrets.token_hex(16))
+    page.get_by_role("button", name="Create identity").click()
+    img = page.get_by_alt_text("Your signed contact QR")
+    img.wait_for()
+    png = base64.b64decode(img.get_attribute("src").split(",")[1])
+    page.get_by_label("Contact QR image").set_input_files(
+        {"name": "test.png", "mimeType": "image/png", "buffer": png}
+    )
+    page.get_by_text("Demo · Valid signature").wait_for()
+    page.get_by_role("button", name="Close contacts").click()
+    page.get_by_role("button", name="New report").click()
+    page.get_by_placeholder("What did you observe?").fill("Signed drill")
+    page.get_by_text("Add to drill").click()
+    page.locator("button.item").filter(has_text="Signed drill").get_by_text(
+        "App-signed", exact=False
+    ).wait_for()
     print("UI drill passed")
     browser.close()
