@@ -32,36 +32,24 @@ struct ChatScreen: View {
 
     var body: some View {
         NavigationStack {
+            // A plain scroll view: a List doesn't stay at the newest message when the text is very large.
             ScrollViewReader { scroll in
-                List {
-                    if let problem = model.problem {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                    }
-                    ForEach(entries) { entry in
-                        switch entry {
-                        case .heard(let message):
-                            VStack(alignment: .leading, spacing: 3) {
-                                heading {
-                                    Text(message.senderName).font(.subheadline.bold())
-                                    if !textSize.isAccessibilitySize { Spacer() }
-                                    Text(message.at, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Text(message.text)
-                            }
-                            .accessibilityElement(children: .combine)
-                        case .mine(let item):
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item.channel == model.channel?.title ? "You" : "You, on \(item.channel)").font(.subheadline.bold())
-                                OutgoingRow(item: item)
-                            }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let problem = model.problem {
+                            Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                         }
+                        ForEach(entries) { entry in
+                            row(entry).id(entry.id)
+                            Divider()
+                        }
+                        Color.clear.frame(height: 1).id(Self.end)
                     }
+                    .padding(.horizontal).padding(.top, 8)
                 }
-                .onAppear { scroll.scrollTo(entries.last?.id, anchor: .bottom) }
-                .onChange(of: entries.last?.id) { _, last in scroll.scrollTo(last, anchor: .bottom) }
+                .defaultScrollAnchor(.bottom)
+                .onChange(of: entries.last?.id) { scroll.scrollTo(Self.end, anchor: .bottom) }
             }
-            .listStyle(.plain)
-            .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay {
                 if entries.isEmpty {
@@ -76,6 +64,29 @@ struct ChatScreen: View {
                                 isPresented: $confirmingPublic, titleVisibility: .visible) {
                 Button("Send on the public channel") { send(publicConfirmed: true) }
             }
+        }
+    }
+
+    private static let end = "end"
+
+    @ViewBuilder private func row(_ entry: Entry) -> some View {
+        switch entry {
+        case .heard(let message):
+            VStack(alignment: .leading, spacing: 3) {
+                heading {
+                    Text(message.senderName).font(.subheadline.bold())
+                    if !textSize.isAccessibilitySize { Spacer() }
+                    Text(message.at, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+                }
+                Text(message.text)
+            }
+            .accessibilityElement(children: .combine)
+        case .mine(let item):
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.channel == model.channel?.title ? "You" : "You, on \(item.channel)").font(.subheadline.bold())
+                OutgoingRow(item: item)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
