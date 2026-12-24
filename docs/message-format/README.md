@@ -1,0 +1,36 @@
+# Decentral IA message format
+
+Draft 1. Licensed under Apache 2.0.
+
+## Reports
+A report is a plain text message on a shared channel, so people can read and type it in any client.
+
+    #TAG place description
+
+**Tag.** Letters, digits, `_` or `-`, any case. Known tags: `FIRE` `ROAD` `POWER` `FLOOD` `WEATHER` `MEDICAL` `HAZARD` `WATER` `SHELTER` `SUPPLIES` `COMMS` `INFO`. A receiver keeps an unknown tag as written.
+
+**Place.** One of:
+
+| Form | Example |
+|---|---|
+| Latitude, longitude, with at least two decimals | `41.600,-93.625` |
+| Two crossing streets joined by `&`, `/`, `@`, `+`, `and` or `at` | `6th & University` |
+| `HERE`, first after the tag: the sender's own position, sent separately by the radio | `HERE` |
+| `NOLOC`: the sender chose not to share a place | `NOLOC` |
+
+**Details.** ` | ` (space, bar, space) may separate the place from the details. Software should send it; people can leave it out.
+
+**What a receiver does**
+- Known tag with any text after it: a report. If the place isn't clear, a person must review it. The receiver must not guess.
+- Unknown tag: a report only if the place is a coordinate, crossing or `HERE`, or the message contains ` | `.
+- A tag with nothing after it, or a tag later in the message: ordinary chat.
+- `#SOS`, even alone: shown prominently as an unverified distress message.
+- `HERE` is used only if the sender's position is recent and exact. This app allows 60 seconds and 100 meters.
+- One transmission is identified by sending radio and packet number, and counted once.
+
+Software that sends reports should use coordinates, not `HERE`.
+
+[examples.json](examples.json) lists messages and how to read them. Every implementation should pass it.
+
+## Signatures (planned, not implemented)
+A small signed companion message will follow each report sent from an app. Until it arrives and is checked, the report is Unsigned. The layout will be added here once sizes have been measured on real radios.

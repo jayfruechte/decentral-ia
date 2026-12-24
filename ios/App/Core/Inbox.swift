@@ -1,0 +1,109 @@
+import Foundation
+
+/// Turns what the radio hears into saved messages and reports. No screens or Bluetooth in here.
+final class Inbox {
+    /// A position older than this can't answer "here".
+    static let maxPositionAge: TimeInterval = 60
+    /// Neither can one vaguer than this many meters.
+    static let maxUncertainty = 100.0
+
+    private let store: Store
+    private let parser: ReportParser
+    private let home: HomeArea
+    private var positions: [UInt32: (position: NodePosition, at: Date)] = [:]
+
+    init(store: Store, streets: StreetIndex?, home: HomeArea = .desMoines) {
+        self.store = store
+        self.home = home
+        parser = ReportParser(streets: streets)
+    }
+
+    /// Handles one packet heard on `channel`. True if the reports changed.
+    func receive(_ packet: MeshPacket, channel: RadioChannel?, now: Date = Date()) throws -> Bool {
+        let heardAt = Self.date(packet.receivedAt, now: now) ?? now
+        switch packet.port {
+        case MeshPacket.Port.position:
+            guard let position = try NodePosition(packet.payload) else { return false }
+            return try note(position, from: packet.from, at: Self.date(position.time, now: now) ?? heardAt)
+        case MeshPacket.Port.nodeInfo:
+            var node = NodeInfo()
+            try node.readUser(packet.payload)
+            try store.rename(packet.from, long: node.longName, short: node.shortName)
+            return !node.longName.isEmpty
+        default:
+            guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast,
+                  let text = packet.text else { return false }
+            return try receive(text, packet: packet, channel: channel, heardAt: heardAt)
+        }
+    }
+
+    /// What the radio already knew about another radio when we connected.
+    func receive(_ node: NodeInfo, now: Date = Date()) throws {
+        try store.rename(node.number, long: node.longName, short: node.shortName)
+        if let position = node.position, let at = Self.date(position.time, now: now) {
+            _ = try note(position, from: node.number, at: at)
+        }
+    }
+
+    private func receive(_ text: String, packet: MeshPacket, channel: RadioChannel, heardAt: Date) throws -> Bool {
+        var changed = false
+        // One transaction, so a crash can't save the message but lose its report.
+        try store.transaction {
+            guard try store.save(from: packet.from, packet: packet.id, channel: channel.title, text: text,
+                                 at: heardAt, radioSigned: packet.radioSigned),
+                  let parsed = parser.parse(text) else { return }
+            let (place, note) = placement(for: parsed.location, from: packet.from, at: heardAt)
+            try store.add(Report(from: packet.from, packet: packet.id, tag: parsed.tag, details: parsed.details, text: text,
+                                 observedAt: heardAt, source: packet.radioSigned ? .radioSigned : .unsigned,
+                                 placement: place,
+                                 saidHere: parsed.location == .here, placeNote: note))
+            changed = true
+        }
+        return changed
+    }
+
+    private func placement(for location: ParsedReport.Location, from node: UInt32, at date: Date) -> (Report.Placement, note: String?) {
+        switch location {
+        case .coordinate(let place): return (.placed(place), nil)
+        case .crossing(_, _, let places) where places.count == 1: return (.placed(places[0]), nil)
+        case .crossing(let a, let b, let places):
+            let near = places.filter(home.contains)
+            if near.count == 1 { return (.placed(near[0]), "Closest match. These street names also cross in another town.") }
+            return (.needsReview("\(a) and \(b) cross in \(places.count) places"), nil)
+        case .unclear: return (.needsReview("The location isn't clear"), nil)
+        case .withheld: return (.needsReview("Sent without a location"), nil)
+        case .here:
+            guard let last = positions[node] else { return (.needsReview("The sender's radio hasn't shared a position"), nil) }
+            if let problem = Self.problem(with: last.position, measured: last.at, for: date) { return (.needsReview(problem), nil) }
+            return (.placed(last.position.coordinate), nil)
+        }
+    }
+
+    private static func problem(with position: NodePosition, measured: Date, for date: Date) -> String? {
+        if abs(date.timeIntervalSince(measured)) > maxPositionAge { return "The sender's last position is too old" }
+        guard let uncertainty = position.uncertainty, uncertainty <= maxUncertainty else {
+            return "The sender's position is only approximate"
+        }
+        return nil
+    }
+
+    /// Text and position travel separately, so a position can answer a "here" that arrived just before it.
+    private func note(_ position: NodePosition, from node: UInt32, at date: Date) throws -> Bool {
+        if let last = positions[node], last.at > date { return false }
+        positions[node] = (position, date)
+        var changed = false
+        for report in try store.reports()
+        where report.from == node && report.saidHere && report.coordinate == nil
+            && Self.problem(with: position, measured: date, for: report.observedAt) == nil {
+            try store.place(report.id, at: position.coordinate)
+            changed = true
+        }
+        return changed
+    }
+
+    /// Radios without a clock send 0, and some start up in the wrong year.
+    private static func date(_ seconds: UInt32, now: Date) -> Date? {
+        let date = Date(timeIntervalSince1970: Double(seconds))
+        return seconds > 1_700_000_000 && date < now.addingTimeInterval(300) ? date : nil
+    }
+}
