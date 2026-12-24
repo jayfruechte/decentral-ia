@@ -21,6 +21,8 @@ import "@fontsource-variable/inter/index.css";
 import { api, category, clock, types, type Entry, type State } from "./model";
 import { Contacts, displayKey } from "./Contacts";
 import { Atlas } from "./Atlas";
+import { shows, useFilters } from "./filters";
+import { FilterPanel } from "./FilterPanel";
 import "./style.css";
 
 function App() {
@@ -40,7 +42,8 @@ function App() {
   const [kind, tag] = useState("FIRE"),
     [place, locate] = useState(""),
     [note, write] = useState(""),
-    [chat, say] = useState("");
+    [chat, say] = useState(""),
+    [chatPlace, locateChat] = useState("");
   const [error, warn] = useState(""),
     [busy, hold] = useState(false),
     [placing, mark] = useState(false),
@@ -54,9 +57,12 @@ function App() {
   }, []);
   const entries = data.entries,
     selected = entries.find((e) => e.id === id);
-  const reports = entries.filter(
+  const [filters, filterBy] = useFilters();
+  const current = entries.filter(
     (e) => e.kind !== "CHAT" && e.status !== "Declined",
   );
+  const reports = current.filter((e) => shows(e, filters));
+  const history = current.filter((e) => !shows(e, filters));
   const queue = reports.filter((e) => e.lon === null);
   const outbox = entries.filter(
     (e) => e.delivery && !["Canceled", "Handed to radio"].includes(e.delivery),
@@ -70,9 +76,17 @@ function App() {
           ? outbox
           : tab === "Review"
             ? queue
-            : reports
+            : filter === "History"
+              ? history
+              : reports
   )
-    .filter((e) => tab !== "Reports" || filter === "All" || e.status === filter)
+    .filter(
+      (e) =>
+        tab !== "Reports" ||
+        filter === "All" ||
+        filter === "History" ||
+        e.status === filter,
+    )
     .filter((e) => e.body.toLowerCase().includes(search.toLowerCase()));
   const navigation = useRef(0);
   const change = (t: string) => {
@@ -112,22 +126,23 @@ function App() {
     });
   };
   const compose = tab === "New";
+  const where = compose ? place : tab === "Chat" ? chatPlace : "";
   const [resolved, resolve] = useState<{
     input: string;
     point: string | null;
     note: string;
   }>();
   useEffect(() => {
-    if (!compose || !place.trim()) {
+    if (!where.trim()) {
       resolve(undefined);
       return;
     }
     let ignore = false;
     const t = setTimeout(
       () =>
-        api("resolve", { text: place })
+        api("resolve", { text: where })
           .then((r) => {
-            if (!ignore) resolve({ ...r, input: place });
+            if (!ignore) resolve({ ...r, input: where });
           })
           .catch((e) => {
             if (!ignore) warn(String(e));
@@ -138,16 +153,18 @@ function App() {
       ignore = true;
       clearTimeout(t);
     };
-  }, [place, compose]);
-  const match = resolved?.input === place ? resolved : undefined;
-  const unresolved = compose && !!place.trim() && !match?.point;
+  }, [where]);
+  const match = resolved?.input === where ? resolved : undefined;
+  const unresolved = !!where.trim() && !match?.point;
   const text = compose
     ? "#" +
       kind +
       " " +
       (match?.point || place.trim() || "NOLOC") +
       (note.trim() ? " | " + note.trim() : "")
-    : chat.trim();
+    : chat.trim() && match?.point
+      ? chat.trim() + " @ " + match.point
+      : chat.trim();
   const signed = compose && signing;
   const size = new TextEncoder().encode(text).length + (signed ? 38 : 0);
   const submit = () =>
@@ -155,7 +172,10 @@ function App() {
       if (compose) {
         write("");
         locate("");
-      } else say("");
+      } else {
+        say("");
+        locateChat("");
+      }
       change(compose ? "Reports" : "Chat");
     });
   const point = (lon: number, lat: number) => {
@@ -186,7 +206,7 @@ function App() {
       <button
         className="primary wide"
         disabled={
-          busy || !text || size > 165 || !!((transmit || signed) && unresolved)
+          busy || !text || size > 165 || !!((transmit || signed || tab === "Chat") && unresolved)
         }
         onClick={submit}
       >
@@ -416,16 +436,22 @@ function App() {
                       />
                     </label>
                     <div className="filters">
-                      {["All", "Pending", "Verified"].map((f) => (
+                      {[
+                        "All",
+                        "Pending",
+                        "Verified",
+                        ...(history.length ? ["History"] : []),
+                      ].map((f) => (
                         <button
                           key={f}
                           className={filter === f ? "selected" : ""}
                           onClick={() => narrow(f)}
                         >
-                          {f}
+                          {f === "History" ? `History (${history.length})` : f}
                         </button>
                       ))}
                     </div>
+                    <FilterPanel value={filters} change={filterBy} />
                   </>
                 )}
               </div>
@@ -503,6 +529,12 @@ function App() {
                     value={chat}
                     placeholder="Write a message"
                     onChange={(e) => say(e.target.value)}
+                  />
+                  <input
+                    value={chatPlace}
+                    onChange={(e) => locateChat(e.target.value)}
+                    aria-label="Location to add, optional"
+                    placeholder="Add a location (optional)"
                   />
                   {controls}
                 </div>

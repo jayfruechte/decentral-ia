@@ -122,3 +122,24 @@ def test_published_vectors(file):
         assert checked[1:3] == (pk, report["observed"])
         assert sig.matches(report["text"], checked)
         assert not sig.matches(report["text"] + "!", checked)
+
+
+def test_only_known_signers_are_trusted(tmp_path):
+    store = Store(tmp_path / "trust.db")
+    with store.lock, store.db:
+        store.contacts.act("create", name="Me", password="correct horse battery")
+    mine = store.add("#INFO NOLOC | mine", signed=True)
+    other = sig.create("Them", "another long passphrase")[0]
+    text, frame = sig.sign(other, "#INFO NOLOC | theirs", 1_800_000_000)
+    theirs = store.add(text, "Mesh", "7/1")
+    store.companion(7, frame)
+    plain = store.add("#INFO NOLOC | unsigned")
+    trusted = lambda: {e["id"]: e["trusted"] for e in store.entries()}
+    assert trusted() == {mine: True, theirs: False, plain: False}
+    pk = sig.public(other).hex()
+    with store.lock, store.db:
+        store.contacts.act("confirm", code=sig.card(other, "Them"), pk=pk)
+    assert trusted()[theirs]
+    with store.lock, store.db:
+        store.contacts.act("revoke", pk=pk)
+    assert not trusted()[theirs]

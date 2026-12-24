@@ -161,12 +161,24 @@ class Store:
 
     def entries(self):
         with self.lock:
-            return [
+            own = self.db.execute("select card from identity").fetchone()
+            own = own and sig.read_card(own[0])[0].hex()
+            rows = [
                 dict(r)
                 for r in self.db.execute(
                     "select e.id,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
                 )
             ]
+            for r in rows:
+                # Anyone can make a key: only your own and unrevoked contacts' count.
+                r["trusted"] = bool(
+                    r["signer"]
+                    and (
+                        r["signer"] == own
+                        or (r["callsign"] is not None and not r["revoked"])
+                    )
+                )
+            return rows
 
     def update(self, rid, action, lon=None, lat=None):
         with self.lock, self.db:

@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 export type Entry = {
+  trusted?: boolean;
   id: number;
   kind: string;
   body: string;
