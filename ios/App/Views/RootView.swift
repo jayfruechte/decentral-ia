@@ -18,7 +18,13 @@ struct RootView: View {
             RadioScreen()
                 .tabItem { Label("Radio", systemImage: "antenna.radiowaves.left.and.right") }.tag(Tab.radio)
         }
-        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in model.tick() }
+        // Old reports leave the map while the app is open, too. This survives the view being redrawn.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                model.tick()
+            }
+        }
         .onAppear {
             model.tick()
             #if DEBUG
