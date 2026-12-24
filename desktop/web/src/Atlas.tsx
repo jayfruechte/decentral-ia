@@ -5,7 +5,16 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Map as AtlasMap, Marker, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Plus, Minus, LocateFixed, MapPinned, Layers } from "lucide-react";
+import {
+  Plus,
+  Minus,
+  LocateFixed,
+  MapPinned,
+  Layers,
+  Ruler,
+} from "lucide-react";
+import type { GeoJSONSource } from "maplibre-gl";
+import { milesBetween } from "./filters";
 import { type Entry, types, category } from "./model";
 
 const center: [number, number] = [-93.626, 41.592];
@@ -147,7 +156,11 @@ export function Atlas({
   click.current = onPoint;
   const [map, set] = useState<AtlasMap>(),
     [error, fail] = useState(""),
-    [legend, toggle] = useState(false);
+    [legend, toggle] = useState(false),
+    // The path being measured; undefined when not measuring. It isn't saved or sent.
+    [path, trace] = useState<[number, number][]>();
+  const tracing = useRef(false);
+  tracing.current = !!path;
   useEffect(() => {
     try {
       const m = new AtlasMap({
@@ -163,7 +176,11 @@ export function Atlas({
       m.once("idle", () => {
         m.getCanvas().dataset.ready = "true";
       });
-      m.on("click", (e) => click.current(e.lngLat.lng, e.lngLat.lat));
+      m.on("click", (e) => {
+        if (tracing.current)
+          trace((p) => [...(p ?? []), [e.lngLat.lng, e.lngLat.lat]]);
+        else click.current(e.lngLat.lng, e.lngLat.lat);
+      });
       m.on("moveend", () => {
         const at = m.getCenter();
         moved.current = [at.lng, at.lat];
@@ -185,10 +202,57 @@ export function Atlas({
     if (selected?.lon != null)
       map?.easeTo({ center: [selected.lon, selected.lat!], duration: 400 });
   }, [map, selected?.id, selected?.lon]);
+  useEffect(() => {
+    if (!map) return;
+    const data = {
+      type: "FeatureCollection" as const,
+      features: [
+        ...(path && path.length > 1
+          ? [
+              {
+                type: "Feature" as const,
+                properties: {},
+                geometry: { type: "LineString" as const, coordinates: path },
+              },
+            ]
+          : []),
+        ...(path ?? []).map((p) => ({
+          type: "Feature" as const,
+          properties: {},
+          geometry: { type: "Point" as const, coordinates: p },
+        })),
+      ],
+    };
+    const show = () => {
+      const source = map.getSource("measure") as GeoJSONSource | undefined;
+      if (source) return source.setData(data);
+      map.addSource("measure", { type: "geojson", data });
+      map.addLayer({
+        id: "measure-line",
+        type: "line",
+        source: "measure",
+        paint: { "line-width": 4, "line-color": "#111111" },
+      });
+      map.addLayer({
+        id: "measure-dot",
+        type: "circle",
+        source: "measure",
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-radius": 5, "circle-color": "#111111" },
+      });
+    };
+    if (map.isStyleLoaded()) show();
+    else map.once("idle", show);
+  }, [map, path]);
+  const miles = (path ?? []).reduce(
+    (total, p, i) => (i ? total + milesBetween(path![i - 1], p) : 0),
+    0,
+  );
   // Pins under one click are offered as a list: distress first, then newest.
   const [pile, stack] = useState<number[]>([]);
   const placed = rows.filter((r) => r.lon != null);
   const open = (r: Entry) => {
+    if (path) return trace([...path, [r.lon!, r.lat!]]);
     const at = map!.project([r.lon!, r.lat!]);
     const near = placed.filter((o) => {
       const p = map!.project([o.lon!, o.lat!]);
@@ -259,10 +323,30 @@ export function Atlas({
         >
           <LocateFixed />
         </button>
+        <button
+          aria-label={path ? "Stop measuring" : "Measure"}
+          aria-pressed={!!path}
+          onClick={() => trace(path ? undefined : [])}
+        >
+          <Ruler />
+        </button>
         <button aria-label="Map legend" onClick={() => toggle(!legend)}>
           <Layers />
         </button>
       </div>
+      {path && (
+        <div className="measure">
+          <b>
+            {path.length < 2
+              ? "Click the map to measure"
+              : miles < 0.1
+                ? `${Math.round(miles * 5280)} ft`
+                : `${miles.toFixed(2)} mi`}
+          </b>
+          <button onClick={() => trace(path.slice(0, -1))}>Undo</button>
+          <button onClick={() => trace(undefined)}>Done</button>
+        </div>
+      )}
       {legend && (
         <div className="legend">
           {Object.values(types).map(({ icon: I, color, label }) => (
