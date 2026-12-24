@@ -143,3 +143,23 @@ def test_only_known_signers_are_trusted(tmp_path):
     with store.lock, store.db:
         store.contacts.act("revoke", pk=pk)
     assert not trusted()[theirs]
+
+
+def test_review_note_and_original_location(tmp_path):
+    store = Store(tmp_path / "review.db")
+    rid = store.add("#ROAD 41.60000,-93.60000 | closed")
+    entry = lambda: store.entries()[0]
+    store.update(rid, "Place", -93.61, 41.61)
+    store.update(rid, "Place", -93.62, 41.62)
+    assert (entry()["lat"], entry()["moved"]) == (41.62, 1)
+    store.update(rid, "Unplace")
+    assert (entry()["lat"], entry()["lon"], entry()["moved"]) == (41.6, -93.6, 0)
+    store.update(rid, "Verified", note=" seen it ")
+    assert entry()["review"] == "seen it"
+    store.update(rid, "Pending")
+    assert entry()["review"] == ""
+    lost = store.add("#INFO NOLOC | somewhere")
+    store.update(lost, "Place", -93.6, 41.6)
+    store.update(lost, "Verified")
+    store.update(lost, "Unplace")
+    assert (store.entries()[0]["lat"], store.entries()[0]["status"]) == (None, "Pending")

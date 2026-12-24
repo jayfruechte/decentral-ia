@@ -57,6 +57,7 @@ function App() {
   }, []);
   const entries = data.entries,
     selected = entries.find((e) => e.id === id);
+  const reviewNote = useRef<HTMLInputElement>(null);
   const [filters, filterBy] = useFilters();
   const middle = useRef<[number, number]>([-93.626, 41.592]);
   const current = entries.filter(
@@ -376,6 +377,16 @@ function App() {
                   ? "Location needs review"
                   : selected.lat!.toFixed(5) + ", " + selected.lon.toFixed(5)}
               </p>
+              {selected.review && <p>Your note: {selected.review}</p>}
+              {!!selected.moved && (
+                <button
+                  className="outline wide"
+                  onClick={() => update(selected, "Unplace")}
+                >
+                  <Undo2 size={16} />
+                  Put back where it was received
+                </button>
+              )}
               {selected.kind === "SOS" ? (
                 <div className="warning">
                   Unverified message. This app cannot summon help.
@@ -399,15 +410,37 @@ function App() {
                       ? "Click map to save · Cancel"
                       : "Set location on map"}
                   </button>
+                  {selected.status !== "Verified" && (
+                    <input
+                      key={selected.id}
+                      ref={reviewNote}
+                      maxLength={200}
+                      aria-label="Verification note, optional"
+                      placeholder="Verification note (optional)"
+                    />
+                  )}
                   <div className="actions">
                     <button
                       className="primary"
                       disabled={!selected.lon || selected.status === "Verified"}
-                      onClick={() => update(selected, "Verified")}
+                      onClick={() =>
+                        update(selected, "Verified", {
+                          note: reviewNote.current?.value ?? "",
+                        })
+                      }
                     >
                       <Check size={16} />
                       Verify
                     </button>
+                    {selected.status === "Verified" && (
+                      <button
+                        className="outline"
+                        onClick={() => update(selected, "Pending")}
+                      >
+                        <Undo2 size={16} />
+                        Undo verification
+                      </button>
+                    )}
                     <button
                       className="outline"
                       onClick={() => update(selected, "Declined")}
@@ -488,6 +521,10 @@ function App() {
                         ? "Signature · "
                         : ""}
                       {r.delivery}
+                      {r.delivery === "Queued" &&
+                        (data.status === "Connected"
+                          ? " · waiting its turn, one message every 10 seconds"
+                          : " · waiting for the radio")}
                       {tab === "Outbox" && (
                         <div className="actions">
                           {["Stale", "Uncertain"].includes(r.delivery) && (
