@@ -51,9 +51,8 @@ final class AppModel {
     @ObservationIgnored private var inFlight: UInt32?
     @ObservationIgnored private var wake: Timer?
     /// Set while the radio says its own queue is full. It runs out, in case the radio never says otherwise.
-    private(set) var radioBusyUntil: Date?
-    private static let busyWait: TimeInterval = 30
-    var isRadioBusy: Bool { radioBusyUntil.map { $0 > Date() } == true }
+    private(set) var busy = BusyHold()
+    var isRadioBusy: Bool { busy.remaining() != nil }
 
     @ObservationIgnored private var store: Store?
     @ObservationIgnored private var inbox: Inbox?
@@ -285,8 +284,8 @@ final class AppModel {
         wake?.invalidate()
         wake = nil
         guard inFlight == nil, isConnected, let myNode, let outbox else { return }
-        if let until = radioBusyUntil, until > Date() {
-            wake = Timer.scheduledTimer(withTimeInterval: until.timeIntervalSinceNow + 0.1, repeats: false) { [weak self] _ in
+        if let left = busy.remaining() {
+            wake = Timer.scheduledTimer(withTimeInterval: left + 0.1, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pump() }
             }
             return
@@ -364,10 +363,10 @@ final class AppModel {
                 myNode = number
                 incoming = []
                 hopLimit = ToRadio.defaultHopLimit
-                radioBusyUntil = nil
+                busy.clear()
             case .hopLimit(let limit): hopLimit = limit
             case .queueStatus(let status):
-                radioBusyUntil = status.isFull ? Date().addingTimeInterval(Self.busyWait) : nil
+                busy.note(status)
                 defer { pump() }
                 if let item = try outbox?.answered(status) {
                     try keep(item)
