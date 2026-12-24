@@ -24,7 +24,7 @@ Desktop (Python 3.12, Node 24), from `desktop/`:
 At handoff: 76 iPhone and 40 desktop tests passed. The "Desktop previews" workflow on GitHub runs the browser drill and packaging on Windows and Linux. No workflow runs the iPhone tests, so run them yourself. Details: [ios/CLAUDE.md](ios/CLAUDE.md), [desktop/README.md](desktop/README.md), [test mesh](tools/testmesh/README.md).
 
 ## TestFlight
-Build 0.1.0 (4) is uploaded. Build 5 is in `main` but **not uploaded**: the Mac was locked. Ask the owner, then run `ios/scripts/upload.sh` with the Mac unlocked. Raise `CURRENT_PROJECT_VERSION` before any later upload and update `ios/TestFlight/WhatToTest.en-US.txt`. Don't push `v*` tags.
+Build 0.1.0 (5) is uploaded. To upload another, ask the owner, then run `ios/scripts/upload.sh` with the Mac unlocked. Raise `CURRENT_PROJECT_VERSION` first and update `ios/TestFlight/WhatToTest.en-US.txt`. Don't push `v*` tags.
 
 ## What to do next, in order
 1. Fix whatever the owner finds trying the latest build on their iPhone.
