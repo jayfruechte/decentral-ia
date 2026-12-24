@@ -183,7 +183,10 @@ struct ReportRow: View {
                     if !large { Spacer() }
                     Text(report.observedAt, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
                 }
-                Text(report.text).font(.subheadline)
+                Text(report.displayText).font(.subheadline)
+                if let source = report.signerLabel {
+                    Label(source, systemImage: "signature").font(.caption).foregroundStyle(.secondary)
+                }
                 if let status = report.rowStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)
                 }
@@ -241,6 +244,9 @@ struct RadioScreen: View {
                         Text("Works with Meshtastic radios. Close the Meshtastic app first: a radio connects to one app at a time.")
                     }
                     wiFiSection
+                }
+                Section {
+                    NavigationLink("Signing and contacts") { ContactsScreen() }
                 }
                 Section("About") {
                     Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")

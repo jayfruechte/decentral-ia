@@ -15,6 +15,8 @@ final class AppModel {
 
     private(set) var chat: [HeardMessage] = []
     private(set) var outgoing: [Outgoing] = []
+    private(set) var contacts: [ContactEntry] = []
+    private(set) var identity: Identity? = Identity.load()
 
     var toReview: [Report] { reports.filter { !$0.isDeclined && $0.coordinate == nil } }
     var onMap: [Report] { reports.filter { !$0.isDeclined && $0.coordinate != nil } }
@@ -144,9 +146,35 @@ final class AppModel {
     // MARK: Sending
 
     /// Queues a report. Throws `Compose.Problem` or `Outbox.NeedsPublicConfirmation`.
-    func sendReport(_ category: Category, description: String, at place: Coordinate?, publicConfirmed: Bool = false) throws {
-        let text = try Compose.checkedReport(category, description: description, at: place)
-        try queue(.report, text, publicConfirmed: publicConfirmed)
+    func sendReport(_ category: Category, description: String, at place: Coordinate?, sign: Bool = false,
+                    publicConfirmed: Bool = false) throws {
+        let limit = sign ? Compose.maxBytes - DIA1.suffixBytes : Compose.maxBytes
+        let text = try Compose.checkedReport(category, description: description, at: place, limit: limit)
+        guard sign, let identity else { return try queue(.report, text, publicConfirmed: publicConfirmed) }
+        guard let channel, let outbox else { throw NoChannel() }
+        try outbox.add(try DIA1.sign(text, key: identity.key), channel: channel, publicConfirmed: publicConfirmed)
+        try refresh()
+        pump()
+    }
+
+    // MARK: Identity and contacts
+
+    var contactCode: String? {
+        identity.flatMap { try? DIA1.card($0.key, callsign: $0.callsign) }
+    }
+
+    /// Makes this phone's key, replacing any old one.
+    func createIdentity(callsign: String) throws {
+        identity = try Identity.create(callsign: callsign)
+        try refresh()
+    }
+
+    func add(_ contact: DIA1.Contact) {
+        perform("The contact couldn't be saved") { try store?.add(contact) }
+    }
+
+    func revoke(_ contact: ContactEntry) {
+        perform("The contact couldn't be changed") { try store?.revoke(contact.publicKey) }
     }
 
     func sendChat(_ message: String, publicConfirmed: Bool = false) throws {
@@ -200,7 +228,10 @@ final class AppModel {
             try outbox.begin(next.item, from: myNode, now: now)
             let packet = next.item.packet
             inFlight = packet
-            radio.send(ToRadio.text(next.item.text, channel: next.channel.index, id: packet, hopLimit: hopLimit)) { [weak self] result in
+            let item = next.item
+            let message = ToRadio.message(item.data ?? Data(item.text.utf8), port: item.data == nil ? MeshPacket.Port.text : DIA1.port,
+                                          channel: next.channel.index, id: packet, hopLimit: hopLimit)
+            radio.send(message) { [weak self] result in
                 MainActor.assumeIsolated { self?.handedOver(packet, result) }
             }
         }
@@ -284,8 +315,9 @@ final class AppModel {
 
     private func refresh() throws {
         guard let store else { return }
-        reports = try store.reports()
+        reports = try store.reports(me: identity?.key.publicKey.rawRepresentation)
         outgoing = try store.outgoing()
+        contacts = try store.contacts()
         chat = try channel.map { try store.chat(channel: $0.title) } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
     }

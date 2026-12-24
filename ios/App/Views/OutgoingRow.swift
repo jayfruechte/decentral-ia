@@ -13,7 +13,7 @@ struct OutgoingRow: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let stale = item.isStale(at: context.date)
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.text)
+                Text(DIA1.split(item.text).body)
                 HStack(alignment: .firstTextBaseline) {
                     // One that was never handed over is plainly "not sent". An uncertain one may have gone.
                     Label(stale && item.state == .waiting ? "Not sent" : item.state.label,

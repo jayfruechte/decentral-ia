@@ -16,7 +16,7 @@ struct ReportDetail: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(report.title, systemImage: report.category.symbol).font(.title2.bold())
                         .foregroundStyle(report.category.color)
-                    Text(report.text).font(.body).textSelection(.enabled)
+                    Text(report.displayText).font(.body).textSelection(.enabled)
                 }
                 .padding(.vertical, 4)
                 if report.category == .sos {
@@ -28,8 +28,15 @@ struct ReportDetail: View {
                 LabeledContent("Status", value: report.status)
                 if !report.note.isEmpty, report.verdict == .verified { LabeledContent("Your note", value: report.note) }
                 if let delivery = report.delivery { LabeledContent("Delivery", value: delivery.label) }
-                LabeledContent("Source", value: report.source == .radioSigned ? "Radio-signed" : "Unsigned")
-                LabeledContent("From", value: report.isMine ? "This phone" : report.senderName)
+                LabeledContent("Source", value: report.sourceLabel)
+                if let signer = report.signerLabel { LabeledContent("Signed by", value: signer) }
+                if let key = report.signerKey {
+                    Text("Key \(DIA1.hex(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                if let signed = report.signedAt {
+                    LabeledContent("Signer's time", value: signed.formatted(date: .abbreviated, time: .shortened))
+                }
+                LabeledContent(report.isMine ? "From" : "Radio", value: report.isMine ? "This phone" : report.senderName)
                 LabeledContent(report.isMine ? "Written" : "Heard",
                                value: report.observedAt.formatted(date: .abbreviated, time: .shortened))
                 if let place = report.coordinate {
@@ -77,12 +84,30 @@ struct ReportDetail: View {
         switch report.verdict {
         case .verified: "You checked this yourself. Your decision stays on this phone and doesn't change the source."
         case .declined: "Kept in your archive. Repeat copies stay hidden. Other people's maps don't change."
-        case nil: "Nobody has checked this report on this phone. Unsigned means the sender's name could be faked."
+        case nil: report.signerKey == nil
+            ? "Nobody has checked this report on this phone. Unsigned means the sender's name could be faked."
+            : "Nobody has checked this report on this phone. A signature shows who holds a key, not that the report is true."
         }
     }
 }
 
 extension Report {
+    var sourceLabel: String {
+        if signerKey != nil { return "App-signed" }
+        return source == .radioSigned ? "Radio-signed" : "Unsigned"
+    }
+
+    /// Who signed, for a signed report. A callsign only ever comes from a contact you added for that exact key.
+    var signerLabel: String? {
+        switch signer {
+        case nil: nil
+        case .me: "You"
+        case .contact(let name): name
+        case .unknown: "Unknown signer"
+        case .revoked(let name): "Revoked key (was \(name))"
+        }
+    }
+
     var status: String {
         switch verdict {
         case .verified: "Verified by you"
