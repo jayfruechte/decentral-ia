@@ -39,6 +39,10 @@ struct OutgoingRow: View {
         let canRetry = stale || needsPublic || item.state == .failed || item.state == .uncertain
         // Once it may have left the phone, removing it here wouldn't take it back.
         let canRemove = item.state == .waiting || item.state == .failed
+        let canDismiss = item.state == .uncertain
+        if canDismiss {
+            Text("It may already have gone out.").font(.caption).foregroundStyle(.secondary)
+        }
         if canRetry || canRemove {
             HStack(spacing: 20) {
                 if canRetry {
@@ -47,6 +51,7 @@ struct OutgoingRow: View {
                     }
                 }
                 if canRemove { Button("Delete", role: .destructive) { model.remove(item) } }
+                if canDismiss { Button("Remove from list") { model.dismiss(item) } }
             }
             .font(.subheadline)
             .buttonStyle(.borderless)
@@ -77,6 +82,7 @@ struct OutgoingRow: View {
         case .sent: "antenna.radiowaves.left.and.right"
         case .uncertain: "questionmark.circle"
         case .failed: "xmark.circle"
+        case .dismissed: "questionmark.circle"
         }
     }
 }

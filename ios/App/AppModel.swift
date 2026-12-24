@@ -172,6 +172,10 @@ final class AppModel {
         perform("It couldn't be removed") { try store?.remove(item) }
     }
 
+    func dismiss(_ item: Outgoing) {
+        perform("It couldn't be removed") { try outbox?.dismiss(item.id) }
+    }
+
     func holdReason(_ item: Outgoing) -> String? {
         if item.isStale(at: Date()) { return "More than 15 minutes old" }
         guard isConnected else { return "No radio connected" }

@@ -18,7 +18,7 @@ struct ComposeReport: View {
         NavigationStack {
             TimelineView(.periodic(from: .now, by: 5)) { context in
                 form(now: context.date)
-                    .onChange(of: context.date) { _, now in if location.fix(at: now.addingTimeInterval(20)) == nil { location.refresh() } }
+                    .onChange(of: context.date) { _, now in location.refreshIfAgeing(at: now) }
             }
             .navigationTitle("New report")
             .navigationBarTitleDisplayMode(.inline)

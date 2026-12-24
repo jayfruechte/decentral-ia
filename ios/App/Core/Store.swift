@@ -227,7 +227,10 @@ final class Store {
     /// Removes a queued item, and the local copy of its report if one was saved.
     func remove(_ item: Outgoing) throws {
         try transaction {
-            if let from = item.from {
+            // The row on screen may be out of date: once it may have left the phone, removing it takes nothing back.
+            guard let saved = try outgoing().first(where: { $0.id == item.id }),
+                  saved.state == .waiting || saved.state == .failed else { return }
+            if let from = saved.from {
                 for table in ["reports", "decisions", "messages"] {
                     try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
                 }
@@ -239,6 +242,10 @@ final class Store {
     func noteAttempt(at date: Date) throws {
         try run("DELETE FROM sends WHERE at < ?", [date.timeIntervalSince1970 - 60])
         try run("INSERT INTO sends VALUES(?)", [date.timeIntervalSince1970])
+    }
+
+    func clampAttempts(to now: Date) throws {
+        try run("UPDATE sends SET at = ? WHERE at > ?", [now.timeIntervalSince1970, now.timeIntervalSince1970])
     }
 
     func attempts() throws -> [Date] {

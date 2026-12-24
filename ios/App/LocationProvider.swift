@@ -5,8 +5,8 @@ import Observation
 @MainActor @Observable
 final class LocationProvider: NSObject {
     /// The same limits used for a sender's "HERE".
-    static let maxAge = Inbox.maxPositionAge
-    static let maxUncertainty = Inbox.maxUncertainty
+    nonisolated static let maxAge = Inbox.maxPositionAge
+    nonisolated static let maxUncertainty = Inbox.maxUncertainty
 
     private(set) var last: CLLocation?
     private(set) var authorization = CLAuthorizationStatus.notDetermined
@@ -43,9 +43,16 @@ final class LocationProvider: NSObject {
         manager.startUpdatingLocation()
     }
 
+    /// True when a good fix is about to get too old. A missing or rough one is left to improve:
+    /// restarting updates would only set it back.
+    nonisolated static func isAgeing(seconds: TimeInterval, uncertainty: Double) -> Bool {
+        seconds > maxAge - 20 && uncertainty >= 0 && uncertainty <= maxUncertainty
+    }
+
     /// A phone that isn't moving may stop sending updates, so ask again before the last one gets old.
-    func refresh() {
-        guard wanted else { return }
+    func refreshIfAgeing(at now: Date = Date()) {
+        guard wanted, let last, Self.isAgeing(seconds: now.timeIntervalSince(last.timestamp),
+                                              uncertainty: last.horizontalAccuracy) else { return }
         manager.stopUpdatingLocation()
         manager.startUpdatingLocation()
     }

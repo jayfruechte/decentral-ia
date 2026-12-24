@@ -14,6 +14,8 @@ enum OutgoingState: String {
     case uncertain
     /// The radio refused it.
     case failed
+    /// Uncertain, and the person has taken it off the list.
+    case dismissed
 }
 
 struct Outgoing: Identifiable, Equatable {
@@ -33,7 +35,7 @@ struct Outgoing: Identifiable, Equatable {
     var from: UInt32?
 
     /// Too old to send without asking again.
-    func isStale(at now: Date) -> Bool { state != .sent && state != .sending && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
+    func isStale(at now: Date) -> Bool { state != .sent && state != .sending && state != .dismissed && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
 }
 
 /// The rules for sending: what goes next, how often, and what must wait for the person. No radio in here.
@@ -80,7 +82,8 @@ final class Outbox {
     /// The earliest another attempt is allowed.
     func allowedAt(now: Date) throws -> Date {
         // A clock set backwards mustn't block sending for hours.
-        let attempts = try store.attempts().map { min($0, now) }
+        try store.clampAttempts(to: now)
+        let attempts = try store.attempts()
         var allowed = now
         if let last = attempts.last { allowed = max(allowed, last.addingTimeInterval(Self.minimumGap)) }
         let recent = attempts.filter { now.timeIntervalSince($0) < 60 }
@@ -125,6 +128,13 @@ final class Outbox {
         item.state = status.result == 0 ? .sent : .failed
         try store.update(item)
         return item
+    }
+
+    /// Stops showing a message that may or may not have gone. The record stays, so its report stays ours.
+    func dismiss(_ id: Int64) throws {
+        guard var item = try store.outgoing().first(where: { $0.id == id }), item.state == .uncertain else { return }
+        item.state = .dismissed
+        try store.update(item)
     }
 
     /// The person asks to send it (again). This also approves an old one.

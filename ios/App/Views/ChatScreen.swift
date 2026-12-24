@@ -26,7 +26,7 @@ struct ChatScreen: View {
 
     /// This channel's messages, plus anything of ours still waiting on another one.
     private var entries: [Entry] {
-        let mine = model.outgoing.filter { $0.kind == .chat && ($0.channel == model.channel?.title || $0.state != .sent) }
+        let mine = model.outgoing.filter { $0.kind == .chat && $0.state != .dismissed && ($0.channel == model.channel?.title || $0.state != .sent) }
         return (model.chat.map(Entry.heard) + mine.map(Entry.mine)).sorted { $0.at < $1.at }
     }
 

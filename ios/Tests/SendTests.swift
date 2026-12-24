@@ -141,6 +141,36 @@ final class OutboxTests: XCTestCase {
         XCTAssertEqual(try outbox.allowedAt(now: now.addingTimeInterval(1)), now.addingTimeInterval(10))
     }
 
+    func testClockSetBackDoesNotBlockSending() throws {
+        try add("x", packet: 1)
+        try send(1, at: now)
+        let back = now.addingTimeInterval(-3600)
+        XCTAssertEqual(try outbox.allowedAt(now: back), back.addingTimeInterval(10))
+        XCTAssertEqual(try outbox.allowedAt(now: back.addingTimeInterval(11)), back.addingTimeInterval(11))
+    }
+
+    func testOnlyUnsentCanBeDeletedAndUncertainCanBeDismissed() throws {
+        try add("x", packet: 1)
+        let shown = try item(1) // still says waiting after it has gone
+        try send(1, at: now)
+        try store.remove(shown)
+        XCTAssertEqual(try item(1).state, .sent)
+        try add("y", packet: 2)
+        try send(2, at: now.addingTimeInterval(10), result: .uncertain)
+        try store.remove(try item(2))
+        XCTAssertEqual(try store.outgoing().count, 2)
+        try outbox.dismiss(try item(2).id)
+        XCTAssertEqual(try item(2).state, .dismissed)
+        XCTAssertFalse(try item(2).isStale(at: now.addingTimeInterval(2000)))
+    }
+
+    func testOnlyAGoodFixGettingOldIsRefreshed() {
+        XCTAssertTrue(LocationProvider.isAgeing(seconds: 45, uncertainty: 10))
+        XCTAssertFalse(LocationProvider.isAgeing(seconds: 5, uncertainty: 10))
+        XCTAssertFalse(LocationProvider.isAgeing(seconds: 45, uncertainty: 500))
+        XCTAssertFalse(LocationProvider.isAgeing(seconds: 45, uncertainty: -1))
+    }
+
     func testOldMessagesWaitForThePersonWithoutBlockingOthers() throws {
         try add("old", .report, packet: 1)
         let later = now.addingTimeInterval(901)

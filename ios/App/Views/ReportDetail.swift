@@ -101,6 +101,7 @@ extension OutgoingState {
         case .sent: "Sent to radio"
         case .uncertain: "May not have reached the radio"
         case .failed: "The radio refused it"
+        case .dismissed: "May not have reached the radio"
         }
     }
 }

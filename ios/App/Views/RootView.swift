@@ -91,7 +91,7 @@ struct ReportsScreen: View {
     @State private var composing = false
 
     /// Ours that aren't on the list below yet, or need something from the person.
-    private var unsent: [Outgoing] { model.outgoing.filter { $0.kind == .report && $0.state != .sent } }
+    private var unsent: [Outgoing] { model.outgoing.filter { $0.kind == .report && $0.state != .sent && $0.state != .dismissed } }
 
     var body: some View {
         NavigationStack {
