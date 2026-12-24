@@ -93,11 +93,13 @@ function Pin({
   r,
   pick,
   active,
+  count,
 }: {
   map: AtlasMap;
   r: Entry;
   pick: () => void;
   active: boolean;
+  count: number;
 }) {
   const [el] = useState(() => document.createElement("div"));
   useEffect(() => {
@@ -120,6 +122,7 @@ function Pin({
       }}
     >
       <Icon size={18} />
+      {count > 1 && <small>{count}</small>}
     </button>,
     el,
   );
@@ -130,12 +133,14 @@ export function Atlas({
   pick,
   onPoint,
   placing,
+  center: moved,
 }: {
   rows: Entry[];
   selected?: Entry;
   pick: (e: Entry) => void;
   onPoint: (lon: number, lat: number) => void;
   placing: boolean;
+  center: { current: [number, number] };
 }) {
   const ref = useRef<HTMLDivElement>(null),
     click = useRef(onPoint);
@@ -159,6 +164,10 @@ export function Atlas({
         m.getCanvas().dataset.ready = "true";
       });
       m.on("click", (e) => click.current(e.lngLat.lng, e.lngLat.lat));
+      m.on("moveend", () => {
+        const at = m.getCenter();
+        moved.current = [at.lng, at.lat];
+      });
       m.on("error", (e) => {
         console.error(e.error);
         fail("Map rendering error");
@@ -176,21 +185,62 @@ export function Atlas({
     if (selected?.lon != null)
       map?.easeTo({ center: [selected.lon, selected.lat!], duration: 400 });
   }, [map, selected?.id, selected?.lon]);
+  // Pins under one click are offered as a list: distress first, then newest.
+  const [pile, stack] = useState<number[]>([]);
+  const placed = rows.filter((r) => r.lon != null);
+  const open = (r: Entry) => {
+    const at = map!.project([r.lon!, r.lat!]);
+    const near = placed.filter((o) => {
+      const p = map!.project([o.lon!, o.lat!]);
+      return Math.hypot(p.x - at.x, p.y - at.y) < 24;
+    });
+    if (near.length < 2) return pick(r);
+    near.sort(
+      (a, b) =>
+        Number(b.kind === "SOS") - Number(a.kind === "SOS") ||
+        b.created - a.created,
+    );
+    stack(near.map((o) => o.id));
+  };
+  const listed = pile.flatMap((id) => placed.filter((r) => r.id === id));
+  const same = (r: Entry) =>
+    placed.filter((o) => o.lon === r.lon && o.lat === r.lat).length;
   return (
     <main className={placing ? "placing" : ""}>
       <div className="atlas" ref={ref} />
       {map &&
-        rows
-          .filter((r) => r.lon != null)
+        // Distress pins are added last so they sit on top of a pile.
+        [...placed]
+          .sort((a, b) => Number(a.kind === "SOS") - Number(b.kind === "SOS"))
           .map((r) => (
             <Pin
               key={r.id}
               map={map}
               r={r}
               active={r.id === selected?.id}
-              pick={() => pick(r)}
+              count={same(r)}
+              pick={() => open(r)}
             />
           ))}
+      {listed.length > 1 && (
+        <div className="pile">
+          <b>{listed.length} reports here</b>
+          <button aria-label="Close list" onClick={() => stack([])}>
+            ✕
+          </button>
+          {listed.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => {
+                stack([]);
+                pick(r);
+              }}
+            >
+              {category(r.kind).label} · {r.detail || r.location || r.body}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="place">
         <MapPinned size={17} />
         Des Moines, IA <span>Offline map</span>

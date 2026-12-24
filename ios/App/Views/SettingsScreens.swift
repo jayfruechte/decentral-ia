@@ -3,6 +3,7 @@ import SwiftUI
 struct FilterScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var location = LocationProvider()
 
     var body: some View {
         @Bindable var model = model
@@ -19,6 +20,26 @@ struct FilterScreen: View {
                 } footer: {
                     Text("Contacts' reports count when signed. Nothing is deleted. Anything left out is listed under History in Reports. Distress messages are always shown.")
                 }
+                Section {
+                    Picker("Only within", selection: $model.filter.miles) {
+                        Text("Anywhere").tag(0)
+                        ForEach([1, 2, 5, 10], id: \.self) { Text($0 == 1 ? "1 mile" : "\($0) miles").tag($0) }
+                    }
+                    .onChange(of: model.filter.miles) { _, miles in
+                        if miles > 0, model.filter.center == nil { model.filter.center = model.mapCenter }
+                    }
+                    if model.filter.miles > 0 {
+                        Button("Measure from the middle of the map") { model.filter.center = model.mapCenter }
+                        if let place = location.fix() {
+                            Button("Measure from where I am now") { model.filter.center = place }
+                        }
+                    }
+                } footer: {
+                    if model.filter.miles > 0, let center = model.filter.center {
+                        Text(String(format: "Measured from %.4f, %.4f. It doesn't follow you. Reports without a location are still listed.",
+                                    center.latitude, center.longitude))
+                    }
+                }
                 Section("Categories") {
                     ForEach(Category.allCases.filter { $0 != .sos }, id: \.self) { category in
                         Toggle(category.title, isOn: Binding(
@@ -28,6 +49,9 @@ struct FilterScreen: View {
                 }
                 if model.filter.isOn { Section { Button("Show everything") { model.filter = ReportFilter() } } }
             }
+            // Only ask for the position once a distance is wanted.
+            .onChange(of: model.filter.miles > 0, initial: true) { _, on in if on { location.start() } }
+            .onDisappear { location.stop() }
             .navigationTitle("Filters")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

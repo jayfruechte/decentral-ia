@@ -23,6 +23,10 @@ final class AppModel {
     /// The key is there but couldn't be read just now. Nothing may replace it meanwhile.
     private(set) var identityUnreadable = false
 
+    /// Where the map is looking, for "within so many miles of here".
+    @ObservationIgnored var mapCenter = Coordinate(latitude: 41.595, longitude: -93.63)
+    /// Reports whose pins are on top of one another, to pick from.
+    var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
     var hereLimits = HereLimits.load() {
         didSet {
