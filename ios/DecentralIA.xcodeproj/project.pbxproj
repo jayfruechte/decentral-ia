@@ -38,6 +38,7 @@
 		D27D3AC2D0A7AD81240CB67D /* Coordinate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D308229A38A9CF6BFEC15A81 /* Coordinate.swift */; };
 		DDE2352977FB414F872FDDC6 /* ReportParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11C512589B8774CB42F73799 /* ReportParser.swift */; };
 		EC235F609416EBB9BA07E13F /* MeshMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC49F59599B3321DC8DF481 /* MeshMessages.swift */; };
+		FB41CF87C058ADF274A26F2B /* SendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F596298C3CBD0CED705C079 /* SendTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +67,7 @@
 		50D6F110821207C60E47B714 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5772612F0DCD09120E26D118 /* Category.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Category.swift; sourceTree = "<group>"; };
 		580558B1DE6F6E1DA95D28E4 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		6F596298C3CBD0CED705C079 /* SendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendTests.swift; sourceTree = "<group>"; };
 		6FC78D619BE190A73A0C2A1F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9603638226EB99601FC8E5FD /* RadioLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioLink.swift; sourceTree = "<group>"; };
 		969A03BCB1975D66527230C5 /* PointPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointPicker.swift; sourceTree = "<group>"; };
@@ -121,6 +123,7 @@
 			isa = PBXGroup;
 			children = (
 				9B18754A0A873173FC6E0CEF /* ReportTests.swift */,
+				6F596298C3CBD0CED705C079 /* SendTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -329,6 +332,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4967EEDDDD19922B1BD97083 /* ReportTests.swift in Sources */,
+				FB41CF87C058ADF274A26F2B /* SendTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

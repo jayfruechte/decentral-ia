@@ -1,0 +1,288 @@
+import SQLite3
+import XCTest
+@testable import DecentralIA
+
+private let now = Date(timeIntervalSince1970: 1_800_000_000)
+private let dsm = RadioChannel(index: 1, name: "DSM", isPrimary: false, isPrivate: true)
+private let open = RadioChannel(index: 0, name: "", isPrimary: true, isPrivate: false)
+private let here = Coordinate(latitude: 41.6, longitude: -93.625)
+
+final class ComposeTests: XCTestCase {
+    func testText() {
+        XCTAssertEqual(Compose.report(.fire, description: "garage\non fire", at: here), "#FIRE 41.60000,-93.62500 | garage on fire")
+        XCTAssertEqual(Compose.report(.power, description: "lines down", at: nil), "#POWER NOLOC | lines down")
+        XCTAssertEqual(Compose.report(.supplies, description: " ", at: nil), "#SUPPLIES NOLOC")
+    }
+
+    func testEveryCategoryReadsBack() throws {
+        for category in Compose.categories {
+            for place in [here, nil] {
+                let text = try Compose.checkedReport(category, description: "details here", at: place)
+                let parsed = try XCTUnwrap(ReportParser().parse(text), text)
+                XCTAssertEqual(parsed.category, category, text)
+                XCTAssertEqual(parsed.location, place.map { .coordinate($0) } ?? .withheld, text)
+                XCTAssertEqual(parsed.details, "details here", text)
+            }
+        }
+        XCTAssertFalse(Compose.categories.contains(.sos))
+    }
+
+    func testLimitIsInBytes() throws {
+        let head = Compose.bytes("#FIRE NOLOC | ")
+        XCTAssertNoThrow(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 165 - head), at: nil))
+        XCTAssertThrowsError(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 166 - head), at: nil)) {
+            XCTAssertEqual($0 as? Compose.Problem, .tooLong(166))
+        }
+        // 83 two-byte letters: 83 characters, 166 bytes.
+        XCTAssertThrowsError(try Compose.checkedChat(String(repeating: "é", count: 83)))
+        XCTAssertNoThrow(try Compose.checkedChat(String(repeating: "é", count: 82) + "a"))
+    }
+
+    func testChatCannotBeSOSOrAReport() {
+        for text in ["#SOS", "#sos help", "#Sos: trapped"] {
+            XCTAssertThrowsError(try Compose.checkedChat(text), text) { XCTAssertEqual($0 as? Compose.Problem, .sos, text) }
+        }
+        XCTAssertThrowsError(try Compose.checkedChat("#fire 41.6000,-93.6250")) {
+            XCTAssertEqual($0 as? Compose.Problem, .looksLikeReport)
+        }
+        XCTAssertEqual(try Compose.checkedChat("  I saw it too \n"), "I saw it too")
+        XCTAssertEqual(try Compose.checkedChat("#lunch anyone?"), "#lunch anyone?")
+    }
+
+    func testNoLocationMeansNoCoordinates() {
+        XCTAssertThrowsError(try Compose.checkedReport(.fire, description: "near 41.6000,-93.6250", at: nil))
+    }
+
+    func testPacketBytes() throws {
+        let data = ToRadio.text("hi", channel: 1, id: 0x01020304, hopLimit: 0)
+        var outer = ProtoReader(data)
+        let (field, value) = try XCTUnwrap(outer.next())
+        XCTAssertEqual(field, 1)
+        let packet = try MeshPacket(try XCTUnwrap(value.data))
+        XCTAssertEqual(packet.to, MeshPacket.broadcast)
+        XCTAssertEqual(packet.channel, 1)
+        XCTAssertEqual(packet.id, 0x01020304)
+        XCTAssertEqual(packet.text, "hi")
+        var inner = ProtoReader(try XCTUnwrap(value.data))
+        var hops: UInt32?
+        while let (field, value) = try inner.next() { if field == 9 { hops = value.uint32 } }
+        XCTAssertEqual(hops, 3, "Without a hop limit nobody passes it on")
+    }
+
+    func testRadioAnswers() throws {
+        var status = ProtoWriter()
+        status.varint(1, 9)
+        status.varint(4, 77)
+        var message = ProtoWriter()
+        message.bytes(11, status.data)
+        guard case .queueStatus(let answer) = try FromRadio(message.data) else { return XCTFail() }
+        XCTAssertEqual(answer.result, 9)
+        XCTAssertEqual(answer.packet, 77)
+
+        var lora = ProtoWriter()
+        lora.varint(8, 5)
+        var config = ProtoWriter()
+        config.bytes(6, lora.data)
+        var wrapped = ProtoWriter()
+        wrapped.bytes(5, config.data)
+        guard case .hopLimit(5) = try FromRadio(wrapped.data) else { return XCTFail() }
+    }
+}
+
+final class OutboxTests: XCTestCase {
+    private var store: Store!
+    private var outbox: Outbox!
+
+    override func setUpWithError() throws {
+        store = try Store(url: nil)
+        outbox = Outbox(store: store)
+    }
+
+    private func add(_ text: String, _ kind: OutgoingKind = .chat, packet: UInt32, at date: Date = now) throws {
+        try outbox.add(kind, text, channel: dsm, packet: packet, now: date)
+    }
+    private func item(_ packet: UInt32) throws -> Outgoing { try XCTUnwrap(store.outgoing().first { $0.packet == packet }) }
+    private func next(_ date: Date = now, channels: [RadioChannel] = [dsm]) throws -> UInt32? {
+        try outbox.next(channels: channels, now: date)?.item.packet
+    }
+    private func send(_ packet: UInt32, at date: Date, result: OutgoingState = .sent) throws {
+        try outbox.begin(try item(packet), from: 1, now: date)
+        try outbox.finish(packet: packet, result)
+    }
+
+    func testReportsGoBeforeChat() throws {
+        try add("hello", packet: 1)
+        try add("#FIRE NOLOC | x", .report, packet: 2)
+        try add("again", packet: 3)
+        XCTAssertEqual(try next(), 2)
+        try send(2, at: now)
+        XCTAssertEqual(try next(), 1)
+    }
+
+    func testTenSecondsApartAndSixAMinute() throws {
+        XCTAssertEqual(try outbox.allowedAt(now: now), now)
+        for i in 0..<6 {
+            let at = now.addingTimeInterval(Double(i) * 10)
+            try add("m\(i)", packet: UInt32(i + 1), at: at)
+            XCTAssertEqual(try outbox.allowedAt(now: at), at)
+            try send(UInt32(i + 1), at: at)
+            XCTAssertEqual(try outbox.allowedAt(now: at.addingTimeInterval(1)), i < 5 ? at.addingTimeInterval(10) : now.addingTimeInterval(60))
+        }
+        // A new queue on the same database still counts them.
+        XCTAssertEqual(try Outbox(store: store).allowedAt(now: now.addingTimeInterval(55)), now.addingTimeInterval(60))
+    }
+
+    func testRetriesCountAgainstTheLimitAndKeepTheirID() throws {
+        try add("x", packet: 42)
+        try send(42, at: now, result: .failed)
+        XCTAssertNil(try next(), "A refused message isn't retried by itself")
+        try outbox.retry(try item(42).id, channels: [dsm], now: now.addingTimeInterval(1))
+        XCTAssertEqual(try next(now.addingTimeInterval(1)), 42)
+        XCTAssertEqual(try outbox.allowedAt(now: now.addingTimeInterval(1)), now.addingTimeInterval(10))
+    }
+
+    func testOldMessagesWaitForThePersonWithoutBlockingOthers() throws {
+        try add("old", .report, packet: 1)
+        let later = now.addingTimeInterval(901)
+        try add("new", packet: 2, at: later)
+        XCTAssertTrue(try item(1).isStale(at: later))
+        XCTAssertEqual(Outbox.hold(try item(1), channels: [dsm], now: later), "More than 15 minutes old")
+        XCTAssertEqual(try next(later), 2)
+        try outbox.retry(try item(1).id, channels: [dsm], now: later)
+        XCTAssertEqual(try next(later), 1)
+        XCTAssertEqual(try item(1).createdAt, now, "The original time is kept")
+    }
+
+    func testInterruptedSendIsUncertainAndNotResent() throws {
+        try add("x", packet: 1)
+        try outbox.begin(try item(1), from: 1, now: now)
+        try Outbox(store: store).recover()
+        XCTAssertEqual(try item(1).state, .uncertain)
+        XCTAssertNil(try next())
+    }
+
+    func testRadioAnswerCanRefuseBeforeOrAfterHandover() throws {
+        var refusal = ProtoWriter()
+        refusal.varint(1, 9)
+        refusal.varint(4, 1)
+        let status = try QueueStatus(refusal.data)
+        try add("x", packet: 1)
+        try outbox.begin(try item(1), from: 1, now: now)
+        try outbox.answered(status)
+        try outbox.finish(packet: 1, .sent)
+        XCTAssertEqual(try item(1).state, .failed)
+    }
+
+    func testPublicChannelsNeedAYes() throws {
+        XCTAssertThrowsError(try outbox.add(.chat, "x", channel: open, packet: 1, now: now)) {
+            XCTAssertTrue($0 is Outbox.NeedsPublicConfirmation)
+        }
+        XCTAssertTrue(try store.outgoing().isEmpty)
+        try outbox.add(.chat, "x", channel: open, publicConfirmed: true, packet: 1, now: now)
+        XCTAssertEqual(try next(channels: [open]), 1)
+    }
+
+    func testAChannelThatTurnedPublicOrVanishedIsHeld() throws {
+        try add("x", packet: 1)
+        var nowPublic = dsm
+        nowPublic.isPrivate = false
+        XCTAssertNil(try next(channels: [nowPublic]))
+        XCTAssertNil(try next(channels: [open]))
+        XCTAssertThrowsError(try outbox.retry(try item(1).id, channels: [nowPublic], now: now))
+        try outbox.retry(try item(1).id, channels: [nowPublic], publicConfirmed: true, now: now)
+        XCTAssertEqual(try next(channels: [nowPublic]), 1)
+    }
+}
+
+final class ReviewTests: XCTestCase {
+    private var store: Store!
+    private var inbox: Inbox!
+
+    override func setUpWithError() throws {
+        store = try Store(url: nil)
+        inbox = Inbox(store: store, streets: nil)
+    }
+
+    private func hear(_ text: String, id: UInt32) throws {
+        guard case .packet(let packet) = try FromRadio(Sample.text(text, from: 7, id: id, at: UInt32(now.timeIntervalSince1970))) else {
+            return XCTFail()
+        }
+        _ = try inbox.receive(packet, channel: dsm, now: now)
+    }
+    private func only() throws -> Report { try XCTUnwrap(store.reports().first) }
+
+    func testDecisionsStayApartFromTheMessage() throws {
+        try hear("#FIRE somewhere", id: 1)
+        let original = try only()
+        try store.decide(original, .verified, note: "saw it")
+        try store.pin(original, at: here)
+        var report = try only()
+        XCTAssertEqual(report.verdict, .verified)
+        XCTAssertEqual(report.note, "saw it")
+        XCTAssertEqual(report.coordinate, here)
+        XCTAssertNil(report.receivedCoordinate)
+        XCTAssertEqual(report.text, original.text)
+        XCTAssertEqual(report.source, .unsigned)
+        try store.pin(report, at: nil)
+        report = try only()
+        XCTAssertNil(report.coordinate)
+        XCTAssertEqual(report.verdict, .verified)
+    }
+
+    func testARepeatStaysDeclinedUntilRestored() throws {
+        try hear("#FIRE 41.6000,-93.6250", id: 1)
+        try store.decide(try only(), .declined)
+        try hear("#FIRE 41.6000,-93.6250", id: 1)
+        XCTAssertEqual(try store.reports().map(\.isDeclined), [true])
+        // A second transmission is a separate observation.
+        try hear("#FIRE 41.6000,-93.6250", id: 2)
+        XCTAssertEqual(try store.reports().filter { !$0.isDeclined }.count, 1)
+        try store.decide(try XCTUnwrap(store.reports().first(where: \.isDeclined)), nil)
+        XCTAssertFalse(try store.reports().contains(where: \.isDeclined))
+    }
+
+    func testOwnReportsAreKeptAndChatIsSeparate() throws {
+        let outbox = Outbox(store: store)
+        try outbox.add(.report, "#FIRE NOLOC | x", channel: dsm, packet: 5, now: now)
+        try outbox.begin(try store.outgoing()[0], from: 1, now: now)
+        let item = try XCTUnwrap(outbox.finish(packet: 5, .sent))
+        try inbox.keep(item, from: 1)
+        try inbox.keep(item, from: 1)
+        XCTAssertEqual(try store.reports().count, 1)
+        XCTAssertEqual(try only().delivery, .sent)
+        try hear("I saw it too", id: 9)
+        XCTAssertEqual(try store.chat(channel: "DSM").map(\.text), ["I saw it too"])
+    }
+
+    /// The database build 1 left on a phone, written out as it was.
+    func testDatabaseFromBuild1KeepsItsReports() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".sqlite")
+        defer { for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + suffix) } }
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        let sql = """
+            CREATE TABLE messages(from_node INTEGER, packet INTEGER, channel TEXT, text TEXT, received_at REAL, \
+            radio_signed INTEGER, PRIMARY KEY(from_node, packet));
+            CREATE TABLE reports(id INTEGER PRIMARY KEY, from_node INTEGER, packet INTEGER, tag TEXT, details TEXT, \
+            said_here INTEGER, latitude REAL, longitude REAL, review_reason TEXT, place_note TEXT, UNIQUE(from_node, packet), \
+            FOREIGN KEY(from_node, packet) REFERENCES messages(from_node, packet));
+            CREATE TABLE nodes(number INTEGER PRIMARY KEY, long_name TEXT, short_name TEXT);
+            INSERT INTO messages VALUES(7, 1, 'DSM', '#FIRE 41.6,-93.625 | old', 1800000000, 0);
+            INSERT INTO reports(from_node, packet, tag, details, said_here, latitude, longitude) VALUES(7, 1, 'FIRE', 'old', 0, 41.6, -93.625);
+            INSERT INTO nodes VALUES(7, 'Neighbor', 'N');
+            PRAGMA user_version = 1;
+            """
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+
+        for _ in 1...2 { // opening again must not migrate twice
+            let upgraded = try Store(url: url)
+            let report = try XCTUnwrap(upgraded.reports().first)
+            XCTAssertEqual(report.details, "old")
+            XCTAssertEqual(report.senderName, "Neighbor")
+            XCTAssertEqual(report.coordinate, here)
+            try upgraded.decide(report, .verified)
+            XCTAssertEqual(try upgraded.reports().first?.verdict, .verified)
+        }
+    }
+}
