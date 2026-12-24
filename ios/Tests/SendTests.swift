@@ -423,3 +423,34 @@ final class HardeningTests: XCTestCase {
         XCTAssertLessThan(took, 0.5)
     }
 }
+
+final class FindingTests: XCTestCase {
+    private func report(_ tag: String, _ details: String, at place: Coordinate?) -> Report {
+        Report(from: 1, packet: 1, tag: tag, details: details, text: "#\(tag) \(details)", observedAt: now, source: .unsigned,
+               placement: place.map { .placed($0) } ?? .needsReview(""), saidHere: false)
+    }
+
+    func testSearchWantsEveryWord() {
+        let fire = report("FIRE", "garage on Ingersoll", at: here)
+        XCTAssertTrue(fire.matches(""))
+        XCTAssertTrue(fire.matches("fire ingersoll"))
+        XCTAssertFalse(fire.matches("fire bridge"))
+    }
+
+    func testDistanceKeepsDistressAndUnplaced() {
+        let far = Coordinate(latitude: here.latitude + 0.1, longitude: here.longitude)
+        let filter = ReportFilter(miles: 2, center: here)
+        XCTAssertTrue(filter.shows(report("ROAD", "", at: here), at: now))
+        XCTAssertFalse(filter.shows(report("ROAD", "", at: far), at: now))
+        XCTAssertTrue(filter.shows(report("SOS", "", at: far), at: now))
+        XCTAssertTrue(filter.shows(report("ROAD", "", at: nil), at: now))
+        XCTAssertTrue(ReportFilter(miles: 2).shows(report("ROAD", "", at: far), at: now))
+    }
+
+    func testDistanceIsSaved() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "finding"))
+        defer { defaults.removePersistentDomain(forName: "finding") }
+        ReportFilter(miles: 5, center: here).save(defaults)
+        XCTAssertEqual(ReportFilter.load(defaults), ReportFilter(miles: 5, center: here))
+    }
+}

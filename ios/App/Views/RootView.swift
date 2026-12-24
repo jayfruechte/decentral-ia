@@ -47,7 +47,8 @@ struct MapScreen: View {
 
     var body: some View {
         @Bindable var model = model
-        OfflineMap(reports: model.onMap, selected: $model.selected, notes: model.notes) { model.editingNote = $0 }
+        OfflineMap(reports: model.onMap, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
+                   openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 })
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
                 Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
@@ -76,6 +77,9 @@ struct MapScreen: View {
                     .padding(.trailing, 12).padding(.bottom, 28)
             }
             .sheet(isPresented: $composing) { ComposeReport() }
+            .sheet(isPresented: Binding(get: { !model.stack.isEmpty }, set: { if !$0 { model.stack = [] } })) {
+                StackScreen(reports: model.stack).presentationDetents([.medium, .large])
+            }
             .sheet(item: $model.selected) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
     }
 }
@@ -111,6 +115,7 @@ struct ReportsScreen: View {
     @State private var composing = false
     @State private var filtering = false
     @State private var editing: MapNote?
+    @State private var query = ""
 
     /// Ours that aren't on the list below yet, or need something from the person.
     private var unsent: [Outgoing] {
@@ -119,6 +124,9 @@ struct ReportsScreen: View {
             return item.state != .sent || model.signature(of: item).map { $0.state != .sent } == true
         }
     }
+
+    private var toReview: [Report] { model.toReview.filter { $0.matches(query) } }
+    private var onMap: [Report] { model.onMap.filter { $0.matches(query) } }
 
     var body: some View {
         NavigationStack {
@@ -133,16 +141,19 @@ struct ReportsScreen: View {
                         Text("Sending")
                     }
                 }
-                if !model.toReview.isEmpty {
+                if !toReview.isEmpty {
                     Section("Needs a location") {
-                        ForEach(model.toReview) { report in
+                        ForEach(toReview) { report in
                             Button { opened = report } label: { ReportRow(report: report) }
                         }
                     }
                 }
-                if !model.onMap.isEmpty {
+                if !query.isEmpty, toReview.isEmpty, onMap.isEmpty {
+                    Text("Nothing on the map or waiting matches. History and Archive aren't searched.").foregroundStyle(.secondary)
+                }
+                if !onMap.isEmpty {
                     Section("On the map") {
-                        ForEach(model.onMap) { report in
+                        ForEach(onMap) { report in
                             HStack {
                                 Button { showOnMap(report) } label: { ReportRow(report: report) }
                                 Button("Details", systemImage: "info.circle") { opened = report }
@@ -176,6 +187,7 @@ struct ReportsScreen: View {
                                            description: Text("Reports appear here when your radio hears one, such as “#FIRE 6th & University”."))
                 }
             }
+            .searchable(text: $query, prompt: "Search reports")
             .navigationTitle("Reports")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { Button("New report", systemImage: "plus") { composing = true } }
@@ -189,6 +201,25 @@ struct ReportsScreen: View {
             .sheet(isPresented: $composing) { ComposeReport() }
             .sheet(isPresented: $filtering) { FilterScreen() }
             .sheet(item: $editing) { NoteEditor(note: $0).presentationDetents([.medium]) }
+            .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
+        }
+    }
+}
+
+struct StackScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    var reports: [Report]
+    @State private var opened: Report?
+
+    var body: some View {
+        NavigationStack {
+            List(reports) { report in
+                Button { opened = report } label: { ReportRow(report: report) }
+            }
+            .buttonStyle(.plain)
+            .navigationTitle("\(reports.count) reports here")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
         }
     }
