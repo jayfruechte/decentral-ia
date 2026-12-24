@@ -100,6 +100,14 @@ final class Outbox {
         return nil
     }
 
+    /// Why nothing can go just yet, if the pause between messages is the reason. Changes nothing.
+    func pace(now: Date) throws -> String? {
+        let past = try store.attempts().filter { $0 <= now }
+        if past.filter({ now.timeIntervalSince($0) < 60 }).count >= Self.perMinute { return "Six a minute at most: waiting" }
+        if let last = past.last, now.timeIntervalSince(last) < Self.minimumGap { return "Waiting its turn: one message every 10 seconds" }
+        return nil
+    }
+
     /// The earliest another attempt is allowed.
     func allowedAt(now: Date) throws -> Date {
         // A clock set backwards mustn't block sending for hours.

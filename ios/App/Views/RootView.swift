@@ -360,7 +360,9 @@ struct ReportRow: View {
 extension Report {
     /// What a list row adds about your decision and your own sending.
     var rowStatus: String? {
-        let parts = [isMine ? "Yours · \(delivery?.label ?? "")" : nil, verdict.map { _ in status }].compactMap { $0 }
+        // Every row says where it came from and whether you've checked it.
+        let from = signer != nil ? nil : source == .radioSigned ? "Radio-signed" : "Unsigned"
+        let parts = [isMine ? "Yours · \(delivery?.label ?? "")" : nil, status, from].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
