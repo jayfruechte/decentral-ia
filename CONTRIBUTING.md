@@ -1,6 +1,6 @@
 # Reviewing Decentral IA
 
-This round is for design and documentation changes before implementation. Start with the [specification](Product%20specification.md) and [release tests](Implementation%20plan.md). Keep changes to one decision or related group of requirements per pull request.
+Design, documentation and code changes are welcome. Start with the [specification](Product%20specification.md) and [release tests](Implementation%20plan.md). Keep changes to one decision or related group of requirements per pull request.
 
 ## Propose an edit
 
@@ -10,6 +10,14 @@ This round is for design and documentation changes before implementation. Start 
 4. Preview the Markdown, check relative links and open a pull request against `jayfruechte/decentral-ia:main`. The maintainer reviews and merges proposals.
 
 For tradeoffs that need discussion first, [open an issue](https://github.com/jayfruechte/decentral-ia/issues/new). Link to the relevant section and describe the outcome you recommend. Keep later-release work separate from first-release requirements.
+
+## Code
+
+- Add tests for changes to `ios/App/Core`, and say which checks you ran.
+- The iPhone app makes no web requests. Its only connection is to a radio, or the test mesh, that the person picks.
+- Never show a report as verified unless the map's owner verified it, and never imply the app can summon help.
+- Fix map errors at [openstreetmap.org](https://www.openstreetmap.org). The next map build picks them up.
+- By contributing, you license app code under GPL-3.0 and message format changes under Apache-2.0.
 
 ## Public review safety
 

@@ -1,0 +1,37 @@
+# CLAUDE.md
+
+Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines map. Started 2026-12-23. Open source (app GPL-3.0, message format Apache 2.0), so write everything here for strangers to read.
+
+## Build & run
+- Run these from `ios/`. The map tools, test mesh and message format are at the top of the repository.
+- XcodeGen: `xcodegen generate`. Re-run after adding or removing files, and commit the `.xcodeproj`.
+- Build/test: `xcodebuild -project DecentralIA.xcodeproj -scheme DecentralIA -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath <scratch>/dd test`.
+- Debug launch args: `-demo YES` (scripted radio with its own database), `-demoReset YES` (clear it first), `-tab reports|radio`.
+- Map: `../tools/map/fetch.sh` downloads OpenStreetMap data (slow public server; keep it to two requests at a time), `../tools/map/build.py` makes the package in about 4 seconds.
+- Bluetooth only works on a real iPhone. Without radios, run `../tools/testmesh/testmesh.py` and launch with `-wifi 127.0.0.1` (Debug) or connect on the Radio tab.
+- Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.
+
+## Structure
+- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite).
+- `App/Radio/`: `RadioLink` protocol, `BluetoothRadio`, `NetworkRadio` (Wi-Fi radios and the test mesh; only while the app is open), `DemoRadio` (Debug only; `Sample` also builds test packets).
+- `App/Views/`: SwiftUI, and MapLibre in `OfflineMap`.
+- `App/Resources/Map/`: copied into the app as a folder. `MapPackage.style()` fills in file paths at launch.
+
+## Decisions (2026-12-22 and 23)
+- First release: iPhone only, one private channel, receive/send reports, offline map, verify or decline, chat, QR contacts. Later: Android, desktop station, layers, sync, relay, SOS.
+- Target stable firmware 2.7.26. Firmware 2.8 radio signatures show as "Radio-signed" when present.
+- Reports are readable text. A signed binary companion message is the current plan, not yet final.
+- Never use the node number as a person's identity: it changes when a radio moves to 2.8.
+- Reports sent from the app will carry coordinates, never `HERE`.
+- No web requests at all. `OfflineOnly` refuses any the map library tries.
+- If a street corner exists in several towns, use the one near central Des Moines only when there's exactly one there, and say so on the report. Otherwise it goes to review.
+- "Meshtastic" never goes in the app name, icon, repo name or store title.
+- No TAK integration.
+- The desktop app is a separate workstream in `desktop/`. The apps meet at two points: Meshtastic's own protocol, and `../docs/message-format/examples.json`, which both should pass. Don't edit the desktop code as part of iPhone work.
+- Before a public release: check GPL-3.0 against App Store terms.
+
+## Milestones
+1. A real radio's report on the offline map. Code done; **still needs a test with real radios**, including locked-screen reconnection.
+2. Place, verify and decline reports; chat.
+3. Send reports, with a queue. Measure message sizes on real radios.
+4. App signatures and QR contacts.

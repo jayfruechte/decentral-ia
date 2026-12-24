@@ -1,0 +1,593 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0305BED154A70FA25CE87B3B /* RadioLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9603638226EB99601FC8E5FD /* RadioLink.swift */; };
+		0837F400F19AD1F05765B24B /* Protobuf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FC3FFFDCD7445D2CD41120C /* Protobuf.swift */; };
+		12520F87874358B0CF31B27E /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3FCBC4A035BA0EFD2042B1 /* Inbox.swift */; };
+		1E3836DFB345C8D4EFFBF5C0 /* StreetIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F61BE82A7DC34B2F383A80 /* StreetIndex.swift */; };
+		2254B8D142E79E39FE803905 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6FC78D619BE190A73A0C2A1F /* Assets.xcassets */; };
+		39E0BE6B9CB26E820005E1D0 /* DemoRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D49A23C960B01580A25C0E /* DemoRadio.swift */; };
+		3CD3B16B1B82A74847577D95 /* Category.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5772612F0DCD09120E26D118 /* Category.swift */; };
+		3DB73E8AB5395F4C9970C8CD /* NetworkRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = C265B5D5DDEDCE77825BADD3 /* NetworkRadio.swift */; };
+		4967EEDDDD19922B1BD97083 /* ReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B18754A0A873173FC6E0CEF /* ReportTests.swift */; };
+		605ADC38B3BDDB3AFA9197BA /* OfflineMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3548802205D8F303044D50F9 /* OfflineMap.swift */; };
+		66055B9ECFB70D4BC4AC451C /* BluetoothRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10ED348F0580F5BE39AB79AC /* BluetoothRadio.swift */; };
+		6683ECB2DD39AF85B36E0DE7 /* Map in Resources */ = {isa = PBXBuildFile; fileRef = FB790254986D1F01000D3BF6 /* Map */; };
+		75E5B05205F4AA543915AEB0 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 66DCD68D7D361EA442E9DC5A /* MapLibre */; };
+		7BDC1CCF1A385450715066D9 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 580558B1DE6F6E1DA95D28E4 /* AppModel.swift */; };
+		817FA028EAAF0411160BAEFD /* MapPackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB1FB3373B0926D103919EF /* MapPackage.swift */; };
+		846404AC273FAB9009F272E5 /* examples.json in Resources */ = {isa = PBXBuildFile; fileRef = F7B190D8146E785B711B7891 /* examples.json */; };
+		A29D3362BE176FD1D01A934B /* DecentralIAApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B11185728D174FB23F56FB0 /* DecentralIAApp.swift */; };
+		A42828BE6D30713940674FD1 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3875C04BD6D212EB6BE491A /* RootView.swift */; };
+		AB6AFB50936E22B2496859ED /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = D902A3D5C93971689C256BC1 /* Store.swift */; };
+		BE9F6A723994B54910B69D84 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 50D6F110821207C60E47B714 /* PrivacyInfo.xcprivacy */; };
+		D27D3AC2D0A7AD81240CB67D /* Coordinate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D308229A38A9CF6BFEC15A81 /* Coordinate.swift */; };
+		DDE2352977FB414F872FDDC6 /* ReportParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11C512589B8774CB42F73799 /* ReportParser.swift */; };
+		EC235F609416EBB9BA07E13F /* MeshMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC49F59599B3321DC8DF481 /* MeshMessages.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BFA499DF46425C01302373BF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E102D7E86D5C7590A79FB5E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 359A09C60B4FA4C4CFCA5F8D;
+			remoteInfo = DecentralIA;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		08987CC91600143280AD17C9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		0AA4847E625C44B35315B202 /* DecentralIATests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DecentralIATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		10ED348F0580F5BE39AB79AC /* BluetoothRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothRadio.swift; sourceTree = "<group>"; };
+		11C512589B8774CB42F73799 /* ReportParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportParser.swift; sourceTree = "<group>"; };
+		1EC49F59599B3321DC8DF481 /* MeshMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshMessages.swift; sourceTree = "<group>"; };
+		1FC3FFFDCD7445D2CD41120C /* Protobuf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Protobuf.swift; sourceTree = "<group>"; };
+		34D49A23C960B01580A25C0E /* DemoRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoRadio.swift; sourceTree = "<group>"; };
+		3548802205D8F303044D50F9 /* OfflineMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineMap.swift; sourceTree = "<group>"; };
+		3CB1FB3373B0926D103919EF /* MapPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPackage.swift; sourceTree = "<group>"; };
+		4B11185728D174FB23F56FB0 /* DecentralIAApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecentralIAApp.swift; sourceTree = "<group>"; };
+		50D6F110821207C60E47B714 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5772612F0DCD09120E26D118 /* Category.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Category.swift; sourceTree = "<group>"; };
+		580558B1DE6F6E1DA95D28E4 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		6FC78D619BE190A73A0C2A1F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9603638226EB99601FC8E5FD /* RadioLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioLink.swift; sourceTree = "<group>"; };
+		9B18754A0A873173FC6E0CEF /* ReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportTests.swift; sourceTree = "<group>"; };
+		AC3FCBC4A035BA0EFD2042B1 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+		C265B5D5DDEDCE77825BADD3 /* NetworkRadio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkRadio.swift; sourceTree = "<group>"; };
+		D308229A38A9CF6BFEC15A81 /* Coordinate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coordinate.swift; sourceTree = "<group>"; };
+		D3875C04BD6D212EB6BE491A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		D902A3D5C93971689C256BC1 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		DFD91100DC3DF76D3D298E16 /* DecentralIA.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DecentralIA.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E1F61BE82A7DC34B2F383A80 /* StreetIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreetIndex.swift; sourceTree = "<group>"; };
+		F7B190D8146E785B711B7891 /* examples.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = examples.json; sourceTree = "<group>"; };
+		FB790254986D1F01000D3BF6 /* Map */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Map; path = App/Resources/Map; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		82B1CB517A422910BD36C83B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				75E5B05205F4AA543915AEB0 /* MapLibre in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1599D2B8E14C35EB6882114C = {
+			isa = PBXGroup;
+			children = (
+				3B4CD4088EEACC967F00C481 /* App */,
+				821DCA497D26C2E778AA9327 /* DecentralIA */,
+				3143A466FECA455B13AD2855 /* Tests */,
+				1912F84C25A0AA31FA58E74F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1912F84C25A0AA31FA58E74F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DFD91100DC3DF76D3D298E16 /* DecentralIA.app */,
+				0AA4847E625C44B35315B202 /* DecentralIATests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		3143A466FECA455B13AD2855 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				9B18754A0A873173FC6E0CEF /* ReportTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		3B4CD4088EEACC967F00C481 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				580558B1DE6F6E1DA95D28E4 /* AppModel.swift */,
+				4B11185728D174FB23F56FB0 /* DecentralIAApp.swift */,
+				08987CC91600143280AD17C9 /* Info.plist */,
+				50D6F110821207C60E47B714 /* PrivacyInfo.xcprivacy */,
+				FC1B3F418B3C182645341189 /* Core */,
+				95290F5FFC20C907D3CF67E8 /* Radio */,
+				E7C8ED91912EB0BB62BEAB3D /* Resources */,
+				FC89E5C90D4748F084731E05 /* Views */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		821DCA497D26C2E778AA9327 /* DecentralIA */ = {
+			isa = PBXGroup;
+			children = (
+				9A8FAFDDAC6A144CC73FA9C2 /* docs */,
+			);
+			name = DecentralIA;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		95290F5FFC20C907D3CF67E8 /* Radio */ = {
+			isa = PBXGroup;
+			children = (
+				10ED348F0580F5BE39AB79AC /* BluetoothRadio.swift */,
+				34D49A23C960B01580A25C0E /* DemoRadio.swift */,
+				C265B5D5DDEDCE77825BADD3 /* NetworkRadio.swift */,
+				9603638226EB99601FC8E5FD /* RadioLink.swift */,
+			);
+			path = Radio;
+			sourceTree = "<group>";
+		};
+		98A56422F2CE441A21B16755 /* message-format */ = {
+			isa = PBXGroup;
+			children = (
+				F7B190D8146E785B711B7891 /* examples.json */,
+			);
+			path = "message-format";
+			sourceTree = "<group>";
+		};
+		9A8FAFDDAC6A144CC73FA9C2 /* docs */ = {
+			isa = PBXGroup;
+			children = (
+				98A56422F2CE441A21B16755 /* message-format */,
+			);
+			path = docs;
+			sourceTree = "<group>";
+		};
+		E7C8ED91912EB0BB62BEAB3D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				6FC78D619BE190A73A0C2A1F /* Assets.xcassets */,
+				FB790254986D1F01000D3BF6 /* Map */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		FC1B3F418B3C182645341189 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				5772612F0DCD09120E26D118 /* Category.swift */,
+				D308229A38A9CF6BFEC15A81 /* Coordinate.swift */,
+				AC3FCBC4A035BA0EFD2042B1 /* Inbox.swift */,
+				1EC49F59599B3321DC8DF481 /* MeshMessages.swift */,
+				1FC3FFFDCD7445D2CD41120C /* Protobuf.swift */,
+				11C512589B8774CB42F73799 /* ReportParser.swift */,
+				D902A3D5C93971689C256BC1 /* Store.swift */,
+				E1F61BE82A7DC34B2F383A80 /* StreetIndex.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		FC89E5C90D4748F084731E05 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				3CB1FB3373B0926D103919EF /* MapPackage.swift */,
+				3548802205D8F303044D50F9 /* OfflineMap.swift */,
+				D3875C04BD6D212EB6BE491A /* RootView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		359A09C60B4FA4C4CFCA5F8D /* DecentralIA */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 19399F9E3AD7C7DDEE05E9FA /* Build configuration list for PBXNativeTarget "DecentralIA" */;
+			buildPhases = (
+				D36569725DA94EF8E9D3834D /* Sources */,
+				EAA298901B3692A5225479FB /* Resources */,
+				82B1CB517A422910BD36C83B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DecentralIA;
+			packageProductDependencies = (
+				66DCD68D7D361EA442E9DC5A /* MapLibre */,
+			);
+			productName = DecentralIA;
+			productReference = DFD91100DC3DF76D3D298E16 /* DecentralIA.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F377A60213B8B4A9AB813EED /* DecentralIATests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 982B22B652800697BE23E06D /* Build configuration list for PBXNativeTarget "DecentralIATests" */;
+			buildPhases = (
+				BB8A15421FB4E1CF3870C840 /* Sources */,
+				008A05BF2772763CCB942BCB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8CB663A2F272E458535B82D7 /* PBXTargetDependency */,
+			);
+			name = DecentralIATests;
+			packageProductDependencies = (
+			);
+			productName = DecentralIATests;
+			productReference = 0AA4847E625C44B35315B202 /* DecentralIATests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4E102D7E86D5C7590A79FB5E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					359A09C60B4FA4C4CFCA5F8D = {
+						DevelopmentTeam = J6P4W4L42B;
+						ProvisioningStyle = Automatic;
+					};
+					F377A60213B8B4A9AB813EED = {
+						DevelopmentTeam = J6P4W4L42B;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = AAC41182E5FA0202A59FB744 /* Build configuration list for PBXProject "DecentralIA" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1599D2B8E14C35EB6882114C;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				3829403F4CDC04DAB8D4FEC7 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1912F84C25A0AA31FA58E74F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				359A09C60B4FA4C4CFCA5F8D /* DecentralIA */,
+				F377A60213B8B4A9AB813EED /* DecentralIATests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		008A05BF2772763CCB942BCB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				846404AC273FAB9009F272E5 /* examples.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EAA298901B3692A5225479FB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2254B8D142E79E39FE803905 /* Assets.xcassets in Resources */,
+				6683ECB2DD39AF85B36E0DE7 /* Map in Resources */,
+				BE9F6A723994B54910B69D84 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BB8A15421FB4E1CF3870C840 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4967EEDDDD19922B1BD97083 /* ReportTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D36569725DA94EF8E9D3834D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7BDC1CCF1A385450715066D9 /* AppModel.swift in Sources */,
+				66055B9ECFB70D4BC4AC451C /* BluetoothRadio.swift in Sources */,
+				3CD3B16B1B82A74847577D95 /* Category.swift in Sources */,
+				D27D3AC2D0A7AD81240CB67D /* Coordinate.swift in Sources */,
+				A29D3362BE176FD1D01A934B /* DecentralIAApp.swift in Sources */,
+				39E0BE6B9CB26E820005E1D0 /* DemoRadio.swift in Sources */,
+				12520F87874358B0CF31B27E /* Inbox.swift in Sources */,
+				817FA028EAAF0411160BAEFD /* MapPackage.swift in Sources */,
+				EC235F609416EBB9BA07E13F /* MeshMessages.swift in Sources */,
+				3DB73E8AB5395F4C9970C8CD /* NetworkRadio.swift in Sources */,
+				605ADC38B3BDDB3AFA9197BA /* OfflineMap.swift in Sources */,
+				0837F400F19AD1F05765B24B /* Protobuf.swift in Sources */,
+				0305BED154A70FA25CE87B3B /* RadioLink.swift in Sources */,
+				DDE2352977FB414F872FDDC6 /* ReportParser.swift in Sources */,
+				A42828BE6D30713940674FD1 /* RootView.swift in Sources */,
+				AB6AFB50936E22B2496859ED /* Store.swift in Sources */,
+				1E3836DFB345C8D4EFFBF5C0 /* StreetIndex.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8CB663A2F272E458535B82D7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 359A09C60B4FA4C4CFCA5F8D /* DecentralIA */;
+			targetProxy = BFA499DF46425C01302373BF /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		03A0758C03E7ECA1F5A68067 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = J6P4W4L42B;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		1E2FF89D06F865B67FD706F8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jayfruechte.decentralia.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DecentralIA.app/DecentralIA";
+			};
+			name = Debug;
+		};
+		691D2A51E6843D5E49D370D2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jayfruechte.decentralia.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DecentralIA.app/DecentralIA";
+			};
+			name = Release;
+		};
+		A08CD6E56D75F776ED6A18C0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jayfruechte.decentralia;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B068217357C59E6E8DB03AD3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jayfruechte.decentralia;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		EFA0489EE5DBAB0D5B067A17 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = J6P4W4L42B;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		19399F9E3AD7C7DDEE05E9FA /* Build configuration list for PBXNativeTarget "DecentralIA" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A08CD6E56D75F776ED6A18C0 /* Debug */,
+				B068217357C59E6E8DB03AD3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		982B22B652800697BE23E06D /* Build configuration list for PBXNativeTarget "DecentralIATests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1E2FF89D06F865B67FD706F8 /* Debug */,
+				691D2A51E6843D5E49D370D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AAC41182E5FA0202A59FB744 /* Build configuration list for PBXProject "DecentralIA" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EFA0489EE5DBAB0D5B067A17 /* Debug */,
+				03A0758C03E7ECA1F5A68067 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		3829403F4CDC04DAB8D4FEC7 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution";
+			requirement = {
+				kind = exactVersion;
+				version = 7.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		66DCD68D7D361EA442E9DC5A /* MapLibre */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3829403F4CDC04DAB8D4FEC7 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;
+			productName = MapLibre;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 4E102D7E86D5C7590A79FB5E /* Project object */;
+}

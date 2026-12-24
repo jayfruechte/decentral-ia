@@ -1,0 +1,34 @@
+# Decentral IA for iPhone
+
+Puts short reports from a mesh radio onto an offline map of the Des Moines, Iowa area. No account, no server, no internet needed.
+
+**Status: early development.** Today it receives reports, puts clear ones on the map and lists unclear ones for review. It doesn't send yet.
+
+> Decentral IA is not an emergency service and does not contact 911 or dispatch. In an emergency, call 911.
+
+## What a report looks like
+Anyone on the channel can type one in any Meshtastic client:
+
+- `#FIRE 6th & University garage on fire`
+- `#ROAD 41.5868,-93.6250 bridge closed`
+- `#POWER HERE` (needs a fresh, exact position from the sender's radio)
+
+The full rules are in [message format](../docs/message-format/README.md).
+
+## Build
+You need Xcode 27 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+    cd ios
+    xcodegen generate
+    open DecentralIA.xcodeproj
+
+No radio? Use the [test mesh](../tools/testmesh/README.md) to connect the iPhone and desktop apps over Wi-Fi. The simulator has no Bluetooth, but it can use the test mesh, or run with `-demo YES` for a scripted radio.
+
+The map is already in the repository. To rebuild it from current OpenStreetMap data, run `tools/map/fetch.sh`, then `python3 tools/map/build.py`, both from the top of the repository. To cover another area, change the bounds in both files and the home area in `ios/App/Core/Coordinate.swift`.
+
+## License
+- The app is under the [GNU GPL, version 3](../LICENSE). You can use, change and share it. If you share a changed version, share its source under the same license.
+- The [message format](../docs/message-format) is under [Apache 2.0](../docs/message-format/LICENSE), so any project can implement it.
+- Map data is © OpenStreetMap contributors. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Meshtastic® is a registered trademark of Meshtastic LLC. Decentral IA works with Meshtastic radios but is not affiliated with or endorsed by the Meshtastic project.
