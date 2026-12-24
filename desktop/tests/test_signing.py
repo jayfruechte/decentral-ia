@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 from station import signing as sig
 from station.store import Store
@@ -103,3 +106,40 @@ def test_claude_notes(text):
 
     r = interpret(text)
     assert (r.lat, r.lon, r.detail) == (41.6008, -93.62576, "garage on fire")
+
+
+FORMAT = Path(__file__).resolve().parents[2] / "docs/message-format"
+
+
+@pytest.mark.parametrize("file", ["dia1-vectors.json", "dia1-vectors-swift.json"])
+def test_published_vectors(file):
+    """One set was made here in Python, the other by the iPhone's Swift code."""
+    vectors = json.loads((FORMAT / file).read_text(encoding="utf-8"))
+    pk, _ = sig.read_card(vectors["contact"])
+    assert pk.hex() == vectors["public_key"]
+    for report in vectors["reports"]:
+        checked = sig.verify(bytes.fromhex(report["companion"]))
+        assert checked[1:3] == (pk, report["observed"])
+        assert sig.matches(report["text"], checked)
+        assert not sig.matches(report["text"] + "!", checked)
+
+
+def test_only_known_signers_are_trusted(tmp_path):
+    store = Store(tmp_path / "trust.db")
+    with store.lock, store.db:
+        store.contacts.act("create", name="Me", password="correct horse battery")
+    mine = store.add("#INFO NOLOC | mine", signed=True)
+    other = sig.create("Them", "another long passphrase")[0]
+    text, frame = sig.sign(other, "#INFO NOLOC | theirs", 1_800_000_000)
+    theirs = store.add(text, "Mesh", "7/1")
+    store.companion(7, frame)
+    plain = store.add("#INFO NOLOC | unsigned")
+    trusted = lambda: {e["id"]: e["trusted"] for e in store.entries()}
+    assert trusted() == {mine: True, theirs: False, plain: False}
+    pk = sig.public(other).hex()
+    with store.lock, store.db:
+        store.contacts.act("confirm", code=sig.card(other, "Them"), pk=pk)
+    assert trusted()[theirs]
+    with store.lock, store.db:
+        store.contacts.act("revoke", pk=pk)
+    assert not trusted()[theirs]

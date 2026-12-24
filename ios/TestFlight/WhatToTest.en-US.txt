@@ -1,8 +1,10 @@
-First build of Decentral IA. No radio needed for this test.
+Build 2 of Decentral IA can send as well as receive. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
-3. Send a report from the desktop app, or type one in the test mesh window. It should appear on the map within a few seconds.
-4. Turn on airplane mode. The map should still work.
+3. Tap Report on the map. Try your position, a point on the map, and no location. Allow location access.
+4. Send a chat message from the Chat tab and one from the desktop app.
+5. Open a report: verify it, decline it, restore it from the Archive, and move its pin.
+6. Stop the test mesh, send a report, then start it again. It should wait, then go.
 
-Use drills only. The app can't send reports yet, and it can't summon help. In an emergency, call 911.
+Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.

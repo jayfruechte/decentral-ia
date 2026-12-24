@@ -2,10 +2,8 @@ import Foundation
 
 /// Turns what the radio hears into saved messages and reports. No screens or Bluetooth in here.
 final class Inbox {
-    /// A position older than this can't answer "here".
-    static let maxPositionAge: TimeInterval = 60
-    /// Neither can one vaguer than this many meters.
-    static let maxUncertainty = 100.0
+    /// How old or vague a position may be and still answer "here".
+    var limits = HereLimits()
 
     private let store: Store
     private let parser: ReportParser
@@ -30,6 +28,11 @@ final class Inbox {
             try node.readUser(packet.payload)
             try store.rename(packet.from, long: node.longName, short: node.shortName)
             return !node.longName.isEmpty
+        case DIA1.port:
+            guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast,
+                  DIA1.check(packet.payload) != nil else { return false }
+            try store.save(proof: packet.payload, from: packet.from, channel: channel.title)
+            return try store.matchProofs(from: packet.from, channel: channel.title)
         default:
             guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast,
                   let text = packet.text else { return false }
@@ -58,8 +61,31 @@ final class Inbox {
                                  placement: place,
                                  saidHere: parsed.location == .here, placeNote: note))
             changed = true
+            // Its companion may have arrived first.
+            try store.matchProofs(from: packet.from, channel: channel.title)
         }
         return changed
+    }
+
+    /// Saves a report this phone sent, so it shows here like any other.
+    func keep(_ item: Outgoing, from node: UInt32) throws {
+        guard let parsed = parser.parse(item.text) else { return }
+        try store.transaction {
+            guard try store.save(from: node, packet: item.packet, channel: item.channel, text: item.text,
+                                 at: item.createdAt, radioSigned: false) else { return }
+            let (place, note) = placement(for: parsed.location, from: node, at: item.createdAt)
+            try store.add(Report(from: node, packet: item.packet, tag: parsed.tag, details: parsed.details, text: item.text,
+                                 observedAt: item.createdAt, source: .unsigned, placement: place,
+                                 saidHere: false, placeNote: note))
+        }
+        try store.matchProofs(from: node, channel: item.channel)
+    }
+
+    /// Marks this phone's report as signed, once its signature has reached the radio and not before.
+    func keepSignature(_ item: Outgoing, from node: UInt32) throws {
+        guard item.state == .sent, let companion = item.data else { return }
+        try store.save(proof: companion, from: node, channel: item.channel)
+        try store.matchProofs(from: node, channel: item.channel)
     }
 
     private func placement(for location: ParsedReport.Location, from node: UInt32, at date: Date) -> (Report.Placement, note: String?) {
@@ -74,14 +100,14 @@ final class Inbox {
         case .withheld: return (.needsReview("Sent without a location"), nil)
         case .here:
             guard let last = positions[node] else { return (.needsReview("The sender's radio hasn't shared a position"), nil) }
-            if let problem = Self.problem(with: last.position, measured: last.at, for: date) { return (.needsReview(problem), nil) }
+            if let problem = problem(with: last.position, measured: last.at, for: date) { return (.needsReview(problem), nil) }
             return (.placed(last.position.coordinate), nil)
         }
     }
 
-    private static func problem(with position: NodePosition, measured: Date, for date: Date) -> String? {
-        if abs(date.timeIntervalSince(measured)) > maxPositionAge { return "The sender's last position is too old" }
-        guard let uncertainty = position.uncertainty, uncertainty <= maxUncertainty else {
+    private func problem(with position: NodePosition, measured: Date, for date: Date) -> String? {
+        if abs(date.timeIntervalSince(measured)) > TimeInterval(limits.seconds) { return "The sender's last position is too old" }
+        guard let uncertainty = position.uncertainty, uncertainty <= Double(limits.meters) else {
             return "The sender's position is only approximate"
         }
         return nil
@@ -94,7 +120,7 @@ final class Inbox {
         var changed = false
         for report in try store.reports()
         where report.from == node && report.saidHere && report.coordinate == nil
-            && Self.problem(with: position, measured: date, for: report.observedAt) == nil {
+            && problem(with: position, measured: date, for: report.observedAt) == nil {
             try store.place(report.id, at: position.coordinate)
             changed = true
         }

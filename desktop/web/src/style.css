@@ -489,3 +489,32 @@ textarea {
     gap: 10px;
   }
 }
+
+.filterpanel {
+  margin-top: 8px;
+}
+.filterpanel summary {
+  cursor: pointer;
+}
+.filterpanel label {
+  display: block;
+  margin: 6px 0;
+}
+.filterpanel label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.filterpanel label.check input {
+  width: auto;
+}
+.chat > input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0;
+}
+.filterpanel[open] {
+  max-height: 40vh;
+  overflow: auto;
+  flex-shrink: 0;
+}

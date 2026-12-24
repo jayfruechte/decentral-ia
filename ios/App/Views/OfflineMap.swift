@@ -4,12 +4,20 @@ import SwiftUI
 struct OfflineMap: UIViewRepresentable {
     var reports: [Report]
     @Binding var selected: Report?
+    var notes: [MapNote] = []
+    var openNote: (MapNote) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let map = MLNMapView(frame: .zero, styleURL: try? MapPackage.style())
+        let map = Self.makeMap()
         map.delegate = context.coordinator
+        map.addGestureRecognizer(UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pressed)))
+        return map
+    }
+
+    static func makeMap() -> MLNMapView {
+        let map = MLNMapView(frame: .zero, styleURL: try? MapPackage.style())
         map.setCenter(CLLocationCoordinate2D(latitude: 41.595, longitude: -93.63), zoomLevel: 11.5, animated: false)
         map.minimumZoomLevel = 8
         map.maximumZoomLevel = 18
@@ -23,6 +31,7 @@ struct OfflineMap: UIViewRepresentable {
     func updateUIView(_ map: MLNMapView, context: Context) {
         context.coordinator.parent = self
         context.coordinator.show(reports, on: map)
+        context.coordinator.show(notes, on: map)
     }
 
     final class Pin: MLNPointAnnotation {
@@ -35,7 +44,38 @@ struct OfflineMap: UIViewRepresentable {
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     }
 
+    final class NotePin: MLNPointAnnotation {
+        var note: MapNote
+        init(_ note: MapNote) {
+            self.note = note
+            super.init()
+            coordinate = CLLocationCoordinate2D(latitude: note.place.latitude, longitude: note.place.longitude)
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+    }
+
     final class Coordinator: NSObject, MLNMapViewDelegate {
+        private var notePins: [Int64: NotePin] = [:]
+
+        /// Press and hold to add a note.
+        @objc func pressed(_ press: UILongPressGestureRecognizer) {
+            guard press.state == .began, let map = press.view as? MLNMapView else { return }
+            let point = map.convert(press.location(in: map), toCoordinateFrom: map)
+            parent.openNote(MapNote(place: Coordinate(latitude: point.latitude, longitude: point.longitude), text: ""))
+        }
+
+        func show(_ notes: [MapNote], on map: MLNMapView) {
+            let current = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0) })
+            let gone = notePins.filter { current[$0.key] != $0.value.note }
+            map.removeAnnotations(Array(gone.values))
+            gone.keys.forEach { notePins[$0] = nil }
+            for note in notes where notePins[note.id] == nil {
+                let pin = NotePin(note)
+                notePins[note.id] = pin
+                map.addAnnotation(pin)
+            }
+        }
+
         var parent: OfflineMap
         private var pins: [Int64: Pin] = [:]
         private var focused: Int64?
@@ -62,6 +102,11 @@ struct OfflineMap: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            if let pin = annotation as? NotePin {
+                let view = PinView(reuseIdentifier: nil)
+                view.show(pin.note)
+                return view
+            }
             guard let pin = annotation as? Pin else { return nil }
             let view = PinView(reuseIdentifier: nil)
             view.show(pin.report)
@@ -70,6 +115,7 @@ struct OfflineMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) {
             mapView.deselectAnnotation(annotation, animated: false)
+            if let pin = annotation as? NotePin { return parent.openNote(pin.note) }
             guard let pin = annotation as? Pin else { return }
             focused = pin.report.id // it's already on screen, so don't move the map
             parent.selected = pin.report
@@ -77,6 +123,24 @@ struct OfflineMap: UIViewRepresentable {
     }
 
     final class PinView: MLNAnnotationView {
+        /// Square and pale, so a note of yours never looks like a report.
+        func show(_ note: MapNote) {
+            frame = CGRect(x: 0, y: 0, width: 44, height: 44)
+            let badge = UIImageView(image: UIImage(systemName: "note.text",
+                                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
+            badge.frame = bounds.insetBy(dx: 8, dy: 8)
+            badge.contentMode = .center
+            badge.tintColor = .black
+            badge.backgroundColor = UIColor(red: 1, green: 0.88, blue: 0.45, alpha: 1)
+            badge.layer.cornerRadius = 5
+            badge.layer.borderWidth = 1.5
+            badge.layer.borderColor = UIColor.black.cgColor
+            addSubview(badge)
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+            accessibilityLabel = "Your note: \(note.text)"
+        }
+
         func show(_ report: Report) {
             frame = CGRect(x: 0, y: 0, width: 44, height: 44)
             let badge = UIImageView(image: UIImage(systemName: report.category.symbol,
@@ -89,12 +153,20 @@ struct OfflineMap: UIViewRepresentable {
             badge.layer.borderWidth = 2.5
             badge.layer.borderColor = UIColor.white.cgColor
             addSubview(badge)
+            if report.verdict == .verified {
+                let seal = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
+                seal.frame = CGRect(x: 27, y: 2, width: 16, height: 16)
+                seal.tintColor = UIColor(red: 0.12, green: 0.55, blue: 0.24, alpha: 1)
+                seal.backgroundColor = .white
+                seal.layer.cornerRadius = 8
+                addSubview(seal)
+            }
             layer.shadowOpacity = 0.3
             layer.shadowRadius = 2
             layer.shadowOffset = CGSize(width: 0, height: 1)
             isAccessibilityElement = true
             accessibilityTraits = .button
-            accessibilityLabel = "\(report.title), pending, unverified. \(report.details)"
+            accessibilityLabel = "\(report.title), \(report.status). \(report.details)"
         }
     }
 }

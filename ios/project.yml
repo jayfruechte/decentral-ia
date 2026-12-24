@@ -9,7 +9,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: J6P4W4L42B
 
@@ -45,8 +45,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        NSBluetoothAlwaysUsageDescription: Decentral IA uses Bluetooth to connect to your mesh radio and receive reports from it.
+        NSBluetoothAlwaysUsageDescription: Decentral IA uses Bluetooth to connect to your mesh radio and to send and receive reports and messages.
         NSLocalNetworkUsageDescription: Decentral IA looks for a radio, or a test mesh on your computer, on your own Wi-Fi network.
+        NSLocationWhenInUseUsageDescription: Decentral IA uses your location only while you write a report, to put it in the message your radio sends.
+        NSCameraUsageDescription: Decentral IA uses the camera only to scan a contact's code.
         NSBonjourServices:
           - _meshtastic._tcp
         UIBackgroundModes:
@@ -64,6 +66,8 @@ targets:
     sources:
       - path: Tests
       - path: ../docs/message-format/examples.json
+        buildPhase: resources
+      - path: ../docs/message-format/dia1-vectors.json
         buildPhase: resources
     settings:
       base:
