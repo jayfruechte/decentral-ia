@@ -78,6 +78,26 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Show everything").click()
     page.get_by_role("button", name="History", exact=False).wait_for(state="detached")
     hidden.wait_for()
+    # Far reports leave the map by distance and come back.
+    page.locator(".filterpanel label").filter(has_text="Only within").locator(
+        "select"
+    ).select_option("1")
+    page.get_by_role("button", name="History", exact=False).wait_for()
+    page.get_by_role("button", name="Show everything").click()
+    page.get_by_role("button", name="History", exact=False).wait_for(state="detached")
+    # Two reports on one corner are offered as a list.
+    for note in ("Pile one", "Pile two"):
+        page.get_by_role("button", name="New report").click()
+        page.get_by_placeholder("6th Ave & University Ave").fill("41.58000,-93.66000")
+        page.get_by_text("#FIRE 41.58000,-93.66000", exact=True).wait_for()
+        page.get_by_placeholder("What did you observe?").fill(note)
+        page.get_by_text("Add to drill").click()
+        page.locator("button.item").filter(has_text=note).wait_for()
+    page.locator(".pin").filter(has_text="2").first.click(force=True)
+    page.get_by_text("2 reports here").wait_for()
+    page.locator(".pile").get_by_role("button", name="Pile one", exact=False).click()
+    page.get_by_text("Verify", exact=True).wait_for()
+    page.get_by_role("button", name="Reports").click()
     page.get_by_role("button", name="Chat").click()
     page.get_by_placeholder("Write a message").fill("Located chat")
     page.get_by_label("Location to add, optional").fill("6th & University")
