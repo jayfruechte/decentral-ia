@@ -31,9 +31,6 @@ The iPhone app receives reports by Bluetooth or Wi-Fi and shows them on its map.
    - `#FIRE garage on fire at 6th Ave & University Ave`
 5. Accept `SUPPLIES` as well as `SUPPLY` for the supplies category. The format lists `SUPPLIES`, so send that one.
 6. Keep sending ` | ` between the place and the details, and coordinates instead of `HERE`.
+7. Pin a repeated corner when only one match is near central Des Moines, and say so on the report. The owner decided this on 2026-12-23. The rule is in the [message format](docs/message-format/README.md): `6th & University` is pinned at about 41.6008, -93.6258 with a note, and `14th & Grand` still goes to review.
 
 If one of these is wrong for the desktop, say so in the pull request instead of working around it.
-
-### Waiting for the owner's decision
-
-`6th & University` also matches a 6th Street about 13 miles west. The iPhone app pins the corner near central Des Moines, with a note on the report. The desktop app sends it to review. Leave both as they are until this is decided.

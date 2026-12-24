@@ -22,6 +22,7 @@ A report is a plain text message on a shared channel, so people can read and typ
 
 **What a receiver does**
 - Known tag with any text after it: a report. If the place isn't clear, a person must review it. The receiver must not guess.
+- Street names that cross in more than one place: if exactly one of them is within 10 km of central Des Moines (41.59, -93.625), pin that one and note on the report that the names also cross in another town. Otherwise a person must review it. So `6th & University` is pinned, and `14th & Grand` goes to review.
 - Unknown tag: a report only if the place is a coordinate, crossing or `HERE`, or the message contains ` | `.
 - A tag with nothing after it, or a tag later in the message: ordinary chat.
 - `#SOS`, even alone: shown prominently as an unverified distress message.
