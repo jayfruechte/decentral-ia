@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 from station import signing as sig
 from station.store import Store
@@ -103,3 +106,19 @@ def test_claude_notes(text):
 
     r = interpret(text)
     assert (r.lat, r.lon, r.detail) == (41.6008, -93.62576, "garage on fire")
+
+
+FORMAT = Path(__file__).resolve().parents[2] / "docs/message-format"
+
+
+@pytest.mark.parametrize("file", ["dia1-vectors.json", "dia1-vectors-swift.json"])
+def test_published_vectors(file):
+    """One set was made here in Python, the other by the iPhone's Swift code."""
+    vectors = json.loads((FORMAT / file).read_text(encoding="utf-8"))
+    pk, _ = sig.read_card(vectors["contact"])
+    assert pk.hex() == vectors["public_key"]
+    for report in vectors["reports"]:
+        checked = sig.verify(bytes.fromhex(report["companion"]))
+        assert checked[1:3] == (pk, report["observed"])
+        assert sig.matches(report["text"], checked)
+        assert not sig.matches(report["text"] + "!", checked)
