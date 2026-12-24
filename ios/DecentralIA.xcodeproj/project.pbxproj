@@ -8,8 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		0305BED154A70FA25CE87B3B /* RadioLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9603638226EB99601FC8E5FD /* RadioLink.swift */; };
+		050D58A79A27D25C6E0CA718 /* SettingsScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65F96EBB61765832FB37724 /* SettingsScreens.swift */; };
 		0837F400F19AD1F05765B24B /* Protobuf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FC3FFFDCD7445D2CD41120C /* Protobuf.swift */; };
 		12520F87874358B0CF31B27E /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3FCBC4A035BA0EFD2042B1 /* Inbox.swift */; };
+		13A41286DB382624AC44A431 /* ReportFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA55A561DA1AC08E927FCEA /* ReportFilter.swift */; };
 		1E3836DFB345C8D4EFFBF5C0 /* StreetIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F61BE82A7DC34B2F383A80 /* StreetIndex.swift */; };
 		2254B8D142E79E39FE803905 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6FC78D619BE190A73A0C2A1F /* Assets.xcassets */; };
 		24062E8CD5AC22D054ABC75B /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04454B2C619B1F797CB6CB8 /* Outbox.swift */; };
@@ -69,6 +71,7 @@
 		3CB1FB3373B0926D103919EF /* MapPackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPackage.swift; sourceTree = "<group>"; };
 		4308D8333FB7BFCDF9219E8F /* ChatScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatScreen.swift; sourceTree = "<group>"; };
 		49062DFABB3D8E6A7DCD6A07 /* Identity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Identity.swift; sourceTree = "<group>"; };
+		4AA55A561DA1AC08E927FCEA /* ReportFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportFilter.swift; sourceTree = "<group>"; };
 		4B11185728D174FB23F56FB0 /* DecentralIAApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecentralIAApp.swift; sourceTree = "<group>"; };
 		50D6F110821207C60E47B714 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5772612F0DCD09120E26D118 /* Category.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Category.swift; sourceTree = "<group>"; };
@@ -94,6 +97,7 @@
 		EC5E6498660E7D0D4E89EFE7 /* LocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationProvider.swift; sourceTree = "<group>"; };
 		F5C9E221A1C3B0B30760836A /* ReportDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportDetail.swift; sourceTree = "<group>"; };
 		F63606E22BDEFD94596830C8 /* Compose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compose.swift; sourceTree = "<group>"; };
+		F65F96EBB61765832FB37724 /* SettingsScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScreens.swift; sourceTree = "<group>"; };
 		F7B190D8146E785B711B7891 /* examples.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = examples.json; sourceTree = "<group>"; };
 		FB790254986D1F01000D3BF6 /* Map */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Map; path = App/Resources/Map; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -213,6 +217,7 @@
 				1EC49F59599B3321DC8DF481 /* MeshMessages.swift */,
 				C04454B2C619B1F797CB6CB8 /* Outbox.swift */,
 				1FC3FFFDCD7445D2CD41120C /* Protobuf.swift */,
+				4AA55A561DA1AC08E927FCEA /* ReportFilter.swift */,
 				11C512589B8774CB42F73799 /* ReportParser.swift */,
 				D902A3D5C93971689C256BC1 /* Store.swift */,
 				E1F61BE82A7DC34B2F383A80 /* StreetIndex.swift */,
@@ -232,6 +237,7 @@
 				969A03BCB1975D66527230C5 /* PointPicker.swift */,
 				F5C9E221A1C3B0B30760836A /* ReportDetail.swift */,
 				D3875C04BD6D212EB6BE491A /* RootView.swift */,
+				F65F96EBB61765832FB37724 /* SettingsScreens.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -381,8 +387,10 @@
 				0837F400F19AD1F05765B24B /* Protobuf.swift in Sources */,
 				0305BED154A70FA25CE87B3B /* RadioLink.swift in Sources */,
 				61AE03821EB7BC87172D7B94 /* ReportDetail.swift in Sources */,
+				13A41286DB382624AC44A431 /* ReportFilter.swift in Sources */,
 				DDE2352977FB414F872FDDC6 /* ReportParser.swift in Sources */,
 				A42828BE6D30713940674FD1 /* RootView.swift in Sources */,
+				050D58A79A27D25C6E0CA718 /* SettingsScreens.swift in Sources */,
 				AB6AFB50936E22B2496859ED /* Store.swift in Sources */,
 				1E3836DFB345C8D4EFFBF5C0 /* StreetIndex.swift in Sources */,
 			);

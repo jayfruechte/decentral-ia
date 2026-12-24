@@ -316,3 +316,57 @@ final class ReviewTests: XCTestCase {
         }
     }
 }
+
+final class FilterTests: XCTestCase {
+    private func report(_ tag: String, hoursAgo: Double = 0, signed: Bool = false) -> Report {
+        Report(from: 1, packet: 1, tag: tag, details: "", text: "", observedAt: now.addingTimeInterval(-hoursAgo * 3600),
+               source: .unsigned, placement: .needsReview(""), saidHere: false, signerKey: signed ? Data([1]) : nil)
+    }
+
+    func testExpiryCategoryAndSigned() {
+        var filter = ReportFilter()
+        XCTAssertFalse(filter.isOn)
+        XCTAssertTrue(filter.shows(report("FIRE", hoursAgo: 1000), at: now))
+        filter.keepHours = 6
+        XCTAssertTrue(filter.shows(report("FIRE", hoursAgo: 5), at: now))
+        XCTAssertFalse(filter.shows(report("FIRE", hoursAgo: 7), at: now))
+        filter.hidden = [.road]
+        XCTAssertFalse(filter.shows(report("ROAD"), at: now))
+        filter.signedOnly = true
+        XCTAssertFalse(filter.shows(report("FIRE"), at: now))
+        XCTAssertTrue(filter.shows(report("FIRE", signed: true), at: now))
+    }
+
+    func testDistressIsNeverHidden() {
+        let filter = ReportFilter(keepHours: 1, hidden: Set(Category.allCases), signedOnly: true)
+        XCTAssertTrue(filter.shows(report("SOS", hoursAgo: 500), at: now))
+    }
+
+    func testChatLocationOnlyWhenAsked() throws {
+        XCTAssertEqual(try Compose.checkedChat("all fine"), "all fine")
+        XCTAssertEqual(try Compose.checkedChat("all fine", at: here), "all fine @ 41.60000,-93.62500")
+        XCTAssertThrowsError(try Compose.checkedChat(String(repeating: "a", count: 160), at: here))
+        XCTAssertThrowsError(try Compose.checkedChat("#lunch", at: here))
+    }
+
+    func testFullRadioQueue() throws {
+        var full = ProtoWriter()
+        full.varint(3, 16)
+        XCTAssertTrue(try QueueStatus(full.data).isFull)
+        full.varint(2, 4)
+        XCTAssertFalse(try QueueStatus(full.data).isFull)
+        XCTAssertFalse(try QueueStatus(Data()).isFull)
+    }
+
+    func testLooserHereLimits() throws {
+        let store = try Store(url: nil)
+        let inbox = Inbox(store: store, streets: nil)
+        inbox.limits = HereLimits(seconds: 300, meters: 100)
+        let t = UInt32(now.timeIntervalSince1970)
+        for data in [Sample.position(7, 41.6, -93.625, at: t - 200), Sample.text("#FIRE HERE", from: 7, id: 1, at: t)] {
+            guard case .packet(let packet) = try FromRadio(data) else { return XCTFail() }
+            _ = try inbox.receive(packet, channel: dsm, now: now)
+        }
+        XCTAssertEqual(try store.reports().first?.coordinate, here)
+    }
+}

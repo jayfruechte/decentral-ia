@@ -18,7 +18,9 @@ struct RootView: View {
             RadioScreen()
                 .tabItem { Label("Radio", systemImage: "antenna.radiowaves.left.and.right") }.tag(Tab.radio)
         }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in model.tick() }
         .onAppear {
+            model.tick()
             #if DEBUG
             switch UserDefaults.standard.string(forKey: "tab") {
             case "reports": tab = .reports
@@ -35,6 +37,7 @@ struct MapScreen: View {
     @Environment(AppModel.self) private var model
     var openRadio: () -> Void
     @State private var composing = false
+    @State private var filtering = false
 
     var body: some View {
         @Bindable var model = model
@@ -48,6 +51,16 @@ struct MapScreen: View {
                     .background(.regularMaterial, in: Capsule())
                     .padding(.top, 8)
             }
+            .overlay(alignment: .topTrailing) {
+                Button { filtering = true } label: {
+                    Image(systemName: model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                        .font(.title2).padding(6).background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel(model.filter.isOn ? "Filters are on" : "Filters")
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.top, 58).padding(.trailing, 12)
+            }
+            .sheet(isPresented: $filtering) { FilterScreen() }
             .overlay(alignment: .bottomLeading) { MapCredit() }
             .overlay(alignment: .bottomTrailing) {
                 Button("Report", systemImage: "plus") { composing = true }
@@ -89,6 +102,7 @@ struct ReportsScreen: View {
     var showOnMap: (Report) -> Void
     @State private var opened: Report?
     @State private var composing = false
+    @State private var filtering = false
 
     /// Ours that aren't on the list below yet, or need something from the person.
     private var unsent: [Outgoing] {
@@ -129,9 +143,14 @@ struct ReportsScreen: View {
                         }
                     }
                 }
-                if !model.archived.isEmpty {
+                if !model.history.isEmpty || !model.archived.isEmpty {
                     Section {
-                        NavigationLink("Archive (\(model.archived.count) declined)") { ArchiveScreen() }
+                        if !model.history.isEmpty {
+                            NavigationLink("History (\(model.history.count) filtered out)") { HistoryScreen() }
+                        }
+                        if !model.archived.isEmpty {
+                            NavigationLink("Archive (\(model.archived.count) declined)") { ArchiveScreen() }
+                        }
                     }
                 }
             }
@@ -145,10 +164,31 @@ struct ReportsScreen: View {
             .navigationTitle("Reports")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { Button("New report", systemImage: "plus") { composing = true } }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(model.filter.isOn ? "Filters on" : "Filters",
+                           systemImage: model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") {
+                        filtering = true
+                    }
+                }
             }
             .sheet(isPresented: $composing) { ComposeReport() }
+            .sheet(isPresented: $filtering) { FilterScreen() }
             .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
         }
+    }
+}
+
+struct HistoryScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var opened: Report?
+
+    var body: some View {
+        List(model.history) { report in
+            Button { opened = report } label: { ReportRow(report: report) }
+        }
+        .buttonStyle(.plain)
+        .navigationTitle("History")
+        .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
     }
 }
 
@@ -257,6 +297,7 @@ struct RadioScreen: View {
                 }
                 Section {
                     NavigationLink("Signing and contacts") { ContactsScreen() }
+                    NavigationLink("“HERE” reports") { LimitsScreen() }
                 }
                 Section("About") {
                     Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")

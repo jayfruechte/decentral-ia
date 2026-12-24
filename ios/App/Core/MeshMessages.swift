@@ -58,12 +58,18 @@ struct QueueStatus: Equatable {
     /// 0 when the radio took the message.
     var result = 0
     var packet: UInt32 = 0
+    /// Room left in the radio's sending queue, and its size. A zero is simply left out of the message.
+    var free = 0
+    var size = 0
+    var isFull: Bool { size > 0 && free == 0 }
 
     init(_ data: Data) throws {
         var reader = ProtoReader(data)
         while let (field, value) = try reader.next() {
             switch field {
             case 1: result = Int(Int32(bitPattern: value.uint32 ?? 0))
+            case 2: free = Int(value.uint32 ?? 0)
+            case 3: size = Int(value.uint32 ?? 0)
             case 4: packet = value.uint32 ?? 0
             default: break
             }
