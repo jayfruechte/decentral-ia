@@ -31,12 +31,35 @@ struct Report: Identifiable, Equatable {
     /// Set when this phone sent the report.
     var delivery: OutgoingState?
 
+    /// Set once a signed companion has checked out against this exact text.
+    var signerKey: Data?
+    /// When the signer says they saw it, which isn't when it was heard.
+    var signedAt: Date?
+    var signer: Signer?
+
+    /// The message without the report ID that signing adds.
+    var displayText: String { DIA1.split(text).body }
     var category: Category { Category(tag: tag) }
     var receivedCoordinate: Coordinate? { if case .placed(let c) = placement { c } else { nil } }
     var coordinate: Coordinate? { movedTo ?? receivedCoordinate }
     var isMine: Bool { delivery != nil }
     var isDeclined: Bool { verdict == .declined }
     var title: String { category == .other ? "#\(tag)" : category.title }
+}
+
+/// Who signed, as far as this phone's contacts know.
+enum Signer: Equatable {
+    case me
+    case contact(String)
+    case unknown
+    case revoked(String)
+}
+
+struct ContactEntry: Identifiable, Equatable {
+    var publicKey: Data
+    var callsign: String
+    var revoked: Bool
+    var id: Data { publicKey }
 }
 
 enum Verdict: String { case verified, declined }
@@ -99,6 +122,23 @@ final class Store {
                 try run("PRAGMA user_version = 2")
             }
         }
+        if version < 3 {
+            try transaction {
+                try run("CREATE TABLE contacts(public_key BLOB PRIMARY KEY, callsign TEXT, revoked INTEGER)")
+                // Valid companions, kept because one can arrive before its report.
+                try run("CREATE TABLE proofs(from_node INTEGER, channel TEXT, frame BLOB, UNIQUE(from_node, channel, frame))")
+                // Which transmissions have been matched with one. The report ID is only trusted from here.
+                try run("""
+                    CREATE TABLE signatures(from_node INTEGER, packet INTEGER, public_key BLOB, report_id TEXT, observed_at REAL, \
+                    PRIMARY KEY(from_node, packet))
+                    """)
+                // Every key this phone has signed with, so replacing one doesn't disown older reports.
+                try run("CREATE TABLE my_keys(public_key BLOB PRIMARY KEY)")
+                try run("ALTER TABLE outgoing ADD COLUMN parent INTEGER")
+                try run("ALTER TABLE outgoing ADD COLUMN data BLOB")
+                try run("PRAGMA user_version = 3")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -125,14 +165,20 @@ final class Store {
                 [place.latitude, place.longitude, id])
     }
 
+    /// One report per signed report ID: a signed report sent again is the same report, so it can't undo a decline.
     func reports() throws -> [Report] {
-        try rows("""
+        let mine = Set(try myKeys())
+        var reportIDs: [Int64: String] = [:]
+        let all = try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
-            r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state \
+            r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state, \
+            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id \
             FROM reports r JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
             LEFT JOIN nodes n ON n.number = r.from_node \
             LEFT JOIN decisions d ON d.from_node = r.from_node AND d.packet = r.packet \
             LEFT JOIN outgoing o ON o.from_node = r.from_node AND o.packet = r.packet \
+            LEFT JOIN signatures s ON s.from_node = r.from_node AND s.packet = r.packet \
+            LEFT JOIN contacts c ON c.public_key = s.public_key \
             ORDER BY m.received_at DESC, r.id DESC
             """) { row in
             let place: Report.Placement = if let lat = row.double(9), let lon = row.double(10) {
@@ -144,6 +190,14 @@ final class Store {
             let name = row.string(12) ?? ""
             var moved: Coordinate?
             if let lat = row.double(16), let lon = row.double(17) { moved = Coordinate(latitude: lat, longitude: lon) }
+            let key = row.data(19)
+            var signer: Signer?
+            if let key {
+                if mine.contains(key) { signer = .me }
+                else if let callsign = row.string(21) { signer = row.int(22) == 1 ? .revoked(callsign) : .contact(callsign) }
+                else { signer = .unknown }
+            }
+            if let id = row.string(23) { reportIDs[row.int(0)] = id }
             return Report(id: row.int(0), from: from, packet: UInt32(truncatingIfNeeded: row.int(2)),
                           tag: row.string(3) ?? "", details: row.string(4) ?? "", text: row.string(5) ?? "",
                           observedAt: Date(timeIntervalSince1970: row.double(6) ?? 0),
@@ -151,9 +205,29 @@ final class Store {
                           saidHere: row.int(8) == 1, placeNote: row.string(13),
                           senderName: name.isEmpty ? String(format: "!%08x", from) : name,
                           verdict: row.string(14).flatMap(Verdict.init), note: row.string(15) ?? "", movedTo: moved,
-                          delivery: row.string(18).flatMap(OutgoingState.init))
+                          delivery: row.string(18).flatMap(OutgoingState.init),
+                          signerKey: key, signedAt: row.double(20).map { Date(timeIntervalSince1970: $0) }, signer: signer)
         }
+        // Newest first, so walk from the oldest: the first copy heard stands for the rest.
+        var seen: [String: Int64] = [:]
+        var repeats: Set<Int64> = []
+        for report in all.reversed() {
+            guard let id = reportIDs[report.id] else { continue }
+            if let first = seen[id] {
+                // Prefer a copy the owner has already decided on.
+                if report.verdict != nil, all.first(where: { $0.id == first })?.verdict == nil {
+                    repeats.insert(first)
+                    seen[id] = report.id
+                } else {
+                    repeats.insert(report.id)
+                }
+            } else {
+                seen[id] = report.id
+            }
+        }
+        return all.filter { !repeats.contains($0.id) }
     }
+
 
     // MARK: Decisions
 
@@ -197,24 +271,29 @@ final class Store {
     // MARK: Outgoing queue
 
     @discardableResult
-    func addOutgoing(kind: OutgoingKind, channel: String, publicOK: Bool, packet: UInt32, text: String, at date: Date) throws -> Int64 {
-        try run("INSERT INTO outgoing(kind, channel, public_ok, packet, text, state, created_at, approved_at) VALUES(?,?,?,?,?,?,?,?)",
-                [kind.rawValue, channel, Int64(publicOK ? 1 : 0), Int64(packet), text, OutgoingState.waiting.rawValue,
-                 date.timeIntervalSince1970, date.timeIntervalSince1970])
+    func addOutgoing(kind: OutgoingKind, channel: String, publicOK: Bool, packet: UInt32, text: String, at date: Date,
+                     parent: Int64? = nil, data: Data? = nil) throws -> Int64 {
+        try run("""
+            INSERT INTO outgoing(kind, channel, public_ok, packet, text, state, created_at, approved_at, parent, data) \
+            VALUES(?,?,?,?,?,?,?,?,?,?)
+            """, [kind.rawValue, channel, Int64(publicOK ? 1 : 0), Int64(packet), text, OutgoingState.waiting.rawValue,
+                  date.timeIntervalSince1970, date.timeIntervalSince1970, parent, data])
         return sqlite3_last_insert_rowid(db)
     }
 
     /// Oldest first.
     func outgoing() throws -> [Outgoing] {
         try rows("""
-            SELECT id, kind, channel, public_ok, packet, text, state, created_at, approved_at, from_node FROM outgoing ORDER BY id
+            SELECT id, kind, channel, public_ok, packet, text, state, created_at, approved_at, from_node, parent, data FROM outgoing \
+            ORDER BY id
             """) { row in
             Outgoing(id: row.int(0), kind: row.string(1).flatMap(OutgoingKind.init) ?? .chat, channel: row.string(2) ?? "",
                      publicOK: row.int(3) == 1, packet: UInt32(truncatingIfNeeded: row.int(4)), text: row.string(5) ?? "",
                      state: row.string(6).flatMap(OutgoingState.init) ?? .uncertain,
                      createdAt: Date(timeIntervalSince1970: row.double(7) ?? 0),
                      approvedAt: Date(timeIntervalSince1970: row.double(8) ?? 0),
-                     from: row.isNull(9) ? nil : UInt32(truncatingIfNeeded: row.int(9)))
+                     from: row.isNull(9) ? nil : UInt32(truncatingIfNeeded: row.int(9)),
+                     parent: row.isNull(10) ? nil : row.int(10), data: row.data(11))
         }
     }
 
@@ -231,12 +310,16 @@ final class Store {
             guard let saved = try outgoing().first(where: { $0.id == item.id }),
                   saved.state == .waiting || saved.state == .failed else { return }
             if let from = saved.from {
-                for table in ["reports", "decisions", "messages"] {
+                for table in ["reports", "decisions", "signatures", "messages"] {
                     try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
                 }
             }
-            try run("DELETE FROM outgoing WHERE id = ?", [item.id])
+            try run("DELETE FROM outgoing WHERE id = ? OR parent = ?", [item.id, item.id])
         }
+    }
+
+    func removeCompanions(of parent: Int64) throws {
+        try run("DELETE FROM outgoing WHERE parent = ? AND state != ?", [parent, OutgoingState.sending.rawValue])
     }
 
     func noteAttempt(at date: Date) throws {
@@ -250,6 +333,55 @@ final class Store {
 
     func attempts() throws -> [Date] {
         try rows("SELECT at FROM sends ORDER BY at") { Date(timeIntervalSince1970: $0.double(0) ?? 0) }
+    }
+
+    // MARK: Signatures and contacts
+
+    /// Keeps a valid companion, the newest 256 of them.
+    func save(proof frame: Data, from: UInt32, channel: String) throws {
+        try run("INSERT OR IGNORE INTO proofs VALUES(?,?,?)", [Int64(from), channel, frame])
+        try run("DELETE FROM proofs WHERE rowid <= (SELECT rowid FROM proofs ORDER BY rowid DESC LIMIT 1 OFFSET 256)")
+    }
+
+    /// Attaches any companion that matches a report from the same radio on the same channel.
+    /// True if something changed. It never touches a decision or a pin.
+    @discardableResult
+    func matchProofs(from: UInt32, channel: String) throws -> Bool {
+        let frames = try rows("SELECT frame FROM proofs WHERE from_node = ? AND channel = ?", [Int64(from), channel]) { $0.data(0) }
+        let proofs = frames.compactMap { $0.flatMap(DIA1.check) }
+        guard !proofs.isEmpty else { return false }
+        let unsigned = try rows("""
+            SELECT m.packet, m.text FROM messages m JOIN reports r ON r.from_node = m.from_node AND r.packet = m.packet \
+            WHERE m.from_node = ? AND m.channel = ? \
+            AND NOT EXISTS(SELECT 1 FROM signatures s WHERE s.from_node = m.from_node AND s.packet = m.packet)
+            """, [Int64(from), channel]) { (packet: $0.int(0), text: $0.string(1) ?? "") }
+        var changed = false
+        for message in unsigned {
+            guard let proof = proofs.first(where: { DIA1.matches(message.text, $0) }) else { continue }
+            try run("INSERT OR IGNORE INTO signatures VALUES(?,?,?,?,?)",
+                    [Int64(from), message.packet, proof.publicKey, proof.reportID, proof.observedAt.timeIntervalSince1970])
+            changed = true
+        }
+        return changed
+    }
+
+    func rememberMyKey(_ publicKey: Data) throws { try run("INSERT OR IGNORE INTO my_keys VALUES(?)", [publicKey]) }
+
+    func myKeys() throws -> [Data] { try rows("SELECT public_key FROM my_keys") { $0.data(0) ?? Data() } }
+
+    func contacts() throws -> [ContactEntry] {
+        try rows("SELECT public_key, callsign, revoked FROM contacts ORDER BY revoked, callsign") {
+            ContactEntry(publicKey: $0.data(0) ?? Data(), callsign: $0.string(1) ?? "", revoked: $0.int(2) == 1)
+        }
+    }
+
+    /// Adds a contact the person has checked. A key already known, or revoked, is left as it is.
+    func add(_ contact: DIA1.Contact) throws {
+        try run("INSERT OR IGNORE INTO contacts VALUES(?,?,0)", [contact.publicKey, contact.callsign])
+    }
+
+    func revoke(_ publicKey: Data) throws {
+        try run("UPDATE contacts SET revoked = 1 WHERE public_key = ?", [publicKey])
     }
 
     func rename(_ node: UInt32, long: String, short: String) throws {
@@ -279,6 +411,10 @@ final class Store {
             sqlite3_column_type(statement, i) == SQLITE_NULL ? nil : sqlite3_column_double(statement, i)
         }
         func isNull(_ i: Int32) -> Bool { sqlite3_column_type(statement, i) == SQLITE_NULL }
+        func data(_ i: Int32) -> Data? {
+            guard let bytes = sqlite3_column_blob(statement, i) else { return nil }
+            return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, i)))
+        }
         func string(_ i: Int32) -> String? { sqlite3_column_text(statement, i).map { String(cString: $0) } }
     }
 
@@ -296,6 +432,7 @@ final class Store {
             case let v as Int64: sqlite3_bind_int64(statement, n, v)
             case let v as Double: sqlite3_bind_double(statement, n, v)
             case let v as String: sqlite3_bind_text(statement, n, v, -1, Self.transient)
+            case let v as Data: _ = v.withUnsafeBytes { sqlite3_bind_blob(statement, n, $0.baseAddress, Int32($0.count), Self.transient) }
             default: sqlite3_bind_null(statement, n)
             }
         }

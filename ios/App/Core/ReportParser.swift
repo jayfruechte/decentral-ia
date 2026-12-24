@@ -29,7 +29,8 @@ struct ReportParser {
     var streets: StreetIndex?
 
     func parse(_ text: String) -> ParsedReport? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A signed report's ID is for software, not part of what it says.
+        let trimmed = DIA1.split(text).body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let match = trimmed.firstMatch(of: /^#([\p{L}\p{N}_-]+)[:,]?(?:\s+|$)/) else { return nil }
         let tag = String(match.1)
         let category = Category(tag: tag)

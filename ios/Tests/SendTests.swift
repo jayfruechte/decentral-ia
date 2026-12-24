@@ -31,7 +31,7 @@ final class ComposeTests: XCTestCase {
         let head = Compose.bytes("#FIRE NOLOC | ")
         XCTAssertNoThrow(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 165 - head), at: nil))
         XCTAssertThrowsError(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 166 - head), at: nil)) {
-            XCTAssertEqual($0 as? Compose.Problem, .tooLong(166))
+            XCTAssertEqual($0 as? Compose.Problem, .tooLong(166, 165))
         }
         // 83 two-byte letters: 83 characters, 166 bytes.
         XCTAssertThrowsError(try Compose.checkedChat(String(repeating: "é", count: 83)))

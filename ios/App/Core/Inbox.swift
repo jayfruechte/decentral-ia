@@ -30,6 +30,11 @@ final class Inbox {
             try node.readUser(packet.payload)
             try store.rename(packet.from, long: node.longName, short: node.shortName)
             return !node.longName.isEmpty
+        case DIA1.port:
+            guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast,
+                  DIA1.check(packet.payload) != nil else { return false }
+            try store.save(proof: packet.payload, from: packet.from, channel: channel.title)
+            return try store.matchProofs(from: packet.from, channel: channel.title)
         default:
             guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast,
                   let text = packet.text else { return false }
@@ -58,6 +63,8 @@ final class Inbox {
                                  placement: place,
                                  saidHere: parsed.location == .here, placeNote: note))
             changed = true
+            // Its companion may have arrived first.
+            try store.matchProofs(from: packet.from, channel: channel.title)
         }
         return changed
     }
@@ -73,6 +80,14 @@ final class Inbox {
                                  observedAt: item.createdAt, source: .unsigned, placement: place,
                                  saidHere: false, placeNote: note))
         }
+        try store.matchProofs(from: node, channel: item.channel)
+    }
+
+    /// Marks this phone's report as signed, once its signature has reached the radio and not before.
+    func keepSignature(_ item: Outgoing, from node: UInt32) throws {
+        guard item.state == .sent, let companion = item.data else { return }
+        try store.save(proof: companion, from: node, channel: item.channel)
+        try store.matchProofs(from: node, channel: item.channel)
     }
 
     private func placement(for location: ParsedReport.Location, from node: UInt32, at date: Date) -> (Report.Placement, note: String?) {

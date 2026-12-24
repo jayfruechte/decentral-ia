@@ -12,7 +12,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.
 
 ## Structure
-- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps).
+- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps).
 - `App/Radio/`: `RadioLink` protocol, `BluetoothRadio`, `NetworkRadio` (Wi-Fi radios and the test mesh; only while the app is open), `DemoRadio` (Debug only; `Sample` also builds test packets).
 - `App/Views/`: SwiftUI, and MapLibre in `OfflineMap`.
 - `App/Resources/Map/`: copied into the app as a folder. `MapPackage.style()` fills in file paths at launch.
@@ -21,6 +21,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - First release: iPhone only, one private channel, receive/send reports, offline map, verify or decline, chat, QR contacts. Later: Android, desktop station, layers, sync, relay, SOS.
 - Target stable firmware 2.7.26. Firmware 2.8 radio signatures show as "Radio-signed" when present.
 - Reports are readable text. A signed binary companion message is the current plan, not yet final.
+- The signing key stays in the Keychain, this device only. A signature never changes a verdict or a pin.
 - Never use the node number as a person's identity: it changes when a radio moves to 2.8.
 - Reports sent from the app carry coordinates or `NOLOC`, never `HERE`.
 - "Sent to radio" never reads as delivered or seen. No SOS sending.
@@ -36,4 +37,4 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 1. A real radio's report on the offline map. Code done; **still needs a test with real radios**, including locked-screen reconnection.
 2. Place, verify and decline reports; chat. Code done.
 3. Send reports, with a queue. Code done; still needs a real radio, including measuring message sizes and whether its `QueueStatus` answers match.
-4. App signatures and QR contacts.
+4. App signatures and QR contacts. Code done; camera scanning, the Keychain and airtime need a real iPhone and radio.
