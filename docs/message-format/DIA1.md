@@ -36,3 +36,5 @@ Show the full public key in hex. Require a human comparison with the contact bef
 ## Swift acceptance
 
 Use CryptoKit Curve25519.Signing with raw key bytes. Verify both vectors, including the multibyte description. Flip one byte of text or signature and expect no upgrade. Repeat with the two packets reversed, then suppress the companion entirely. Check that scanning the contact requires confirmation and that only the same key receives the callsign. Return a Swift-generated vector for desktop tests before freezing the format.
+
+Run `swift docs/message-format/verify-dia1.swift` from the repository root on macOS to check the bundled public vectors with CryptoKit. This fixture check expects well-formed JSON. It is not an input parser for untrusted traffic.
