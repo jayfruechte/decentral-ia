@@ -1,71 +1,9 @@
-import gzip
 import hashlib
-import json
-import re
 import sqlite3
 import threading
 import time
-from pathlib import Path
 
-from .streets import normalize
-
-ROOT = Path(__file__).resolve().parents[1]
-STREETS = json.load(gzip.open(ROOT / "data/junctions.json.gz"))
-CATEGORIES = set(
-    "FIRE ROAD ROADBLOCK POWER FLOOD WEATHER MEDICAL HAZARD WATER SHELTER SUPPLY COMMS INFO SOS".split()
-)
-COORD = re.compile(r"^(-?\d{1,3}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)(?:\s|$)")
-
-
-def locate(value):
-    match = COORD.match(value)
-    if match:
-        lat, lon = map(float, match.groups())
-        if 41.46 <= lat <= 41.78 and -93.89 <= lon <= -93.38:
-            return lon, lat
-    if "&" in value:
-        a, b = value.split("&", 1)
-        hits = STREETS.get("&".join(sorted([normalize(a), normalize(b)])), [])
-
-        def canonical(s):
-            return re.sub(
-                r"\b(ave|st|rd|blvd|dr)\b",
-                lambda m: dict(
-                    ave="avenue", st="street", rd="road", blvd="boulevard", dr="drive"
-                )[m[0]],
-                s.lower().strip().rstrip("."),
-            )
-
-        exact = [
-            p
-            for p in hits
-            if sorted(map(canonical, p[2:])) == sorted(map(canonical, (a, b)))
-        ]
-        matches = exact or hits
-        if len(matches) == 1:
-            return tuple(matches[0][:2])
-    return None, None
-
-
-def parse(text):
-    match = re.match(r"^#([A-Za-z][A-Za-z0-9_-]{0,23})(?:\s+|$)(.*)", text, re.S)
-    if not match:
-        return "CHAT", "", text, None, None
-    category, body = match.groups()
-    category = category.upper()
-    if (
-        category not in CATEGORIES
-        and not COORD.match(body)
-        and "&" not in body
-        and " | " not in body
-    ):
-        return "CHAT", "", text, None, None
-    location, _, detail = body.partition(" | ")
-    coords = COORD.match(location)
-    if coords:
-        detail = " ".join(filter(None, [location[coords.end() :], detail]))
-        location = coords[0].strip()
-    return category, location, detail, *locate(location)
+from .protocol import interpret
 
 
 class Store:
@@ -78,6 +16,16 @@ class Store:
                 id integer primary key, created real, body text, kind text, location text,
                 detail text, lon real, lat real, origin text, status text,
                 packet text, delivery text)""")
+            columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
+            if "source" not in columns:
+                self.db.execute(
+                    "alter table entries add column source text default 'Unsigned'"
+                )
+            if "note" not in columns:
+                self.db.execute("alter table entries add column note text default ''")
+            self.db.execute(
+                "create index if not exists packet_lookup on entries(packet)"
+            )
             self.db.execute(
                 "update entries set delivery='Uncertain' where delivery='Sending'"
             )
@@ -93,25 +41,54 @@ class Store:
                 self.db.execute("insert into binding values (?)", (digest,))
             return not current or current[0] == digest
 
-    def add(self, text, origin="Local", packet=None, delivery="", now=None):
-        text = text.strip()
+    def add(
+        self,
+        text,
+        origin="Local",
+        packet=None,
+        delivery="",
+        now=None,
+        *,
+        radio_signed=False,
+    ):
         now = now or time.time()
-        if not text or len(text.encode()) > 233:
+        if not text.strip() or len(text.encode()) > 233:
             raise ValueError("Use between 1 and 233 bytes.")
-        parsed = parse(text)
+        parsed = interpret(text)
         with self.lock, self.db:
             if (
                 packet
                 and self.db.execute(
-                    "select 1 from entries where packet=? and body=? and created>?",
-                    (packet, text, now - 600),
+                    "select 1 from entries where packet=? and body=?",
+                    (packet, text),
                 ).fetchone()
             ):
                 return
             return self.db.execute(
-                "insert into entries values(null,?,?,?,?,?,?,?,?,?,?,?)",
-                (now, text, *parsed, origin, "Pending", packet, delivery),
+                """insert into entries(created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    now,
+                    text,
+                    *parsed[:5],
+                    origin,
+                    "Pending",
+                    packet,
+                    delivery,
+                    "Radio-signed" if radio_signed else "Unsigned",
+                    parsed.note,
+                ),
             ).lastrowid
+
+    def place_here(self, sender, lon, lat, measured):
+        # Transport ID associates short-lived position observations only.
+        with self.lock, self.db:
+            self.db.execute(
+                """update entries set lon=?,lat=?,note='Recent radio position'
+                where location='HERE' and lon is null and origin='Mesh'
+                and status='Pending' and packet like ? and abs(created-?)<=60""",
+                (lon, lat, f"{sender}/%", measured),
+            )
 
     def entries(self):
         with self.lock:
@@ -144,7 +121,8 @@ class Store:
                 and 41.46 <= lat <= 41.78
             ):
                 self.db.execute(
-                    "update entries set lon=?,lat=? where id=?", (lon, lat, rid)
+                    "update entries set lon=?,lat=?,note='Manually placed' where id=?",
+                    (lon, lat, rid),
                 )
             elif (
                 action in ("Verified", "Declined", "Pending")
@@ -157,6 +135,16 @@ class Store:
 
     def dispatch(self, send):
         with self.lock, self.db:
+            columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
+            if "source" not in columns:
+                self.db.execute(
+                    "alter table entries add column source text default 'Unsigned'"
+                )
+            if "note" not in columns:
+                self.db.execute("alter table entries add column note text default ''")
+            self.db.execute(
+                "create index if not exists packet_lookup on entries(packet)"
+            )
             self.db.execute(
                 "update entries set delivery='Stale' where delivery='Queued' and created<?",
                 (time.time() - 900,),
@@ -166,6 +154,16 @@ class Store:
             ).fetchone()
             if not r:
                 return False
+            columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
+            if "source" not in columns:
+                self.db.execute(
+                    "alter table entries add column source text default 'Unsigned'"
+                )
+            if "note" not in columns:
+                self.db.execute("alter table entries add column note text default ''")
+            self.db.execute(
+                "create index if not exists packet_lookup on entries(packet)"
+            )
             self.db.execute(
                 "update entries set delivery='Sending' where id=?", (r["id"],)
             )

@@ -1,4 +1,5 @@
 import sys
+
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
@@ -20,10 +21,13 @@ with sync_playwright() as p:
     page.get_by_text("Smoke reported near intersection").click()
     page.get_by_text("Verify", exact=True).click()
     page.get_by_role("button", name="Review").click()
-    page.get_by_text("Tree across sidewalk").click()
+    page.get_by_text("Tree across sidewalk", exact=False).click()
     page.get_by_text("Set location on map").click()
     page.mouse.click(730, 320)
     page.get_by_role("button", name="New report").click()
+    page.get_by_placeholder("6th Ave & University Ave").fill("6th & University")
+    page.get_by_text("#FIRE 41.60080,-93.62576", exact=True).wait_for()
+    page.get_by_text("Only match within 10 km", exact=False).wait_for()
     page.mouse.click(760, 450)
     page.get_by_placeholder("What did you observe?").fill("UI drill")
     page.get_by_text("Add to drill").click()

@@ -1,19 +1,22 @@
-from types import SimpleNamespace
 import time
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
+
 from station.api import make_app
+from station.protocol import parse
 from station.radio import Radio
-from station.store import Store, parse
+from station.store import Store
 
 
 def test_local_index():
     assert parse("#FIRE 6th Ave & University Ave")[-2:] == (-93.62576, 41.6008)
-    assert parse("#FIRE 6th & University")[-2:] == (None, None)
+    assert parse("#FIRE 6th & University")[-2:] == (-93.62576, 41.6008)
     assert parse("#FIRE HERE")[-2:] == (None, None)
-    assert parse("#ROAD 41.6,-93.625 Tree down")[2:] == ("Tree down", -93.625, 41.6)
+    assert parse("#ROAD 41.60,-93.625 Tree down")[2:] == ("Tree down", -93.625, 41.6)
     assert parse("chat #FIRE")[0] == "CHAT"
-    assert parse("#UNKNOWN 41.6,-93.625")[0] == "UNKNOWN"
+    assert parse("#UNKNOWN 41.60,-93.625")[0] == "UNKNOWN"
 
 
 def test_persistence(tmp_path):
@@ -49,7 +52,7 @@ def test_queue(tmp_path):
     assert s.entries()[0]["delivery"] == "Stale"
     s.update(i, "Retry")
     with pytest.raises(IOError):
-        s.dispatch(lambda _: (_ for _ in ()).throw(IOError()))
+        s.dispatch(lambda _: (_ for _ in ()).throw(OSError()))
     assert s.entries()[0]["delivery"] == "Uncertain"
     assert not s.dispatch(sent.append)
 

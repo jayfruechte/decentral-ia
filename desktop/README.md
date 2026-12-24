@@ -1,6 +1,6 @@
 # Decentral IA desktop preview
 
-This is the independent desktop workstream. It leaves the iPhone source and design documents alone. A Python process serves a bundled React and MapLibre dashboard on loopback, opened in a native window with pywebview. No external map requests are needed. Desktop UI state refreshes every 2.5 seconds.
+This is the independent desktop workstream. It interoperates with the iPhone preview through readable channel messages. See [the compatibility checks](INTEROP.md). A Python process serves a bundled React and MapLibre dashboard on loopback, opened in a native window with pywebview. No external map requests are needed. Desktop UI state refreshes every 2.5 seconds.
 
 ## Quick start
 
@@ -20,8 +20,8 @@ The drill runs entirely in memory and cannot open a radio. Restart it to reset. 
 ## Try the workflow
 
 1. Select New report, click a point on the map, enter a short description and save. Select the report to verify, decline or move the pin. Restore declined reports from Archive.
-2. Try `6th Ave & University Ave`. The local index resolves the downtown intersection. `6th & University` alone also matches 6th Street west of downtown, so Review offers manual placement. HERE without reliable location evidence also needs review.
-3. In Chat, ordinary text stays in chat. Structured commands such as `#ROAD 41.60080,-93.62576 | Drill` become reports. The provisional readable format supports explicit coordinates, intersections or NOLOC. This prototype sends unsigned text only. It does not implement signed companions, verified contacts, synchronization, collaborative layers or emergency response. It cannot summon help.
+2. Try `6th Ave & University Ave`. The local index resolves the downtown intersection. For `6th & University`, both apps select the only crossing within 10 km of central Des Moines and note the alternative. Multiple nearby matches stay in Review. HERE without reliable location evidence also needs review.
+3. In Chat, ordinary text stays in chat. Structured commands such as `#ROAD 41.60080,-93.62576 | Drill` become reports. The composer resolves recognized intersections to latitude, longitude before transmission. Leave location blank to send NOLOC. Unresolved locations can be saved locally. This prototype sends unsigned text only. Incoming Radio-signed labels reflect the connected radio’s signature flag and never change the owner’s review decision. It does not implement signed companions, verified contacts, synchronization, collaborative layers or emergency response. It cannot summon help.
 
 ## Private radio testing
 

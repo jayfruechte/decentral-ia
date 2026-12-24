@@ -14,6 +14,11 @@ def main():
     group.add_argument(
         "--demo", action="store_true", help="Simulated data, never transmits"
     )
+    group.add_argument(
+        "--test-mesh",
+        action="store_true",
+        help="iPhone simulator drill via loopback on channel 1",
+    )
     group.add_argument("--radio", help="usb:/dev/... or ble:address or tcp:hostname")
     p.add_argument("--channel", type=int, choices=range(8), default=0)
     p.add_argument(
@@ -27,12 +32,14 @@ def main():
     p.add_argument("--port", type=int, default=0)
     args = p.parse_args()
     root = Path.home() / ".decentral-ia"
-    if not args.demo:
+    if not args.demo and not args.test_mesh:
         root.mkdir(mode=0o700, exist_ok=True)
     name = hashlib.sha256(
         f"{args.workspace}/{args.radio}/{args.channel}".encode()
     ).hexdigest()[:16]
-    app = make_app(root / (name + ".sqlite"), args.radio, args.channel, args.demo)
+    app = make_app(
+        root / (name + ".sqlite"), args.radio, args.channel, args.demo, args.test_mesh
+    )
     sock = socket.socket()
     sock.bind(("127.0.0.1", args.port))
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"

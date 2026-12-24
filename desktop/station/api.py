@@ -1,5 +1,5 @@
-import time
 import mimetypes
+import time
 
 mimetypes.add_type("text/javascript", ".mjs")
 from contextlib import asynccontextmanager
@@ -10,8 +10,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .store import ROOT, Store, parse
+from .protocol import ROOT, interpret
 from .radio import Radio
+from .store import Store
 
 SAMPLES = [
     "#WEATHER 41.6102,-93.6475 | Strong winds near Drake",
@@ -31,11 +32,15 @@ class Message(BaseModel):
 
 class Change(BaseModel):
     action: str
-    lon: Optional[float] = None
-    lat: Optional[float] = None
+    lon: float | None = None
+    lat: float | None = None
 
 
-def make_app(path, uri=None, channel=0, demo=False):
+def make_app(path, uri=None, channel=0, demo=False, test_mesh=False):
+    if test_mesh:
+        if demo or uri:
+            raise ValueError("Test mesh requires an isolated workspace")
+        path, uri, channel = ":memory:", "tcp:127.0.0.1", 1
     store = Store(":memory:" if demo else path)
     if demo:
         if uri:
@@ -44,7 +49,7 @@ def make_app(path, uri=None, channel=0, demo=False):
             rid = store.add(text, "Drill", now=time.time() - (len(SAMPLES) - i) * 95)
             if i in (0, 2):
                 store.update(rid, "Verified")
-    radio = Radio(store, uri, channel)
+    radio = Radio(store, uri, channel, test_mesh)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -89,16 +94,42 @@ def make_app(path, uri=None, channel=0, demo=False):
             channel=channel,
             demo=demo,
             radio=bool(uri),
+            testMesh=test_mesh,
         )
+
+    @app.post("/api/resolve")
+    def resolve(m: Message):
+        place = m.text.strip()
+        if not place or len(place.encode()) > 233:
+            raise HTTPException(400, "Enter a location within the message budget.")
+        reading = interpret("#INFO " + place)
+        if reading.lon is None or reading.detail:
+            return {
+                "point": None,
+                "note": "Select a map point or enter an unambiguous intersection.",
+            }
+        return {"point": f"{reading.lat:.5f},{reading.lon:.5f}", "note": reading.note}
 
     @app.post("/api/messages")
     def message(m: Message):
         if m.transmit and not uri:
             raise HTTPException(400, "No radio configured")
-        if parse(m.text.strip())[0] == "SOS":
-            raise HTTPException(400, "SOS is unavailable. This app cannot summon help.")
-        if len(m.text.strip().encode()) > 165:
+        if len(m.text.encode()) > 165:
             raise HTTPException(400, "Limit is 165 encoded bytes")
+        reading = interpret(m.text)
+        if (
+            m.transmit
+            and reading.kind != "CHAT"
+            and reading.location != "NOLOC"
+            and (
+                reading.lon is None
+                or "&" in reading.location
+                or reading.location == "HERE"
+            )
+        ):
+            raise HTTPException(400, "Send coordinates or NOLOC for radio reports.")
+        if reading.kind == "SOS":
+            raise HTTPException(400, "SOS is unavailable. This app cannot summon help.")
         try:
             return store.add(m.text, "You", delivery="Queued" if m.transmit else "")
         except ValueError as e:

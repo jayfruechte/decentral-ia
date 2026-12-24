@@ -27,6 +27,7 @@ function App() {
     entries: [],
     status: "Starting",
     demo: false,
+    testMesh: false,
     radio: false,
     channel: 0,
   });
@@ -103,11 +104,40 @@ function App() {
       change(action === "Declined" ? "Archive" : "Reports"),
     );
   const compose = tab === "New";
+  const [resolved, resolve] = useState<{
+    input: string;
+    point: string | null;
+    note: string;
+  }>();
+  useEffect(() => {
+    if (!compose || !place.trim()) {
+      resolve(undefined);
+      return;
+    }
+    let ignore = false;
+    const t = setTimeout(
+      () =>
+        api("resolve", { text: place })
+          .then((r) => {
+            if (!ignore) resolve({ ...r, input: place });
+          })
+          .catch((e) => {
+            if (!ignore) warn(String(e));
+          }),
+      120,
+    );
+    return () => {
+      ignore = true;
+      clearTimeout(t);
+    };
+  }, [place, compose]);
+  const match = resolved?.input === place ? resolved : undefined;
+  const unresolved = compose && !!place.trim() && !match?.point;
   const text = compose
     ? "#" +
       kind +
       " " +
-      (place.trim() || "NOLOC") +
+      (match?.point || place.trim() || "NOLOC") +
       (note.trim() ? " | " + note.trim() : "")
     : chat.trim();
   const size = new TextEncoder().encode(text).length;
@@ -146,7 +176,7 @@ function App() {
       </div>
       <button
         className="primary wide"
-        disabled={busy || !text || size > 165}
+        disabled={busy || !text || size > 165 || !!(transmit && unresolved)}
         onClick={submit}
       >
         <Send size={16} />
@@ -169,6 +199,9 @@ function App() {
         </div>
         <span className="station">Desktop station</span>
         <div className="grow" />
+        {data.testMesh && (
+          <strong className="drill">TEST MESH · UNENCRYPTED</strong>
+        )}
         {data.demo && <strong className="drill">DRILL · SIMULATED</strong>}
         <span className="connection">
           <Radio size={17} />
@@ -257,6 +290,7 @@ function App() {
                   placeholder="What did you observe?"
                 />
               </label>
+              {match?.note && <p className="warning">{match.note}</p>}
               <div className="preview">{text}</div>
               {controls}
             </div>
@@ -268,7 +302,8 @@ function App() {
               </button>
               <h2>{category(selected.kind).label}</h2>
               <span className="badge">{selected.status}</span>{" "}
-              <span className="badge">Unsigned</span>
+              <span className="badge">{selected.source}</span>
+              {selected.note && <p className="warning">{selected.note}</p>}
               <h3>{selected.detail || selected.location}</h3>
               <p>
                 {new Date(selected.created * 1000).toLocaleString()} ·{" "}
@@ -418,7 +453,8 @@ function App() {
                           <span className={"badge " + r.status}>
                             {r.status}
                           </span>
-                          {r.lon == null ? "Needs location" : "Unsigned"}
+                          {r.source}
+                          {r.lon == null && " · Needs location"}
                           {r.delivery && " · " + r.delivery}
                         </div>
                       </div>
@@ -440,11 +476,13 @@ function App() {
           )}
           <footer>
             <span className="led" />{" "}
-            {data.demo
-              ? "Demo · changes reset on exit"
-              : data.radio
-                ? "Unsigned text · channel " + data.channel
-                : "Local workspace · no radio"}
+            {data.testMesh
+              ? "Local simulator · changes reset on exit"
+              : data.demo
+                ? "Demo · changes reset on exit"
+                : data.radio
+                  ? "Unsigned text · channel " + data.channel
+                  : "Local workspace · no radio"}
             <button title="Station details" onClick={() => change("Station")}>
               <ArrowUpRight size={16} />
             </button>

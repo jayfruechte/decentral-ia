@@ -26,12 +26,15 @@ export type Entry = {
   status: string;
   created: number;
   delivery: string;
+  source: string;
+  note: string;
 };
 export type State = {
   entries: Entry[];
   status: string;
   radio: boolean;
   demo: boolean;
+  testMesh: boolean;
   channel: number;
 };
 export const types: Record<
@@ -47,7 +50,7 @@ export const types: Record<
   WATER: { label: "Water", icon: Droplet, color: "#1288bd" },
   MEDICAL: { label: "Medical", icon: HeartPulse, color: "#d04069" },
   SHELTER: { label: "Shelter", icon: House, color: "#188863" },
-  SUPPLY: { label: "Supplies", icon: Package, color: "#945a34" },
+  SUPPLIES: { label: "Supplies", icon: Package, color: "#945a34" },
   COMMS: { label: "Comms", icon: Radio, color: "#3e6595" },
   INFO: { label: "Information", icon: MapPin, color: "#4c606a" },
   SOS: { label: "SOS · Unverified", icon: Siren, color: "#bf2543" },
