@@ -19,6 +19,16 @@ Both are early. They work together over the [test mesh](tools/testmesh/README.md
 
 What still needs real hardware is listed in [HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md). Everything that sends or reads reports should follow the [message format](docs/message-format/README.md).
 
+## If someone leaves the group or a phone is lost
+
+A report's signature only says which key made it. Removing access is a radio job:
+
+1. Make a new channel key and load it on every radio that stays. Until then the old radio can still read and send.
+2. In each app, revoke the lost or departed person's contact. Their old reports stay, marked as a revoked key.
+3. If your own phone or computer is lost, make a new identity and have each person check the new key with you directly. Ask them to revoke the old one.
+
+Nothing already received can be recalled.
+
 ## Review priorities
 
 - **Radio interoperability.** Can the receiver reliably match readable reports with late, missing or duplicated signatures across the target firmware versions?

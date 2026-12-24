@@ -43,6 +43,7 @@ class ContactAction(BaseModel):
 
 class Change(BaseModel):
     action: str
+    note: str = ""
     lon: float | None = None
     lat: float | None = None
 
@@ -164,7 +165,7 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
     @app.post("/api/entries/{rid}")
     def change(rid: int, m: Change):
         try:
-            store.update(rid, m.action, m.lon, m.lat)
+            store.update(rid, m.action, m.lon, m.lat, m.note)
         except ValueError as e:
             raise HTTPException(400, str(e))
         return True

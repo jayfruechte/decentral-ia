@@ -290,7 +290,7 @@ final class AppModel {
         if item.isStale(at: Date()) { return "More than 15 minutes old" }
         guard isConnected else { return "No radio connected" }
         if isRadioBusy { return "The radio is busy" }
-        return Outbox.hold(item, channels: channels, now: Date())
+        return Outbox.hold(item, channels: channels, now: Date()) ?? (try? outbox?.pace(now: Date())) ?? nil
     }
 
     /// Hands the next message to the radio, or sets a timer for when the sending limit allows it.

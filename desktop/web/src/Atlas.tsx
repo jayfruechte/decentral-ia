@@ -132,6 +132,7 @@ function Pin({
     >
       <Icon size={18} />
       {count > 1 && <small>{count}</small>}
+      {r.status === "Verified" && <i title="Verified by you">✓</i>}
     </button>,
     el,
   );

@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 export type Entry = {
   trusted?: boolean;
+  review?: string;
+  moved?: number;
   id: number;
   kind: string;
   body: string;

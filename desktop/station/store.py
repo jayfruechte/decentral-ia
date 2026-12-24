@@ -37,6 +37,15 @@ class Store:
                 )
             if "note" not in columns:
                 self.db.execute("alter table entries add column note text default ''")
+            for col, kind in [
+                ("review", "text default ''"),
+                ("moved", "integer default 0"),
+                ("received_lon", "real"),
+                ("received_lat", "real"),
+                ("received_note", "text"),
+            ]:
+                if col not in columns:
+                    self.db.execute(f"alter table entries add column {col} {kind}")
             self.db.execute(
                 "create index if not exists packet_lookup on entries(packet)"
             )
@@ -166,7 +175,7 @@ class Store:
             rows = [
                 dict(r)
                 for r in self.db.execute(
-                    "select e.id,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
+                    "select e.id,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
                 )
             ]
             for r in rows:
@@ -180,7 +189,7 @@ class Store:
                 )
             return rows
 
-    def update(self, rid, action, lon=None, lat=None):
+    def update(self, rid, action, lon=None, lat=None, note=""):
         with self.lock, self.db:
             r = self.db.execute("select * from entries where id=?", (rid,)).fetchone()
             if not r:
@@ -203,9 +212,22 @@ class Store:
                 and -93.89 <= lon <= -93.38
                 and 41.46 <= lat <= 41.78
             ):
+                # What arrived is kept, so a moved pin can be put back.
+                if not r["moved"]:
+                    self.db.execute(
+                        "update entries set received_lon=lon,received_lat=lat,received_note=note,moved=1 where id=?",
+                        (rid,),
+                    )
                 self.db.execute(
                     "update entries set lon=?,lat=?,note='Manually placed' where id=?",
                     (lon, lat, rid),
+                )
+            elif action == "Unplace" and r["moved"]:
+                # A verified report has to keep a location.
+                self.db.execute(
+                    "update entries set lon=received_lon,lat=received_lat,note=received_note,moved=0,"
+                    "status=case when received_lat is null and status='Verified' then 'Pending' else status end where id=?",
+                    (rid,),
                 )
             elif (
                 action in ("Verified", "Declined", "Pending")
@@ -213,6 +235,13 @@ class Store:
                 and (action != "Verified" or r["lat"] is not None)
             ):
                 self.db.execute("update entries set status=? where id=?", (action, rid))
+                if action == "Verified":
+                    self.db.execute(
+                        "update entries set review=? where id=?",
+                        (note.strip()[:200], rid),
+                    )
+                elif action == "Pending":
+                    self.db.execute("update entries set review='' where id=?", (rid,))
             else:
                 raise ValueError("Action unavailable")
 

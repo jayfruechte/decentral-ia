@@ -469,3 +469,14 @@ final class LineTests: XCTestCase {
         XCTAssertTrue(try store.outgoing().isEmpty)
     }
 }
+
+final class PaceTests: XCTestCase {
+    func testSaysWhyItIsWaiting() throws {
+        let store = try Store(url: nil)
+        let outbox = Outbox(store: store)
+        XCTAssertNil(try outbox.pace(now: now))
+        try store.noteAttempt(at: now.addingTimeInterval(-2))
+        XCTAssertEqual(try outbox.pace(now: now), "Waiting its turn: one message every 10 seconds")
+        XCTAssertNil(try outbox.pace(now: now.addingTimeInterval(20)))
+    }
+}
