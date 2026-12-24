@@ -48,7 +48,8 @@ struct MapScreen: View {
     var body: some View {
         @Bindable var model = model
         OfflineMap(reports: model.onMap, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
-                   openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 })
+                   openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
+                   lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) })
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
                 Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
@@ -67,20 +68,67 @@ struct MapScreen: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.top, 58).padding(.trailing, 12)
             }
+            .overlay(alignment: .topTrailing) {
+                Button { model.measuring = model.measuring == nil ? [] : nil } label: {
+                    Image(systemName: model.measuring == nil ? "ruler" : "ruler.fill")
+                        .font(.title3).frame(width: 30, height: 30).padding(3).background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel(model.measuring == nil ? "Measure" : "Stop measuring")
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.top, 106).padding(.trailing, 12)
+            }
+            .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar() } }
             .sheet(isPresented: $filtering) { FilterScreen() }
             .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .overlay(alignment: .bottomLeading) { MapCredit() }
             .overlay(alignment: .bottomTrailing) {
+                if model.measuring == nil {
                 Button("Report", systemImage: "plus") { composing = true }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .padding(.trailing, 12).padding(.bottom, 28)
+                }
             }
             .sheet(isPresented: $composing) { ComposeReport() }
             .sheet(isPresented: Binding(get: { !model.stack.isEmpty }, set: { if !$0 { model.stack = [] } })) {
                 StackScreen(reports: model.stack).presentationDetents([.medium, .large])
             }
             .sheet(item: $model.selected) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
+    }
+}
+
+struct MeasureBar: View {
+    @Environment(AppModel.self) private var model
+    @State private var naming = false
+    @State private var name = ""
+
+    var body: some View {
+        let points = model.measuring ?? []
+        VStack(spacing: 8) {
+            Text(points.count < 2 ? "Tap the map to measure" : MapLine.length(points)).font(.headline)
+            HStack {
+                Button("Undo") { model.measuring?.removeLast() }.disabled(points.isEmpty)
+                Button("Save line") { naming = true }.disabled(points.count < 2)
+                Button("Done") { model.measuring = nil }
+            }
+            .buttonStyle(.bordered)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .padding(.bottom, 30)
+        .alert("Name this line", isPresented: $naming) {
+            TextField("Name", text: $name)
+            Button("Save") {
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                model.save(MapLine(name: trimmed.isEmpty ? "Line" : trimmed, points: points))
+                model.measuring = nil
+                name = ""
+            }
+            Button("Cancel", role: .cancel) { name = "" }
+        } message: {
+            Text("It stays on this phone and is never sent.")
+        }
     }
 }
 
@@ -162,6 +210,18 @@ struct ReportsScreen: View {
                         }
                     }
                 }
+                if !model.lines.isEmpty {
+                    Section {
+                        ForEach(model.lines) { line in
+                            Label("\(line.name) · \(MapLine.length(line.points))", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        }
+                        .onDelete { offsets in offsets.map { model.lines[$0] }.forEach(model.delete) }
+                    } header: {
+                        Text("Your lines")
+                    } footer: {
+                        Text("Swipe to delete.")
+                    }
+                }
                 if !model.notes.isEmpty {
                     Section("Your notes") {
                         ForEach(model.notes) { note in
@@ -182,7 +242,7 @@ struct ReportsScreen: View {
             }
             .buttonStyle(.plain)
             .overlay {
-                if model.reports.isEmpty, unsent.isEmpty, model.notes.isEmpty, model.problem == nil {
+                if model.reports.isEmpty, unsent.isEmpty, model.notes.isEmpty, model.lines.isEmpty, model.problem == nil {
                     ContentUnavailableView("No reports yet", systemImage: "tray",
                                            description: Text("Reports appear here when your radio hears one, such as “#FIRE 6th & University”."))
                 }

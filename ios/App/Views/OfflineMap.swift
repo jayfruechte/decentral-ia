@@ -8,6 +8,10 @@ struct OfflineMap: UIViewRepresentable {
     var openNote: (MapNote) -> Void = { _ in }
     var openStack: ([Report]) -> Void = { _ in }
     var moved: (Coordinate) -> Void = { _ in }
+    var lines: [MapLine] = []
+    /// While not nil, taps add to the path and don't open pins.
+    var measuring: [Coordinate]?
+    var measured: (Coordinate) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -15,6 +19,12 @@ struct OfflineMap: UIViewRepresentable {
         let map = Self.makeMap()
         map.delegate = context.coordinator
         map.addGestureRecognizer(UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pressed)))
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        for other in map.gestureRecognizers ?? [] where (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 2 {
+            tap.require(toFail: other)
+        }
+        tap.delegate = context.coordinator
+        map.addGestureRecognizer(tap)
         return map
     }
 
@@ -34,6 +44,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.parent = self
         context.coordinator.show(reports, on: map)
         context.coordinator.show(notes, on: map)
+        context.coordinator.draw(lines, measuring, on: map)
     }
 
     final class Pin: MLNPointAnnotation {
@@ -59,7 +70,49 @@ struct OfflineMap: UIViewRepresentable {
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     }
 
-    final class Coordinator: NSObject, MLNMapViewDelegate {
+    /// The path being measured, drawn in another color than saved lines.
+    final class Measure: MLNPolyline {}
+    final class Dot: MLNPointAnnotation {}
+
+    final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
+        private var drawn: [MLNAnnotation] = []
+        private var shown: ([MapLine], [Coordinate]?) = ([], nil)
+
+        func gestureRecognizer(_ first: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            guard parent.measuring != nil, let map = tap.view as? MLNMapView else { return }
+            let point = map.convert(tap.location(in: map), toCoordinateFrom: map)
+            parent.measured(Coordinate(latitude: point.latitude, longitude: point.longitude))
+        }
+
+        func draw(_ lines: [MapLine], _ measuring: [Coordinate]?, on map: MLNMapView) {
+            guard shown.0 != lines || shown.1 != measuring else { return }
+            shown = (lines, measuring)
+            map.removeAnnotations(drawn)
+            func path(_ points: [Coordinate]) -> [CLLocationCoordinate2D] {
+                points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+            }
+            drawn = lines.filter { $0.points.count > 1 }.map {
+                let points = path($0.points)
+                return MLNPolyline(coordinates: points, count: UInt(points.count))
+            }
+            let points = path(measuring ?? [])
+            if points.count > 1 { drawn.append(Measure(coordinates: points, count: UInt(points.count))) }
+            drawn += points.map {
+                let dot = Dot()
+                dot.coordinate = $0
+                return dot
+            }
+            map.addAnnotations(drawn)
+        }
+
+        func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
+            annotation is Measure ? .black : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
+        }
+
+        func mapView(_ mapView: MLNMapView, lineWidthForPolylineAnnotation annotation: MLNPolyline) -> CGFloat { 4 }
+
         private var notePins: [Int64: NotePin] = [:]
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
@@ -69,7 +122,7 @@ struct OfflineMap: UIViewRepresentable {
 
         /// Press and hold to add a note.
         @objc func pressed(_ press: UILongPressGestureRecognizer) {
-            guard press.state == .began, let map = press.view as? MLNMapView else { return }
+            guard parent.measuring == nil, press.state == .began, let map = press.view as? MLNMapView else { return }
             let point = map.convert(press.location(in: map), toCoordinateFrom: map)
             parent.openNote(MapNote(place: Coordinate(latitude: point.latitude, longitude: point.longitude), text: ""))
         }
@@ -115,6 +168,15 @@ struct OfflineMap: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            if annotation is Dot {
+                let view = MLNAnnotationView(reuseIdentifier: nil)
+                view.frame = CGRect(x: 0, y: 0, width: 12, height: 12)
+                view.backgroundColor = .black
+                view.layer.cornerRadius = 6
+                view.layer.borderWidth = 2
+                view.layer.borderColor = UIColor.white.cgColor
+                return view
+            }
             if let pin = annotation as? NotePin {
                 let view = PinView(reuseIdentifier: nil)
                 view.show(pin.note)
@@ -128,6 +190,7 @@ struct OfflineMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) {
             mapView.deselectAnnotation(annotation, animated: false)
+            guard parent.measuring == nil else { return }
             if let pin = annotation as? NotePin { return parent.openNote(pin.note) }
             guard let pin = annotation as? Pin else { return }
             // Anything under the same fingertip goes in one list, distress first, then newest.

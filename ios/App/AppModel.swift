@@ -17,6 +17,9 @@ final class AppModel {
     private(set) var outgoing: [Outgoing] = []
     private(set) var contacts: [ContactEntry] = []
     private(set) var notes: [MapNote] = []
+    private(set) var lines: [MapLine] = []
+    /// The path being measured on the map; nil when not measuring.
+    var measuring: [Coordinate]?
     /// A note being written or looked at.
     var editingNote: MapNote?
     private(set) var identity: Identity?
@@ -181,6 +184,13 @@ final class AppModel {
     }
     func delete(_ note: MapNote) {
         perform("The note couldn't be deleted") { try store?.delete(note) }
+    }
+
+    func save(_ line: MapLine) {
+        perform("The line couldn't be saved") { try store?.save(line) }
+    }
+    func delete(_ line: MapLine) {
+        perform("The line couldn't be deleted") { try store?.delete(line) }
     }
 
     // MARK: Sending
@@ -404,6 +414,7 @@ final class AppModel {
         now = Date()
         contacts = try store.contacts()
         notes = try store.notes()
+        lines = try store.lines()
         chat = try channel.map { try store.chat(channel: $0.title) } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
     }
