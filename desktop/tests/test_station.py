@@ -47,14 +47,14 @@ def test_queue(tmp_path):
     s = Store(path)
     sent = []
     for _ in range(3):
-        s.dispatch(sent.append)
+        s.dispatch(lambda payload: sent.append(payload) or "Handed to radio")
     assert sent == ["#POWER HERE", "chat"]
     assert s.entries()[0]["delivery"] == "Stale"
     s.update(i, "Retry")
     with pytest.raises(IOError):
         s.dispatch(lambda _: (_ for _ in ()).throw(OSError()))
     assert s.entries()[0]["delivery"] == "Uncertain"
-    assert not s.dispatch(sent.append)
+    assert not s.dispatch(lambda payload: sent.append(payload) or "Handed to radio")
 
 
 def test_radio():
@@ -98,3 +98,36 @@ def test_rotation_blocks_old_queue(tmp_path):
     assert s.bind(channel)
     channel.settings.psk = b"b" * 32
     assert not s.bind(channel)
+
+
+@pytest.mark.parametrize(
+    "answer,expected", [(0, "Handed to radio"), (1, "Refused"), (None, "Uncertain")]
+)
+def test_queue_answer(answer, expected):
+    from station.radio import QueueObserver
+
+    class Interface:
+        def _handleQueueStatusFromRadio(self, status):
+            self.last = status
+
+        def sendText(self, text, channelIndex):
+            for number, result in [(42, 0), (17, answer)]:
+                if result is not None:
+                    self._handleQueueStatusFromRadio(
+                        SimpleNamespace(mesh_packet_id=number, res=result)
+                    )
+            return SimpleNamespace(id=17)
+
+    class Device(QueueObserver, Interface):
+        pass
+
+    s = Store(":memory:")
+    radio = Radio(s, None, 1)
+    radio.device = Device()
+    radio.device.answers.append((17, 0))
+    rid = s.add("drill", delivery="Queued")
+    s.dispatch(lambda text: radio.handoff(text, timeout=0))
+    assert s.entries()[0]["delivery"] == expected
+    if answer != 0:
+        s.update(rid, "Retry")
+        assert s.entries()[0]["delivery"] == "Approved"

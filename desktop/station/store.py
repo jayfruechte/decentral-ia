@@ -199,6 +199,7 @@ class Store:
                 "Approved",
                 "Stale",
                 "Uncertain",
+                "Refused",
             ):
                 self.db.execute(
                     "update entries set delivery=? where id=?",
@@ -261,8 +262,11 @@ class Store:
             )
         state = "Uncertain"
         try:
-            send(r["frame"] if r["phase"] else r["body"])
-            state = "Queued" if r["frame"] and not r["phase"] else "Handed to radio"
+            result = send(r["frame"] if r["phase"] else r["body"])
+            if result in ("Handed to radio", "Simulated"):
+                state = "Queued" if r["frame"] and not r["phase"] else result
+            elif result == "Refused":
+                state = "Refused"
         finally:
             with self.lock, self.db:
                 self.db.execute(
