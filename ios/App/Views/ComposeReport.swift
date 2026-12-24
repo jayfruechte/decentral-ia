@@ -13,6 +13,7 @@ struct ComposeReport: View {
     @State private var confirmingPublic = false
     @State private var error: String?
     @State private var location = LocationProvider()
+    @State private var sign = true
 
     var body: some View {
         NavigationStack {
@@ -46,9 +47,13 @@ struct ComposeReport: View {
         }
     }
 
+    private var signing: Bool { sign && model.identity != nil }
+    /// Signing adds a report ID to the text, which leaves less room.
+    private var limit: Int { signing ? Compose.maxBytes - DIA1.suffixBytes : Compose.maxBytes }
+
     private var ready: Bool {
         model.channel != nil && !Compose.oneLine(description).isEmpty && (source == .none || place != nil)
-            && Compose.bytes(text) <= Compose.maxBytes
+            && Compose.bytes(text) <= limit
     }
 
     private var text: String { Compose.report(category, description: description, at: place) }
@@ -84,6 +89,15 @@ struct ComposeReport: View {
                 }
             }
             Section {
+                if model.identity != nil {
+                    Toggle("Sign this report", isOn: $sign)
+                } else {
+                    NavigationLink("Set up signing") { ContactsScreen() }
+                }
+            } footer: {
+                Text("Signing lets people who have your contact code see that it came from your phone. It takes a second radio message.")
+            }
+            Section {
                 if source == .none || place != nil {
                     Text(text).font(.callout.monospaced())
                 }
@@ -91,10 +105,10 @@ struct ComposeReport: View {
                 Text("What will be sent")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(Compose.bytes(text)) of \(Compose.maxBytes) bytes")
-                        .foregroundStyle(Compose.bytes(text) > Compose.maxBytes ? .red : .secondary)
+                    Text("\(Compose.bytes(text)) of \(limit) bytes")
+                        .foregroundStyle(Compose.bytes(text) > limit ? .red : .secondary)
                     if let channel = model.channel {
-                        Text("Goes to \(channel.title) (\(channel.isPrivate ? "private key" : "public")). It isn't signed, and nothing confirms anyone received it.")
+                        Text("Goes to \(channel.title) (\(channel.isPrivate ? "private key" : "public")). \(signing ? "" : "It isn't signed, and ")\(signing ? "Nothing" : "nothing") confirms anyone received it.")
                     } else {
                         Text("Connect a radio once to choose a channel.")
                     }
@@ -111,7 +125,7 @@ struct ComposeReport: View {
         let place = place
         if source != .none, place == nil { return error = "There's no current position to send." }
         do {
-            try model.sendReport(category, description: description, at: place, publicConfirmed: publicConfirmed)
+            try model.sendReport(category, description: description, at: place, sign: signing, publicConfirmed: publicConfirmed)
             dismiss()
         } catch is Outbox.NeedsPublicConfirmation {
             confirmingPublic = true

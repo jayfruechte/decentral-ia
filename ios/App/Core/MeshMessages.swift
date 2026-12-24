@@ -58,12 +58,18 @@ struct QueueStatus: Equatable {
     /// 0 when the radio took the message.
     var result = 0
     var packet: UInt32 = 0
+    /// Room left in the radio's sending queue, and its size. A zero is simply left out of the message.
+    var free = 0
+    var size = 0
+    var isFull: Bool { size > 0 && free == 0 }
 
     init(_ data: Data) throws {
         var reader = ProtoReader(data)
         while let (field, value) = try reader.next() {
             switch field {
             case 1: result = Int(Int32(bitPattern: value.uint32 ?? 0))
+            case 2: free = Int(value.uint32 ?? 0)
+            case 3: size = Int(value.uint32 ?? 0)
             case 4: packet = value.uint32 ?? 0
             default: break
             }
@@ -246,9 +252,13 @@ enum ToRadio {
     /// A text message to everyone on a channel. The radio fills in who it's from.
     /// Without a hop limit no other radio would pass it on, so one is always set.
     static func text(_ text: String, channel: Int, id: UInt32, hopLimit: Int) -> Data {
+        message(Data(text.utf8), port: MeshPacket.Port.text, channel: channel, id: id, hopLimit: hopLimit)
+    }
+
+    static func message(_ payload: Data, port: Int, channel: Int, id: UInt32, hopLimit: Int) -> Data {
         var body = ProtoWriter()
-        body.varint(1, UInt64(MeshPacket.Port.text))
-        body.bytes(2, Data(text.utf8))
+        body.varint(1, UInt64(port))
+        body.bytes(2, payload)
         var packet = ProtoWriter()
         packet.fixed32(2, MeshPacket.broadcast)
         if channel != 0 { packet.varint(3, UInt64(channel)) }

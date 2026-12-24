@@ -31,7 +31,7 @@ final class ComposeTests: XCTestCase {
         let head = Compose.bytes("#FIRE NOLOC | ")
         XCTAssertNoThrow(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 165 - head), at: nil))
         XCTAssertThrowsError(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 166 - head), at: nil)) {
-            XCTAssertEqual($0 as? Compose.Problem, .tooLong(166))
+            XCTAssertEqual($0 as? Compose.Problem, .tooLong(166, 165))
         }
         // 83 two-byte letters: 83 characters, 166 bytes.
         XCTAssertThrowsError(try Compose.checkedChat(String(repeating: "é", count: 83)))
@@ -314,5 +314,76 @@ final class ReviewTests: XCTestCase {
             try upgraded.decide(report, .verified)
             XCTAssertEqual(try upgraded.reports().first?.verdict, .verified)
         }
+    }
+}
+
+final class NoteTests: XCTestCase {
+    func testAddEditDelete() throws {
+        let store = try Store(url: nil)
+        try store.save(MapNote(place: here, text: "gate"))
+        var note = try XCTUnwrap(store.notes().first)
+        note.text = "locked gate"
+        try store.save(note)
+        XCTAssertEqual(try store.notes(), [note])
+        try store.delete(note)
+        XCTAssertTrue(try store.notes().isEmpty)
+        XCTAssertTrue(try store.outgoing().isEmpty)
+    }
+}
+
+final class FilterTests: XCTestCase {
+    private func report(_ tag: String, hoursAgo: Double = 0, signer: Signer? = nil) -> Report {
+        Report(from: 1, packet: 1, tag: tag, details: "", text: "", observedAt: now.addingTimeInterval(-hoursAgo * 3600),
+               source: .unsigned, placement: .needsReview(""), saidHere: false, signerKey: signer == nil ? nil : Data([1]),
+               signer: signer)
+    }
+
+    func testExpiryCategoryAndSigned() {
+        var filter = ReportFilter()
+        XCTAssertFalse(filter.isOn)
+        XCTAssertTrue(filter.shows(report("FIRE", hoursAgo: 1000), at: now))
+        filter.keepHours = 6
+        XCTAssertTrue(filter.shows(report("FIRE", hoursAgo: 5), at: now))
+        XCTAssertFalse(filter.shows(report("FIRE", hoursAgo: 7), at: now))
+        filter.hidden = [.road]
+        XCTAssertFalse(filter.shows(report("ROAD"), at: now))
+        filter.signedOnly = true
+        for signer in [nil, .unknown, .revoked("x")] as [Signer?] {
+            XCTAssertFalse(filter.shows(report("FIRE", signer: signer), at: now))
+        }
+        for signer in [.me, .contact("x")] as [Signer] { XCTAssertTrue(filter.shows(report("FIRE", signer: signer), at: now)) }
+    }
+
+    func testDistressIsNeverHidden() {
+        let filter = ReportFilter(keepHours: 1, hidden: Set(Category.allCases), signedOnly: true)
+        XCTAssertTrue(filter.shows(report("SOS", hoursAgo: 500), at: now))
+    }
+
+    func testChatLocationOnlyWhenAsked() throws {
+        XCTAssertEqual(try Compose.checkedChat("all fine"), "all fine")
+        XCTAssertEqual(try Compose.checkedChat("all fine", at: here), "all fine @ 41.60000,-93.62500")
+        XCTAssertThrowsError(try Compose.checkedChat(String(repeating: "a", count: 160), at: here))
+        XCTAssertThrowsError(try Compose.checkedChat("#lunch", at: here))
+    }
+
+    func testFullRadioQueue() throws {
+        var full = ProtoWriter()
+        full.varint(3, 16)
+        XCTAssertTrue(try QueueStatus(full.data).isFull)
+        full.varint(2, 4)
+        XCTAssertFalse(try QueueStatus(full.data).isFull)
+        XCTAssertFalse(try QueueStatus(Data()).isFull)
+    }
+
+    func testLooserHereLimits() throws {
+        let store = try Store(url: nil)
+        let inbox = Inbox(store: store, streets: nil)
+        inbox.limits = HereLimits(seconds: 300, meters: 100)
+        let t = UInt32(now.timeIntervalSince1970)
+        for data in [Sample.position(7, 41.6, -93.625, at: t - 200), Sample.text("#FIRE HERE", from: 7, id: 1, at: t)] {
+            guard case .packet(let packet) = try FromRadio(data) else { return XCTFail() }
+            _ = try inbox.receive(packet, channel: dsm, now: now)
+        }
+        XCTAssertEqual(try store.reports().first?.coordinate, here)
     }
 }

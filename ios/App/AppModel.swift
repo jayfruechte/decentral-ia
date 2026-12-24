@@ -15,9 +15,30 @@ final class AppModel {
 
     private(set) var chat: [HeardMessage] = []
     private(set) var outgoing: [Outgoing] = []
+    private(set) var contacts: [ContactEntry] = []
+    private(set) var notes: [MapNote] = []
+    /// A note being written or looked at.
+    var editingNote: MapNote?
+    private(set) var identity: Identity?
+    /// The key is there but couldn't be read just now. Nothing may replace it meanwhile.
+    private(set) var identityUnreadable = false
 
-    var toReview: [Report] { reports.filter { !$0.isDeclined && $0.coordinate == nil } }
-    var onMap: [Report] { reports.filter { !$0.isDeclined && $0.coordinate != nil } }
+    var filter = ReportFilter.load() { didSet { filter.save() } }
+    var hereLimits = HereLimits.load() {
+        didSet {
+            hereLimits.save()
+            inbox?.limits = hereLimits
+        }
+    }
+    /// Brought up to date now and then, so old reports leave the map while it's open.
+    private(set) var now = Date()
+
+    private var current: [Report] { reports.filter { !$0.isDeclined && filter.shows($0, at: now) } }
+    var toReview: [Report] { current.filter { $0.coordinate == nil } }
+    var onMap: [Report] { current.filter { $0.coordinate != nil } }
+    /// Left out by the filters.
+    var history: [Report] { reports.filter { !$0.isDeclined && !filter.shows($0, at: now) } }
+    func tick() { now = Date() }
     var archived: [Report] { reports.filter(\.isDeclined) }
     /// Other people's reports still waiting for a location.
     var reviewCount: Int { toReview.filter { !$0.isMine }.count }
@@ -29,6 +50,10 @@ final class AppModel {
     /// The packet being handed to the radio. One at a time.
     @ObservationIgnored private var inFlight: UInt32?
     @ObservationIgnored private var wake: Timer?
+    /// Set while the radio says its own queue is full. It runs out, in case the radio never says otherwise.
+    private(set) var radioBusyUntil: Date?
+    private static let busyWait: TimeInterval = 30
+    var isRadioBusy: Bool { radioBusyUntil.map { $0 > Date() } == true }
 
     @ObservationIgnored private var store: Store?
     @ObservationIgnored private var inbox: Inbox?
@@ -57,9 +82,11 @@ final class AppModel {
             if let streets { index = try StreetIndex(json: Data(contentsOf: streets)) }
             self.store = store
             inbox = Inbox(store: store, streets: index)
+            inbox?.limits = hereLimits
             let outbox = Outbox(store: store)
             try outbox.recover()
             self.outbox = outbox
+            loadIdentity()
             try refresh()
         } catch {
             problem = "Reports can't be saved on this phone right now. (\(error))"
@@ -121,6 +148,11 @@ final class AppModel {
 
     /// The app is on screen again. Bluetooth keeps itself connected; Wi-Fi doesn't.
     func returned() {
+        tick()
+        if identityUnreadable {
+            loadIdentity()
+            perform("Reports couldn't be loaded") { try refresh() }
+        }
         if radio === network { network.start() }
         pump()
     }
@@ -141,16 +173,81 @@ final class AppModel {
         perform("The pin couldn't be saved") { try store?.pin(report, at: place) }
     }
 
+    func save(_ note: MapNote) {
+        perform("The note couldn't be saved") { try store?.save(note) }
+    }
+    func delete(_ note: MapNote) {
+        perform("The note couldn't be deleted") { try store?.delete(note) }
+    }
+
     // MARK: Sending
 
     /// Queues a report. Throws `Compose.Problem` or `Outbox.NeedsPublicConfirmation`.
-    func sendReport(_ category: Category, description: String, at place: Coordinate?, publicConfirmed: Bool = false) throws {
-        let text = try Compose.checkedReport(category, description: description, at: place)
-        try queue(.report, text, publicConfirmed: publicConfirmed)
+    func sendReport(_ category: Category, description: String, at place: Coordinate?, sign: Bool = false,
+                    publicConfirmed: Bool = false) throws {
+        let limit = sign ? Compose.maxBytes - DIA1.suffixBytes : Compose.maxBytes
+        let text = try Compose.checkedReport(category, description: description, at: place, limit: limit)
+        guard sign, let identity else { return try queue(.report, text, publicConfirmed: publicConfirmed) }
+        guard let channel, let outbox else { throw NoChannel() }
+        try outbox.add(try DIA1.sign(text, key: identity.key), channel: channel, publicConfirmed: publicConfirmed)
+        try refresh()
+        pump()
     }
 
-    func sendChat(_ message: String, publicConfirmed: Bool = false) throws {
-        try queue(.chat, try Compose.checkedChat(message), publicConfirmed: publicConfirmed)
+    // MARK: Identity and contacts
+
+    private func loadIdentity() {
+        do {
+            identity = try Identity.load()
+            identityUnreadable = false
+            if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
+        } catch {
+            identityUnreadable = true
+        }
+    }
+
+    func isMyKey(_ publicKey: Data) -> Bool { (try? store?.myKeys().contains(publicKey)) == true }
+
+    /// The signature queued to follow a report.
+    func signature(of item: Outgoing) -> Outgoing? { outgoing.first { $0.parent == item.id } }
+    func signature(of report: Report) -> Outgoing? {
+        outgoing.first { $0.kind == .report && $0.packet == report.packet && $0.from == report.from }.flatMap(signature(of:))
+    }
+
+    /// Leaves a sent report unsigned.
+    func skipSignature(of item: Outgoing) {
+        perform("It couldn't be removed") { try store?.removeCompanions(of: item.id) }
+    }
+
+    var contactCode: String? {
+        identity.flatMap { try? DIA1.card($0.key, callsign: $0.callsign) }
+    }
+
+    /// Makes this phone's key, replacing any old one.
+    func createIdentity(callsign: String) throws {
+        guard !identityUnreadable else { return }
+        identity = try Identity.create(callsign: callsign)
+        if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
+        try refresh()
+    }
+
+    func add(_ contact: DIA1.Contact) {
+        perform("The contact couldn't be saved") { try store?.add(contact) }
+    }
+
+    func revoke(_ contact: ContactEntry) {
+        perform("The contact couldn't be changed") { try store?.revoke(contact.publicKey) }
+    }
+
+    func sendChat(_ message: String, at place: Coordinate? = nil, publicConfirmed: Bool = false) throws {
+        try queue(.chat, try Compose.checkedChat(message, at: place), publicConfirmed: publicConfirmed)
+    }
+
+    /// Channels where chat messages carry your position until you turn it off.
+    private(set) var locatedChannels = Set(UserDefaults.standard.stringArray(forKey: "locatedChannels") ?? [])
+    func setAlwaysLocated(_ on: Bool, channel: String) {
+        if on { locatedChannels.insert(channel) } else { locatedChannels.remove(channel) }
+        UserDefaults.standard.set(Array(locatedChannels), forKey: "locatedChannels")
     }
 
     struct NoChannel: Error {}
@@ -179,6 +276,7 @@ final class AppModel {
     func holdReason(_ item: Outgoing) -> String? {
         if item.isStale(at: Date()) { return "More than 15 minutes old" }
         guard isConnected else { return "No radio connected" }
+        if isRadioBusy { return "The radio is busy" }
         return Outbox.hold(item, channels: channels, now: Date())
     }
 
@@ -187,6 +285,12 @@ final class AppModel {
         wake?.invalidate()
         wake = nil
         guard inFlight == nil, isConnected, let myNode, let outbox else { return }
+        if let until = radioBusyUntil, until > Date() {
+            wake = Timer.scheduledTimer(withTimeInterval: until.timeIntervalSinceNow + 0.1, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pump() }
+            }
+            return
+        }
         perform("A message couldn't be sent") {
             let now = Date()
             guard let next = try outbox.next(channels: channels, now: now) else { return }
@@ -200,7 +304,10 @@ final class AppModel {
             try outbox.begin(next.item, from: myNode, now: now)
             let packet = next.item.packet
             inFlight = packet
-            radio.send(ToRadio.text(next.item.text, channel: next.channel.index, id: packet, hopLimit: hopLimit)) { [weak self] result in
+            let item = next.item
+            let message = ToRadio.message(item.data ?? Data(item.text.utf8), port: item.data == nil ? MeshPacket.Port.text : DIA1.port,
+                                          channel: next.channel.index, id: packet, hopLimit: hopLimit)
+            radio.send(message) { [weak self] result in
                 MainActor.assumeIsolated { self?.handedOver(packet, result) }
             }
         }
@@ -232,7 +339,9 @@ final class AppModel {
 
     /// Puts a sent report on this phone's own map. The radio doesn't play our messages back to us.
     private func keep(_ item: Outgoing) throws {
-        guard item.kind == .report, item.state == .sent || item.state == .uncertain, let from = item.from else { return }
+        guard let from = item.from else { return }
+        if item.kind == .companion { try inbox?.keepSignature(item, from: from) }
+        guard item.kind == .report, item.state == .sent || item.state == .uncertain else { return }
         try inbox?.keep(item, from: from)
     }
 
@@ -255,8 +364,11 @@ final class AppModel {
                 myNode = number
                 incoming = []
                 hopLimit = ToRadio.defaultHopLimit
+                radioBusyUntil = nil
             case .hopLimit(let limit): hopLimit = limit
             case .queueStatus(let status):
+                radioBusyUntil = status.isFull ? Date().addingTimeInterval(Self.busyWait) : nil
+                defer { pump() }
                 if let item = try outbox?.answered(status) {
                     try keep(item)
                     try refresh()
@@ -286,6 +398,9 @@ final class AppModel {
         guard let store else { return }
         reports = try store.reports()
         outgoing = try store.outgoing()
+        now = Date()
+        contacts = try store.contacts()
+        notes = try store.notes()
         chat = try channel.map { try store.chat(channel: $0.title) } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
     }

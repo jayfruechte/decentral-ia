@@ -1,6 +1,7 @@
 import Foundation
 
-enum OutgoingKind: String { case report, chat }
+/// In the order they go out. A companion is the signature that follows a report.
+enum OutgoingKind: String, CaseIterable { case report, companion, chat }
 
 /// What we know about a message on its way out. None of these says anyone received it.
 enum OutgoingState: String {
@@ -33,6 +34,10 @@ struct Outgoing: Identifiable, Equatable {
     /// When the person last asked for it to be sent.
     var approvedAt: Date
     var from: UInt32?
+    /// The report a companion belongs to.
+    var parent: Int64?
+    /// A companion's bytes. Text messages have none.
+    var data: Data?
 
     /// Too old to send without asking again.
     func isStale(at now: Date) -> Bool { state != .sent && state != .sending && state != .dismissed && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
@@ -59,6 +64,22 @@ final class Outbox {
         guard channel.isPrivate || publicConfirmed else { throw NeedsPublicConfirmation() }
         return try store.addOutgoing(kind: kind, channel: channel.title, publicOK: !channel.isPrivate, packet: packet,
                                      text: text, at: now)
+    }
+
+    /// Queues a signed report and the companion that follows it, together or not at all.
+    @discardableResult
+    func add(_ signed: DIA1.Signed, channel: RadioChannel, publicConfirmed: Bool = false,
+             packet: UInt32 = .random(in: 1...UInt32.max), companionPacket: UInt32 = .random(in: 1...UInt32.max),
+             now: Date = Date()) throws -> Int64 {
+        guard channel.isPrivate || publicConfirmed else { throw NeedsPublicConfirmation() }
+        var id: Int64 = 0
+        try store.transaction {
+            id = try store.addOutgoing(kind: .report, channel: channel.title, publicOK: !channel.isPrivate, packet: packet,
+                                       text: signed.text, at: now)
+            _ = try store.addOutgoing(kind: .companion, channel: channel.title, publicOK: !channel.isPrivate,
+                                      packet: companionPacket, text: "", at: now, parent: id, data: signed.companion)
+        }
+        return id
     }
 
     /// Anything that was mid-handover when the app stopped may or may not have gone.
@@ -95,8 +116,14 @@ final class Outbox {
 
     /// The item that would go next, reports before chat, and the channel to use. Ignores the rate limit.
     func next(channels: [RadioChannel], now: Date) throws -> (item: Outgoing, channel: RadioChannel)? {
-        let ready = try store.outgoing().filter { $0.state == .waiting && Self.hold($0, channels: channels, now: now) == nil }
-        guard let item = ready.first(where: { $0.kind == .report }) ?? ready.first,
+        let all = try store.outgoing()
+        let ready = all.filter { item in
+            guard item.state == .waiting, Self.hold(item, channels: channels, now: now) == nil else { return false }
+            // A signature never goes ahead of its report.
+            guard let parent = item.parent else { return true }
+            return all.contains { $0.id == parent && $0.state == .sent }
+        }
+        guard let item = OutgoingKind.allCases.lazy.compactMap({ kind in ready.first { $0.kind == kind } }).first,
               let channel = channels.first(where: { $0.title == item.channel }) else { return nil }
         return (item, channel)
     }
@@ -118,7 +145,17 @@ final class Outbox {
         guard var item = try store.outgoing().first(where: { $0.packet == packet && $0.state == .sending }) else { return nil }
         item.state = state
         try store.update(item)
+        try startCompanionClock(after: item)
         return item
+    }
+
+    /// A signature's 15 minutes run from when its report reached the radio.
+    private func startCompanionClock(after report: Outgoing, now: Date = Date()) throws {
+        guard report.kind == .report, report.state == .sent else { return }
+        for var item in try store.outgoing() where item.parent == report.id && item.state == .waiting {
+            item.approvedAt = max(item.approvedAt, now)
+            try store.update(item)
+        }
     }
 
     /// The radio's own answer. It can arrive before or after the handover finishes.
@@ -127,6 +164,7 @@ final class Outbox {
         guard var item = try store.outgoing().first(where: { $0.packet == status.packet && $0.state != .waiting }) else { return nil }
         item.state = status.result == 0 ? .sent : .failed
         try store.update(item)
+        try startCompanionClock(after: item)
         return item
     }
 
@@ -135,6 +173,7 @@ final class Outbox {
         guard var item = try store.outgoing().first(where: { $0.id == id }), item.state == .uncertain else { return }
         item.state = .dismissed
         try store.update(item)
+        try store.removeCompanions(of: id)
     }
 
     /// The person asks to send it (again). This also approves an old one.
@@ -147,5 +186,11 @@ final class Outbox {
         item.state = .waiting
         item.approvedAt = now
         try store.update(item)
+        for var companion in try store.outgoing() where companion.parent == id && companion.state != .sending {
+            if companion.state != .sent { companion.state = .waiting }
+            companion.approvedAt = now
+            companion.publicOK = item.publicOK
+            try store.update(companion)
+        }
     }
 }
