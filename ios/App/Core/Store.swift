@@ -23,9 +23,31 @@ struct Report: Identifiable, Equatable {
     var placeNote: String?
     var senderName = ""
 
+    // The owner's decision, kept apart from what was received. It stays on this phone.
+    var verdict: Verdict?
+    var note = ""
+    /// A pin the owner placed or moved. It wins over the received location.
+    var movedTo: Coordinate?
+    /// Set when this phone sent the report.
+    var delivery: OutgoingState?
+
     var category: Category { Category(tag: tag) }
-    var coordinate: Coordinate? { if case .placed(let c) = placement { c } else { nil } }
+    var receivedCoordinate: Coordinate? { if case .placed(let c) = placement { c } else { nil } }
+    var coordinate: Coordinate? { movedTo ?? receivedCoordinate }
+    var isMine: Bool { delivery != nil }
+    var isDeclined: Bool { verdict == .declined }
     var title: String { category == .other ? "#\(tag)" : category.title }
+}
+
+enum Verdict: String { case verified, declined }
+
+/// A message as heard, for the chat screen.
+struct HeardMessage: Equatable {
+    var from: UInt32
+    var packet: UInt32
+    var text: String
+    var at: Date
+    var senderName: String
 }
 
 /// The phone's own database. Messages are kept as received; a report points at the message it came from.
@@ -40,7 +62,13 @@ final class Store {
         guard sqlite3_open(url?.path ?? ":memory:", &db) == SQLITE_OK else { throw failure }
         try run("PRAGMA journal_mode = WAL")
         try run("PRAGMA foreign_keys = ON")
-        if try rows("PRAGMA user_version", read: { $0.int(0) }).first == 0 {
+        try migrate()
+    }
+
+    /// Each step runs once, in order, and keeps what's already there.
+    private func migrate() throws {
+        let version = try rows("PRAGMA user_version", read: { $0.int(0) }).first ?? 0
+        if version < 1 {
             try transaction {
                 try run("""
                     CREATE TABLE messages(from_node INTEGER, packet INTEGER, channel TEXT, text TEXT, \
@@ -53,6 +81,22 @@ final class Store {
                     """)
                 try run("CREATE TABLE nodes(number INTEGER PRIMARY KEY, long_name TEXT, short_name TEXT)")
                 try run("PRAGMA user_version = 1")
+            }
+        }
+        if version < 2 {
+            try transaction {
+                // Keyed like a transmission, so a repeat of a declined report stays declined.
+                try run("""
+                    CREATE TABLE decisions(from_node INTEGER, packet INTEGER, verdict TEXT, note TEXT, latitude REAL, \
+                    longitude REAL, decided_at REAL, PRIMARY KEY(from_node, packet))
+                    """)
+                try run("""
+                    CREATE TABLE outgoing(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, channel TEXT, public_ok INTEGER, \
+                    packet INTEGER, text TEXT, state TEXT, created_at REAL, approved_at REAL, from_node INTEGER)
+                    """)
+                // Every attempt, so restarting the app can't get around the sending limit.
+                try run("CREATE TABLE sends(at REAL)")
+                try run("PRAGMA user_version = 2")
             }
         }
     }
@@ -84,9 +128,12 @@ final class Store {
     func reports() throws -> [Report] {
         try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
-            r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note FROM reports r \
-            JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
-            LEFT JOIN nodes n ON n.number = r.from_node ORDER BY m.received_at DESC, r.id DESC
+            r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state \
+            FROM reports r JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
+            LEFT JOIN nodes n ON n.number = r.from_node \
+            LEFT JOIN decisions d ON d.from_node = r.from_node AND d.packet = r.packet \
+            LEFT JOIN outgoing o ON o.from_node = r.from_node AND o.packet = r.packet \
+            ORDER BY m.received_at DESC, r.id DESC
             """) { row in
             let place: Report.Placement = if let lat = row.double(9), let lon = row.double(10) {
                 .placed(Coordinate(latitude: lat, longitude: lon))
@@ -95,13 +142,107 @@ final class Store {
             }
             let from = UInt32(truncatingIfNeeded: row.int(1))
             let name = row.string(12) ?? ""
+            var moved: Coordinate?
+            if let lat = row.double(16), let lon = row.double(17) { moved = Coordinate(latitude: lat, longitude: lon) }
             return Report(id: row.int(0), from: from, packet: UInt32(truncatingIfNeeded: row.int(2)),
                           tag: row.string(3) ?? "", details: row.string(4) ?? "", text: row.string(5) ?? "",
                           observedAt: Date(timeIntervalSince1970: row.double(6) ?? 0),
                           source: row.int(7) == 1 ? .radioSigned : .unsigned, placement: place,
                           saidHere: row.int(8) == 1, placeNote: row.string(13),
-                          senderName: name.isEmpty ? String(format: "!%08x", from) : name)
+                          senderName: name.isEmpty ? String(format: "!%08x", from) : name,
+                          verdict: row.string(14).flatMap(Verdict.init), note: row.string(15) ?? "", movedTo: moved,
+                          delivery: row.string(18).flatMap(OutgoingState.init))
         }
+    }
+
+    // MARK: Decisions
+
+    /// Verifies or declines a report, or with nil takes that back. A moved pin stays.
+    func decide(_ report: Report, _ verdict: Verdict?, note: String = "", at date: Date = Date()) throws {
+        try decisionRow(for: report)
+        try run("UPDATE decisions SET verdict = ?, note = ?, decided_at = ? WHERE from_node = ? AND packet = ?",
+                [verdict?.rawValue, note, date.timeIntervalSince1970, Int64(report.from), Int64(report.packet)])
+    }
+
+    /// Places or moves the owner's pin. Nil goes back to the received location.
+    func pin(_ report: Report, at place: Coordinate?, date: Date = Date()) throws {
+        try decisionRow(for: report)
+        try run("UPDATE decisions SET latitude = ?, longitude = ?, decided_at = ? WHERE from_node = ? AND packet = ?",
+                [place?.latitude, place?.longitude, date.timeIntervalSince1970, Int64(report.from), Int64(report.packet)])
+    }
+
+    private func decisionRow(for report: Report) throws {
+        try run("INSERT OR IGNORE INTO decisions(from_node, packet) VALUES(?,?)", [Int64(report.from), Int64(report.packet)])
+    }
+
+    // MARK: Chat
+
+    /// Messages on a channel that aren't reports, oldest first. Ones this phone sent are in the outgoing queue instead.
+    func chat(channel: String) throws -> [HeardMessage] {
+        try rows("""
+            SELECT m.from_node, m.packet, m.text, m.received_at, n.long_name FROM messages m \
+            LEFT JOIN nodes n ON n.number = m.from_node WHERE m.channel = ? \
+            AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.from_node = m.from_node AND r.packet = m.packet) \
+            AND NOT EXISTS(SELECT 1 FROM outgoing o WHERE o.from_node = m.from_node AND o.packet = m.packet) \
+            ORDER BY m.received_at, m.rowid
+            """, [channel]) { row in
+            let from = UInt32(truncatingIfNeeded: row.int(0))
+            let name = row.string(4) ?? ""
+            return HeardMessage(from: from, packet: UInt32(truncatingIfNeeded: row.int(1)), text: row.string(2) ?? "",
+                                at: Date(timeIntervalSince1970: row.double(3) ?? 0),
+                                senderName: name.isEmpty ? String(format: "!%08x", from) : name)
+        }
+    }
+
+    // MARK: Outgoing queue
+
+    @discardableResult
+    func addOutgoing(kind: OutgoingKind, channel: String, publicOK: Bool, packet: UInt32, text: String, at date: Date) throws -> Int64 {
+        try run("INSERT INTO outgoing(kind, channel, public_ok, packet, text, state, created_at, approved_at) VALUES(?,?,?,?,?,?,?,?)",
+                [kind.rawValue, channel, Int64(publicOK ? 1 : 0), Int64(packet), text, OutgoingState.waiting.rawValue,
+                 date.timeIntervalSince1970, date.timeIntervalSince1970])
+        return sqlite3_last_insert_rowid(db)
+    }
+
+    /// Oldest first.
+    func outgoing() throws -> [Outgoing] {
+        try rows("""
+            SELECT id, kind, channel, public_ok, packet, text, state, created_at, approved_at, from_node FROM outgoing ORDER BY id
+            """) { row in
+            Outgoing(id: row.int(0), kind: row.string(1).flatMap(OutgoingKind.init) ?? .chat, channel: row.string(2) ?? "",
+                     publicOK: row.int(3) == 1, packet: UInt32(truncatingIfNeeded: row.int(4)), text: row.string(5) ?? "",
+                     state: row.string(6).flatMap(OutgoingState.init) ?? .uncertain,
+                     createdAt: Date(timeIntervalSince1970: row.double(7) ?? 0),
+                     approvedAt: Date(timeIntervalSince1970: row.double(8) ?? 0),
+                     from: row.isNull(9) ? nil : UInt32(truncatingIfNeeded: row.int(9)))
+        }
+    }
+
+    func update(_ item: Outgoing) throws {
+        try run("UPDATE outgoing SET public_ok = ?, state = ?, approved_at = ?, from_node = ? WHERE id = ?",
+                [Int64(item.publicOK ? 1 : 0), item.state.rawValue, item.approvedAt.timeIntervalSince1970,
+                 item.from.map { Int64($0) }, item.id])
+    }
+
+    /// Removes a queued item, and the local copy of its report if one was saved.
+    func remove(_ item: Outgoing) throws {
+        try transaction {
+            if let from = item.from {
+                for table in ["reports", "decisions", "messages"] {
+                    try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
+                }
+            }
+            try run("DELETE FROM outgoing WHERE id = ?", [item.id])
+        }
+    }
+
+    func noteAttempt(at date: Date) throws {
+        try run("DELETE FROM sends WHERE at < ?", [date.timeIntervalSince1970 - 60])
+        try run("INSERT INTO sends VALUES(?)", [date.timeIntervalSince1970])
+    }
+
+    func attempts() throws -> [Date] {
+        try rows("SELECT at FROM sends ORDER BY at") { Date(timeIntervalSince1970: $0.double(0) ?? 0) }
     }
 
     func rename(_ node: UInt32, long: String, short: String) throws {
@@ -130,6 +271,7 @@ final class Store {
         func double(_ i: Int32) -> Double? {
             sqlite3_column_type(statement, i) == SQLITE_NULL ? nil : sqlite3_column_double(statement, i)
         }
+        func isNull(_ i: Int32) -> Bool { sqlite3_column_type(statement, i) == SQLITE_NULL }
         func string(_ i: Int32) -> String? { sqlite3_column_text(statement, i).map { String(cString: $0) } }
     }
 

@@ -108,6 +108,14 @@ final class NetworkRadio: RadioLink {
 
     func configured() { onState?(.connected(name)) }
 
+    /// TCP only tells us this phone's network stack took the bytes; the radio's own answer comes separately.
+    func send(_ message: Data, done: @escaping (SendResult) -> Void) {
+        guard let connection, connection.state == .ready else { return done(.notSent) }
+        connection.send(content: FrameReader.frame(message), completion: .contentProcessed { error in
+            done(error == nil ? .sent : .uncertain)
+        })
+    }
+
     private func close() {
         retry?.cancel()
         retry = nil

@@ -1,0 +1,141 @@
+import Foundation
+
+enum OutgoingKind: String { case report, chat }
+
+/// What we know about a message on its way out. None of these says anyone received it.
+enum OutgoingState: String {
+    /// Queued on this phone.
+    case waiting
+    /// Being handed to the radio.
+    case sending
+    /// The radio took it.
+    case sent
+    /// The connection dropped mid-handover, so the radio may or may not have it.
+    case uncertain
+    /// The radio refused it.
+    case failed
+}
+
+struct Outgoing: Identifiable, Equatable {
+    var id: Int64
+    var kind: OutgoingKind
+    /// The channel it was written for, by name. It never goes out on a different one.
+    var channel: String
+    /// The person agreed to post this on a public channel.
+    var publicOK: Bool
+    /// Chosen once. A retry reuses it, so receivers count the message once.
+    var packet: UInt32
+    var text: String
+    var state: OutgoingState
+    var createdAt: Date
+    /// When the person last asked for it to be sent.
+    var approvedAt: Date
+    var from: UInt32?
+
+    /// Too old to send without asking again.
+    func isStale(at now: Date) -> Bool { state != .sent && state != .sending && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
+}
+
+/// The rules for sending: what goes next, how often, and what must wait for the person. No radio in here.
+final class Outbox {
+    static let staleAfter: TimeInterval = 15 * 60
+    static let minimumGap: TimeInterval = 10
+    static let perMinute = 6
+
+    struct NeedsPublicConfirmation: Error {}
+
+    private let store: Store
+
+    init(store: Store) {
+        self.store = store
+    }
+
+    /// Queues text that `Compose` has already checked.
+    @discardableResult
+    func add(_ kind: OutgoingKind, _ text: String, channel: RadioChannel, publicConfirmed: Bool = false,
+             packet: UInt32 = .random(in: 1...UInt32.max), now: Date = Date()) throws -> Int64 {
+        guard channel.isPrivate || publicConfirmed else { throw NeedsPublicConfirmation() }
+        return try store.addOutgoing(kind: kind, channel: channel.title, publicOK: !channel.isPrivate, packet: packet,
+                                     text: text, at: now)
+    }
+
+    /// Anything that was mid-handover when the app stopped may or may not have gone.
+    func recover() throws {
+        for var item in try store.outgoing() where item.state == .sending {
+            item.state = .uncertain
+            try store.update(item)
+        }
+    }
+
+    /// Why a waiting item isn't going out, when the reason needs the person or the radio.
+    static func hold(_ item: Outgoing, channels: [RadioChannel], now: Date) -> String? {
+        if item.isStale(at: now) { return "More than 15 minutes old" }
+        guard let channel = channels.first(where: { $0.title == item.channel }) else {
+            return "The radio has no channel named \(item.channel)"
+        }
+        if !channel.isPrivate && !item.publicOK { return "\(item.channel) is now public" }
+        return nil
+    }
+
+    /// The earliest another attempt is allowed.
+    func allowedAt(now: Date) throws -> Date {
+        // A clock set backwards mustn't block sending for hours.
+        let attempts = try store.attempts().map { min($0, now) }
+        var allowed = now
+        if let last = attempts.last { allowed = max(allowed, last.addingTimeInterval(Self.minimumGap)) }
+        let recent = attempts.filter { now.timeIntervalSince($0) < 60 }
+        if recent.count >= Self.perMinute {
+            allowed = max(allowed, recent[recent.count - Self.perMinute].addingTimeInterval(60))
+        }
+        return allowed
+    }
+
+    /// The item that would go next, reports before chat, and the channel to use. Ignores the rate limit.
+    func next(channels: [RadioChannel], now: Date) throws -> (item: Outgoing, channel: RadioChannel)? {
+        let ready = try store.outgoing().filter { $0.state == .waiting && Self.hold($0, channels: channels, now: now) == nil }
+        guard let item = ready.first(where: { $0.kind == .report }) ?? ready.first,
+              let channel = channels.first(where: { $0.title == item.channel }) else { return nil }
+        return (item, channel)
+    }
+
+    /// Records the attempt before anything reaches the radio, so a crash can't lose track of it.
+    func begin(_ item: Outgoing, from node: UInt32, now: Date) throws {
+        var item = item
+        item.state = .sending
+        item.from = node
+        try store.transaction {
+            try store.update(item)
+            try store.noteAttempt(at: now)
+        }
+    }
+
+    /// Records how a handover ended. Ignored unless that message is still being handed over.
+    @discardableResult
+    func finish(packet: UInt32, _ state: OutgoingState) throws -> Outgoing? {
+        guard var item = try store.outgoing().first(where: { $0.packet == packet && $0.state == .sending }) else { return nil }
+        item.state = state
+        try store.update(item)
+        return item
+    }
+
+    /// The radio's own answer. It can arrive before or after the handover finishes.
+    @discardableResult
+    func answered(_ status: QueueStatus) throws -> Outgoing? {
+        guard var item = try store.outgoing().first(where: { $0.packet == status.packet && $0.state != .waiting }) else { return nil }
+        item.state = status.result == 0 ? .sent : .failed
+        try store.update(item)
+        return item
+    }
+
+    /// The person asks to send it (again). This also approves an old one.
+    func retry(_ id: Int64, channels: [RadioChannel], publicConfirmed: Bool = false, now: Date = Date()) throws {
+        guard var item = try store.outgoing().first(where: { $0.id == id }), item.state != .sending else { return }
+        if let channel = channels.first(where: { $0.title == item.channel }), !channel.isPrivate {
+            guard item.publicOK || publicConfirmed else { throw NeedsPublicConfirmation() }
+            item.publicOK = true
+        }
+        item.state = .waiting
+        item.approvedAt = now
+        try store.update(item)
+    }
+}

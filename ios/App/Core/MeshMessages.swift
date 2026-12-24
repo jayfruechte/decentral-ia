@@ -8,6 +8,10 @@ enum FromRadio {
     case channel(RadioChannel)
     case configComplete(UInt32)
     case rebooted
+    /// The radio's answer to something we asked it to send.
+    case queueStatus(QueueStatus)
+    /// How many times the radio is set to let a message be passed on.
+    case hopLimit(Int)
     case other
 
     init(_ data: Data) throws {
@@ -18,6 +22,8 @@ enum FromRadio {
             case 2: if let d = value.data { self = .packet(try MeshPacket(d)) }
             case 3: if let d = value.data { self = .myNode(try Self.nodeNumber(d)) }
             case 4: if let d = value.data { self = .node(try NodeInfo(d)) }
+            case 5: if let d = value.data, let limit = try Self.hopLimit(d) { self = .hopLimit(limit) }
+            case 11: if let d = value.data { self = .queueStatus(try QueueStatus(d)) }
             case 7: if let id = value.uint32 { self = .configComplete(id) }
             case 8: if value.bool { self = .rebooted }
             case 10: if let d = value.data { self = .channel(try RadioChannel(d)) }
@@ -26,12 +32,42 @@ enum FromRadio {
         }
     }
 
+    /// Config → LoRa settings → hop limit. Nil for every other part of the config.
+    private static func hopLimit(_ config: Data) throws -> Int? {
+        var reader = ProtoReader(config)
+        while let (field, value) = try reader.next() {
+            guard field == 6, let lora = value.data else { continue }
+            var inner = ProtoReader(lora)
+            while let (field, value) = try inner.next() {
+                if field == 8 { return value.uint32.map(Int.init) }
+            }
+        }
+        return nil
+    }
+
     private static func nodeNumber(_ data: Data) throws -> UInt32 {
         var reader = ProtoReader(data)
         while let (field, value) = try reader.next() {
             if field == 1 { return value.uint32 ?? 0 }
         }
         return 0
+    }
+}
+
+struct QueueStatus: Equatable {
+    /// 0 when the radio took the message.
+    var result = 0
+    var packet: UInt32 = 0
+
+    init(_ data: Data) throws {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 1: result = Int(Int32(bitPattern: value.uint32 ?? 0))
+            case 4: packet = value.uint32 ?? 0
+            default: break
+            }
+        }
     }
 }
 
@@ -205,6 +241,25 @@ struct RadioChannel: Identifiable, Equatable {
 }
 
 enum ToRadio {
+    static let defaultHopLimit = 3
+
+    /// A text message to everyone on a channel. The radio fills in who it's from.
+    /// Without a hop limit no other radio would pass it on, so one is always set.
+    static func text(_ text: String, channel: Int, id: UInt32, hopLimit: Int) -> Data {
+        var body = ProtoWriter()
+        body.varint(1, UInt64(MeshPacket.Port.text))
+        body.bytes(2, Data(text.utf8))
+        var packet = ProtoWriter()
+        packet.fixed32(2, MeshPacket.broadcast)
+        if channel != 0 { packet.varint(3, UInt64(channel)) }
+        packet.bytes(4, body.data)
+        packet.fixed32(6, id)
+        packet.varint(9, UInt64(hopLimit > 0 ? min(hopLimit, 7) : defaultHopLimit))
+        var message = ProtoWriter()
+        message.bytes(1, packet.data)
+        return message.data
+    }
+
     /// Asks the radio for its details, channels and known nodes, then any waiting messages.
     static func wantConfig(_ id: UInt32) -> Data {
         var writer = ProtoWriter()

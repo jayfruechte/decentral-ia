@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    enum Tab { case map, reports, radio }
+    enum Tab { case map, reports, chat, radio }
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.map
 
@@ -12,7 +12,9 @@ struct RootView: View {
                 .tabItem { Label("Map", systemImage: "map") }.tag(Tab.map)
             ReportsScreen(showOnMap: { model.selected = $0; tab = .map })
                 .tabItem { Label("Reports", systemImage: "list.bullet") }.tag(Tab.reports)
-                .badge(model.toReview.count)
+                .badge(model.reviewCount)
+            ChatScreen()
+                .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(Tab.chat)
             RadioScreen()
                 .tabItem { Label("Radio", systemImage: "antenna.radiowaves.left.and.right") }.tag(Tab.radio)
         }
@@ -20,6 +22,7 @@ struct RootView: View {
             #if DEBUG
             switch UserDefaults.standard.string(forKey: "tab") {
             case "reports": tab = .reports
+            case "chat": tab = .chat
             case "radio": tab = .radio
             default: break
             }
@@ -31,6 +34,7 @@ struct RootView: View {
 struct MapScreen: View {
     @Environment(AppModel.self) private var model
     var openRadio: () -> Void
+    @State private var composing = false
 
     var body: some View {
         @Bindable var model = model
@@ -44,13 +48,24 @@ struct MapScreen: View {
                     .background(.regularMaterial, in: Capsule())
                     .padding(.top, 8)
             }
-            .overlay(alignment: .bottomLeading) {
-                Text("© OpenStreetMap contributors").font(.caption2).dynamicTypeSize(...DynamicTypeSize.accessibility1).foregroundStyle(.black.opacity(0.75))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
-                    .padding(6)
+            .overlay(alignment: .bottomLeading) { MapCredit() }
+            .overlay(alignment: .bottomTrailing) {
+                Button("Report", systemImage: "plus") { composing = true }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                    .padding(.trailing, 12).padding(.bottom, 28)
             }
+            .sheet(isPresented: $composing) { ComposeReport() }
             .sheet(item: $model.selected) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
+    }
+}
+
+struct MapCredit: View {
+    var body: some View {
+        Text("© OpenStreetMap contributors").font(.caption2).dynamicTypeSize(...DynamicTypeSize.accessibility1).foregroundStyle(.black.opacity(0.75))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
+            .padding(6)
     }
 }
 
@@ -73,12 +88,23 @@ struct ReportsScreen: View {
     @Environment(AppModel.self) private var model
     var showOnMap: (Report) -> Void
     @State private var opened: Report?
+    @State private var composing = false
+
+    /// Ours that aren't on the list below yet, or need something from the person.
+    private var unsent: [Outgoing] { model.outgoing.filter { $0.kind == .report && $0.state != .sent } }
 
     var body: some View {
         NavigationStack {
             List {
                 if let problem = model.problem {
                     Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                }
+                if !unsent.isEmpty {
+                    Section {
+                        ForEach(unsent) { OutgoingRow(item: $0) }
+                    } header: {
+                        Text("Sending")
+                    }
                 }
                 if !model.toReview.isEmpty {
                     Section("Needs a location") {
@@ -90,21 +116,52 @@ struct ReportsScreen: View {
                 if !model.onMap.isEmpty {
                     Section("On the map") {
                         ForEach(model.onMap) { report in
-                            Button { showOnMap(report) } label: { ReportRow(report: report) }
+                            HStack {
+                                Button { showOnMap(report) } label: { ReportRow(report: report) }
+                                Button("Details", systemImage: "info.circle") { opened = report }
+                                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                            }
                         }
+                    }
+                }
+                if !model.archived.isEmpty {
+                    Section {
+                        NavigationLink("Archive (\(model.archived.count) declined)") { ArchiveScreen() }
                     }
                 }
             }
             .buttonStyle(.plain)
             .overlay {
-                if model.reports.isEmpty, model.problem == nil {
+                if model.reports.isEmpty, unsent.isEmpty, model.problem == nil {
                     ContentUnavailableView("No reports yet", systemImage: "tray",
                                            description: Text("Reports appear here when your radio hears one, such as “#FIRE 6th & University”."))
                 }
             }
             .navigationTitle("Reports")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { Button("New report", systemImage: "plus") { composing = true } }
+            }
+            .sheet(isPresented: $composing) { ComposeReport() }
             .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
         }
+    }
+}
+
+struct ArchiveScreen: View {
+    @Environment(AppModel.self) private var model
+    @State private var opened: Report?
+
+    var body: some View {
+        List(model.archived) { report in
+            Button { opened = report } label: { ReportRow(report: report) }
+                .swipeActions { Button("Restore") { model.decide(report, nil) } }
+        }
+        .buttonStyle(.plain)
+        .overlay {
+            if model.archived.isEmpty { ContentUnavailableView("Nothing declined", systemImage: "archivebox") }
+        }
+        .navigationTitle("Archive")
+        .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
     }
 }
 
@@ -127,7 +184,10 @@ struct ReportRow: View {
                     Text(report.observedAt, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
                 }
                 Text(report.text).font(.subheadline)
-                if case .needsReview(let why) = report.placement {
+                if let status = report.rowStatus {
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                }
+                if report.coordinate == nil, case .needsReview(let why) = report.placement {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -137,38 +197,11 @@ struct ReportRow: View {
     }
 }
 
-struct ReportDetail: View {
-    var report: Report
-
-    var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(report.title, systemImage: report.category.symbol).font(.title2.bold())
-                        .foregroundStyle(report.category.color)
-                    Text(report.text).font(.body).textSelection(.enabled)
-                }
-                .padding(.vertical, 4)
-                if report.category == .sos {
-                    Text("This is an unverified message. This app can't summon help. In an emergency, call 911.").font(.callout.bold())
-                }
-            }
-            Section {
-                LabeledContent("Status", value: "Pending · Unverified")
-                LabeledContent("Source", value: report.source == .radioSigned ? "Radio-signed" : "Unsigned")
-                LabeledContent("From", value: report.senderName)
-                LabeledContent("Heard", value: report.observedAt.formatted(date: .abbreviated, time: .shortened))
-                switch report.placement {
-                case .placed(let place):
-                    LabeledContent("Location", value: String(format: "%.5f, %.5f", place.latitude, place.longitude))
-                    if let note = report.placeNote { Text(note).font(.footnote).foregroundStyle(.secondary) }
-                case .needsReview(let why):
-                    LabeledContent("Location", value: why)
-                }
-            } footer: {
-                Text("Nobody has checked this report. Unsigned means the sender's name could be faked.")
-            }
-        }
+extension Report {
+    /// What a list row adds about your decision and your own sending.
+    var rowStatus: String? {
+        let parts = [isMine ? "Yours · \(delivery?.label ?? "")" : nil, verdict.map { _ in status }].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -248,7 +281,7 @@ struct RadioScreen: View {
         } header: {
             Text("Wi-Fi")
         } footer: {
-            Text("For a radio on your network, or the test mesh on your computer. Wi-Fi only receives while this app is open.")
+            Text("For a radio on your network, or the test mesh on your computer. Wi-Fi only works while this app is open.")
         }
     }
 
@@ -286,7 +319,7 @@ struct RadioScreen: View {
                 .accessibilityAddTraits(channel == model.channel ? .isSelected : [])
             }
         } header: {
-            Text("Listen for reports on")
+            Text("Reports and chat channel")
         } footer: {
             Text("Everyone with a channel's key can read everything sent on it.")
         }
