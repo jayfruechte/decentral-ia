@@ -66,5 +66,22 @@ with sync_playwright() as p:
     page.locator("button.item").filter(has_text="Signed drill").get_by_text(
         "App-signed", exact=False
     ).wait_for()
+    # Hide a category, find it under History, then bring everything back.
+    page.get_by_role("button", name="Reports").click()
+    page.get_by_text("Filters", exact=True).click()
+    water = page.locator(".filterpanel label.check").filter(has_text="Water")
+    water.locator("input").uncheck()
+    hidden = page.locator("button.item").filter(has_text="Water main repair")
+    hidden.wait_for(state="detached")
+    page.get_by_role("button", name="History (1)").click()
+    hidden.wait_for()
+    page.get_by_role("button", name="Show everything").click()
+    page.get_by_role("button", name="History", exact=False).wait_for(state="detached")
+    hidden.wait_for()
+    page.get_by_role("button", name="Chat").click()
+    page.get_by_placeholder("Write a message").fill("Located chat")
+    page.get_by_label("Location to add, optional").fill("6th & University")
+    page.get_by_text("Add to drill").click()
+    page.get_by_text("Located chat @ 41.60080,-93.62576").wait_for()
     print("UI drill passed")
     browser.close()
