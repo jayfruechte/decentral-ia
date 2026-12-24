@@ -67,7 +67,7 @@ with sync_playwright() as p:
         "App-signed", exact=False
     ).wait_for()
     # Hide a category, find it under History, then bring everything back.
-    page.get_by_role("button", name="Reports").click()
+    page.get_by_role("button", name="Reports", exact=True).click()
     page.get_by_text("Filters", exact=True).click()
     water = page.locator(".filterpanel label.check").filter(has_text="Water")
     water.locator("input").uncheck()
@@ -97,8 +97,8 @@ with sync_playwright() as p:
     page.get_by_text("2 reports here").wait_for()
     page.locator(".pile").get_by_role("button", name="Pile one", exact=False).click()
     page.get_by_text("Verify", exact=True).wait_for()
-    page.get_by_role("button", name="Reports").click()
-    page.get_by_role("button", name="Chat").click()
+    page.get_by_role("button", name="Reports", exact=True).click()
+    page.get_by_role("button", name="Chat", exact=True).click()
     page.get_by_placeholder("Write a message").fill("Located chat")
     page.get_by_label("Location to add, optional").fill("6th & University")
     page.get_by_text("Add to drill").click()
