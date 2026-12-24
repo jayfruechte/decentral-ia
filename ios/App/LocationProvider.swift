@@ -4,9 +4,9 @@ import Observation
 /// The phone's position, only while a report is being written.
 @MainActor @Observable
 final class LocationProvider: NSObject {
-    /// The same limits used for a sender's "HERE".
-    nonisolated static let maxAge = Inbox.maxPositionAge
-    nonisolated static let maxUncertainty = Inbox.maxUncertainty
+    /// What your own position must meet. Not adjustable: it goes out under your name.
+    nonisolated static let maxAge: TimeInterval = 60
+    nonisolated static let maxUncertainty = 100.0
 
     private(set) var last: CLLocation?
     private(set) var authorization = CLAuthorizationStatus.notDetermined

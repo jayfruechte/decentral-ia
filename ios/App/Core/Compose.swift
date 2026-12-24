@@ -48,8 +48,15 @@ enum Compose {
     }
 
     /// The text to queue for a chat message, or why it can't be sent.
-    static func checkedChat(_ message: String) throws -> String {
+    /// Chat carries no location unless the person adds one.
+    static func chat(_ message: String, at place: Coordinate?) -> String {
         let text = oneLine(message)
+        guard let place, !text.isEmpty else { return text }
+        return String(format: "%@ @ %.5f,%.5f", locale: Locale(identifier: "en_US_POSIX"), text, place.latitude, place.longitude)
+    }
+
+    static func checkedChat(_ message: String, at place: Coordinate? = nil) throws -> String {
+        let text = chat(message, at: place)
         guard !text.isEmpty else { throw Problem.empty }
         // Other apps show "#SOS" as a distress message, wherever this one would put it.
         guard text.range(of: #"^#sos(?![\p{L}\p{N}_-])"#, options: [.regularExpression, .caseInsensitive]) == nil else {

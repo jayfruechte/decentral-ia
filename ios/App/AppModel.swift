@@ -20,8 +20,22 @@ final class AppModel {
     /// The key is there but couldn't be read just now. Nothing may replace it meanwhile.
     private(set) var identityUnreadable = false
 
-    var toReview: [Report] { reports.filter { !$0.isDeclined && $0.coordinate == nil } }
-    var onMap: [Report] { reports.filter { !$0.isDeclined && $0.coordinate != nil } }
+    var filter = ReportFilter.load() { didSet { filter.save() } }
+    var hereLimits = HereLimits.load() {
+        didSet {
+            hereLimits.save()
+            inbox?.limits = hereLimits
+        }
+    }
+    /// Brought up to date now and then, so old reports leave the map while it's open.
+    private(set) var now = Date()
+
+    private var current: [Report] { reports.filter { !$0.isDeclined && filter.shows($0, at: now) } }
+    var toReview: [Report] { current.filter { $0.coordinate == nil } }
+    var onMap: [Report] { current.filter { $0.coordinate != nil } }
+    /// Left out by the filters.
+    var history: [Report] { reports.filter { !$0.isDeclined && !filter.shows($0, at: now) } }
+    func tick() { now = Date() }
     var archived: [Report] { reports.filter(\.isDeclined) }
     /// Other people's reports still waiting for a location.
     var reviewCount: Int { toReview.filter { !$0.isMine }.count }
@@ -33,6 +47,10 @@ final class AppModel {
     /// The packet being handed to the radio. One at a time.
     @ObservationIgnored private var inFlight: UInt32?
     @ObservationIgnored private var wake: Timer?
+    /// Set while the radio says its own queue is full. It runs out, in case the radio never says otherwise.
+    private(set) var radioBusyUntil: Date?
+    private static let busyWait: TimeInterval = 30
+    var isRadioBusy: Bool { radioBusyUntil.map { $0 > Date() } == true }
 
     @ObservationIgnored private var store: Store?
     @ObservationIgnored private var inbox: Inbox?
@@ -61,6 +79,7 @@ final class AppModel {
             if let streets { index = try StreetIndex(json: Data(contentsOf: streets)) }
             self.store = store
             inbox = Inbox(store: store, streets: index)
+            inbox?.limits = hereLimits
             let outbox = Outbox(store: store)
             try outbox.recover()
             self.outbox = outbox
@@ -126,6 +145,7 @@ final class AppModel {
 
     /// The app is on screen again. Bluetooth keeps itself connected; Wi-Fi doesn't.
     func returned() {
+        tick()
         if identityUnreadable {
             loadIdentity()
             perform("Reports couldn't be loaded") { try refresh() }
@@ -209,8 +229,15 @@ final class AppModel {
         perform("The contact couldn't be changed") { try store?.revoke(contact.publicKey) }
     }
 
-    func sendChat(_ message: String, publicConfirmed: Bool = false) throws {
-        try queue(.chat, try Compose.checkedChat(message), publicConfirmed: publicConfirmed)
+    func sendChat(_ message: String, at place: Coordinate? = nil, publicConfirmed: Bool = false) throws {
+        try queue(.chat, try Compose.checkedChat(message, at: place), publicConfirmed: publicConfirmed)
+    }
+
+    /// Channels where chat messages carry your position until you turn it off.
+    private(set) var locatedChannels = Set(UserDefaults.standard.stringArray(forKey: "locatedChannels") ?? [])
+    func setAlwaysLocated(_ on: Bool, channel: String) {
+        if on { locatedChannels.insert(channel) } else { locatedChannels.remove(channel) }
+        UserDefaults.standard.set(Array(locatedChannels), forKey: "locatedChannels")
     }
 
     struct NoChannel: Error {}
@@ -239,6 +266,7 @@ final class AppModel {
     func holdReason(_ item: Outgoing) -> String? {
         if item.isStale(at: Date()) { return "More than 15 minutes old" }
         guard isConnected else { return "No radio connected" }
+        if isRadioBusy { return "The radio is busy" }
         return Outbox.hold(item, channels: channels, now: Date())
     }
 
@@ -247,6 +275,12 @@ final class AppModel {
         wake?.invalidate()
         wake = nil
         guard inFlight == nil, isConnected, let myNode, let outbox else { return }
+        if let until = radioBusyUntil, until > Date() {
+            wake = Timer.scheduledTimer(withTimeInterval: until.timeIntervalSinceNow + 0.1, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pump() }
+            }
+            return
+        }
         perform("A message couldn't be sent") {
             let now = Date()
             guard let next = try outbox.next(channels: channels, now: now) else { return }
@@ -320,8 +354,11 @@ final class AppModel {
                 myNode = number
                 incoming = []
                 hopLimit = ToRadio.defaultHopLimit
+                radioBusyUntil = nil
             case .hopLimit(let limit): hopLimit = limit
             case .queueStatus(let status):
+                radioBusyUntil = status.isFull ? Date().addingTimeInterval(Self.busyWait) : nil
+                defer { pump() }
                 if let item = try outbox?.answered(status) {
                     try keep(item)
                     try refresh()
@@ -351,6 +388,7 @@ final class AppModel {
         guard let store else { return }
         reports = try store.reports()
         outgoing = try store.outgoing()
+        now = Date()
         contacts = try store.contacts()
         chat = try channel.map { try store.chat(channel: $0.title) } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
