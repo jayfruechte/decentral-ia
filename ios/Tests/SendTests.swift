@@ -317,6 +317,20 @@ final class ReviewTests: XCTestCase {
     }
 }
 
+final class NoteTests: XCTestCase {
+    func testAddEditDelete() throws {
+        let store = try Store(url: nil)
+        try store.save(MapNote(place: here, text: "gate"))
+        var note = try XCTUnwrap(store.notes().first)
+        note.text = "locked gate"
+        try store.save(note)
+        XCTAssertEqual(try store.notes(), [note])
+        try store.delete(note)
+        XCTAssertTrue(try store.notes().isEmpty)
+        XCTAssertTrue(try store.outgoing().isEmpty)
+    }
+}
+
 final class FilterTests: XCTestCase {
     private func report(_ tag: String, hoursAgo: Double = 0, signed: Bool = false) -> Report {
         Report(from: 1, packet: 1, tag: tag, details: "", text: "", observedAt: now.addingTimeInterval(-hoursAgo * 3600),

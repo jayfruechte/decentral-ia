@@ -62,6 +62,13 @@ struct ContactEntry: Identifiable, Equatable {
     var id: Data { publicKey }
 }
 
+/// The owner's own mark on the map. It's never sent.
+struct MapNote: Identifiable, Equatable {
+    var id: Int64 = 0
+    var place: Coordinate
+    var text: String
+}
+
 enum Verdict: String { case verified, declined }
 
 /// A message as heard, for the chat screen.
@@ -137,6 +144,12 @@ final class Store {
                 try run("ALTER TABLE outgoing ADD COLUMN parent INTEGER")
                 try run("ALTER TABLE outgoing ADD COLUMN data BLOB")
                 try run("PRAGMA user_version = 3")
+            }
+        }
+        if version < 4 {
+            try transaction {
+                try run("CREATE TABLE notes(id INTEGER PRIMARY KEY, latitude REAL, longitude REAL, text TEXT)")
+                try run("PRAGMA user_version = 4")
             }
         }
     }
@@ -364,6 +377,23 @@ final class Store {
         }
         return changed
     }
+
+    func notes() throws -> [MapNote] {
+        try rows("SELECT id, latitude, longitude, text FROM notes ORDER BY id DESC") {
+            MapNote(id: $0.int(0), place: Coordinate(latitude: $0.double(1) ?? 0, longitude: $0.double(2) ?? 0), text: $0.string(3) ?? "")
+        }
+    }
+
+    /// Adds a note, or with its ID changes one.
+    func save(_ note: MapNote) throws {
+        if note.id == 0 {
+            try run("INSERT INTO notes(latitude, longitude, text) VALUES(?,?,?)", [note.place.latitude, note.place.longitude, note.text])
+        } else {
+            try run("UPDATE notes SET text = ? WHERE id = ?", [note.text, note.id])
+        }
+    }
+
+    func delete(_ note: MapNote) throws { try run("DELETE FROM notes WHERE id = ?", [note.id]) }
 
     func rememberMyKey(_ publicKey: Data) throws { try run("INSERT OR IGNORE INTO my_keys VALUES(?)", [publicKey]) }
 
