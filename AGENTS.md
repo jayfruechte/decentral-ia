@@ -21,7 +21,7 @@ Two apps share this repository. Each is its own workstream:
 
 ## Where things stand (2026-12-24)
 
-Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, filter what's on the map (age, category, signer, distance), list reports stacked on one spot, and measure distances. The iPhone also has search, private map notes and saved lines, and adjustable limits for a sender's `HERE`. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (4); build 5 is ready to upload with `ios/scripts/upload.sh`.
+Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, filter what's on the map (age, category, signer, distance), list reports stacked on one spot, and measure distances. The iPhone also has search, private map notes and saved lines, and adjustable limits for a sender's `HERE`. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (5).
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
