@@ -30,7 +30,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - If a street corner exists in several towns, use the one near central Des Moines only when there's exactly one there, and say so on the report. Otherwise it goes to review.
 - "Meshtastic" never goes in the app name, icon, repo name or store title.
 - No TAK integration.
-- The desktop app is a separate workstream in `desktop/`. The apps meet at two points: Meshtastic's own protocol, and `../docs/message-format/examples.json`, which both should pass. Don't edit the desktop code as part of iPhone work.
+- The desktop app is in `desktop/`. The apps meet at two points: Meshtastic's own protocol, and `../docs/message-format/examples.json`, which both should pass. Keep iPhone and desktop changes in separate pull requests.
 - Before a public release: check GPL-3.0 against App Store terms.
 
 ## Milestones
