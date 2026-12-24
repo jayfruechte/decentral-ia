@@ -49,6 +49,8 @@ export function Contacts({
     [name, setName] = useState(""),
     [password, pass] = useState(""),
     [code, edit] = useState("");
+  const [replacing, replace] = useState(false),
+    [confirmation, confirmText] = useState("");
   const [preview, show] = useState<Person>();
   async function act(action: string, extra: object = {}) {
     try {
@@ -61,6 +63,8 @@ export function Contacts({
       set(result);
       onChange(result.unlocked);
       if (action === "list") return;
+      replace(false);
+      confirmText("");
       pass("");
       edit("");
       show(undefined);
@@ -88,6 +92,8 @@ export function Contacts({
         className="contacts"
         ref={ref}
         onClose={() => {
+          replace(false);
+          confirmText("");
           pass("");
           edit("");
           warn("");
@@ -139,10 +145,35 @@ export function Contacts({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void act(info.pk ? "unlock" : "create", { name, password });
+                  if (replacing)
+                    void act("replace", {
+                      name,
+                      password,
+                      pk: info.pk,
+                      code: confirmation,
+                    });
+                  else
+                    void act(info.pk ? "unlock" : "create", { name, password });
                 }}
               >
-                {!info.pk && (
+                {replacing && (
+                  <>
+                    <p className="warning">
+                      This permanently replaces your signing key, revokes it
+                      locally and cancels unsent reports signed with it. Ask
+                      peers to revoke the old key and scan your new QR. Rotate
+                      any exposed channel key.
+                    </p>
+                    <input
+                      required
+                      pattern="REPLACE"
+                      placeholder="Type REPLACE to confirm"
+                      value={confirmation}
+                      onChange={(e) => confirmText(e.target.value)}
+                    />
+                  </>
+                )}
+                {(!info.pk || replacing) && (
                   <>
                     <p>
                       Use a separate passphrase. There is no recovery if you
@@ -166,8 +197,26 @@ export function Contacts({
                   onChange={(e) => pass(e.target.value)}
                 />
                 <button className="primary">
-                  {info.pk ? "Unlock signing" : "Create identity"}
+                  {replacing
+                    ? "Replace permanently"
+                    : info.pk
+                      ? "Unlock signing"
+                      : "Create identity"}
                 </button>
+                {info.pk && (
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() => {
+                      pass("");
+                      setName(info.name || "");
+                      confirmText("");
+                      replace(!replacing);
+                    }}
+                  >
+                    {replacing ? "Cancel replacement" : "Replace lost key"}
+                  </button>
+                )}
               </form>
             )}
           </div>

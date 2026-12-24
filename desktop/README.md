@@ -70,6 +70,10 @@ Exchange the public QR image or contact text. Choose a photo or paste the text i
 
 While unlocked, New report signs automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Both apps follow the [DIA1 format](../docs/message-format/DIA1.md). Signing between them has been checked on the test mesh, not with real radios.
 
+To replace a lost signing key, lock signing, select **Replace lost key**, and type **REPLACE** with a fresh passphrase. This permanently replaces the local key and cancels pending messages signed by it. It cannot recall earlier packets or revoke trust on other devices. Ask contacts to revoke the old key and confirm the new QR independently. Rotate any compromised channel key separately.
+
+In **Station details**, choose the maximum age and uncertainty for HERE reports. Defaults are 60 seconds and 100 meters. Changes affect subsequent placement checks, including cached positions. Existing pins remain in place.
+
 ## Private radio testing
 
 Only use a dedicated private test channel and clearly identify drills. Choose one configured interface and channel index. Examples follow. Replace the example address with the radio's actual address.
@@ -82,6 +86,8 @@ python run.py --radio tcp:192.168.1.20 --channel 1
 ```
 
 The adapter requires an enabled channel with a nonzero 16- or 32-byte key. This check alone cannot establish secrecy. Everyone with that key can read the channel. Use a trusted LAN for TCP. Changing a bound channel name or key blocks reuse of the queue. Start with a new `--workspace NAME` after rotation. No device credentials are stored in this repository.
+
+On a physical radio, **Handed to radio** requires an accepting QueueStatus for the same packet ID. **Refused** means the radio rejected it. **Uncertain** means no matching answer arrived within eight seconds after sending, the connection dropped or the send failed. Check for duplicates before confirming a retry. Report text must be accepted before its signed companion is queued. The test mesh has no queue feedback and shows **Simulated**.
 
 By default saving is local. Check **Queue for radio** explicitly to allow transmission. The worker sends report text before companion signatures, then chat with a 10-second gap between normal handoffs. The outbox asks for confirmation after 15 minutes or an uncertain send. Handoff does not prove delivery. Pending items survive restart in the same workspace. Run one instance per workspace. Do not change a radio's channel settings while connected.
 

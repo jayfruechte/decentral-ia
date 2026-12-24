@@ -166,3 +166,27 @@ def test_review_note_and_original_location(tmp_path):
         None,
         "Pending",
     )
+
+
+def test_lost_key_replacement(tmp_path):
+    path = tmp_path / "lost"
+    s = Store(path)
+    with s.db:
+        old = s.contacts.act("create", "Demo", SECRET)
+    s.add(TEXT, signed=True, delivery="Queued")
+    s.contacts.act("lock")
+    args = dict(action="replace", pk=old["pk"], name="Demo", password=SECRET + "-new")
+    with pytest.raises(ValueError):
+        s.contacts.act(**args)
+    with s.db:
+        new = s.contacts.act(**args, code="REPLACE")
+    assert new["pk"] != old["pk"]
+    s.db.close()
+    s = Store(path)
+    (row,) = s.entries()
+    assert row["delivery"] == "Canceled" and row["revoked"] and not row["trusted"]
+    with pytest.raises(ValueError):
+        s.contacts.act("confirm", code=old["code"], pk=old["pk"])
+    s.contacts.act("unlock", password=SECRET + "-new")
+    s.add(TEXT, signed=True)
+    assert s.entries()[0]["signer"] == new["pk"]
