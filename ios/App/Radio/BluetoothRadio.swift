@@ -28,6 +28,10 @@ final class BluetoothRadio: NSObject, RadioLink {
     private var wantsScan = false
     private var reading = false
     private var moreWaiting = false
+    /// The first write after connecting asks for the radio's settings; a failure there means pairing failed.
+    private var askingForConfig = false
+    /// The message being written. Only one at a time, so each answer is matched to its own.
+    private var sending: ((SendResult) -> Void)?
 
     private var savedID: UUID? {
         get { UserDefaults.standard.string(forKey: ID.saved).flatMap(UUID.init) }
@@ -77,6 +81,12 @@ final class BluetoothRadio: NSObject, RadioLink {
 
     func configured() { onState?(.connected(name)) }
 
+    func send(_ message: Data, done: @escaping (SendResult) -> Void) {
+        guard sending == nil, !askingForConfig, let radio, radio.state == .connected, let toRadio else { return done(.notSent) }
+        sending = done
+        radio.writeValue(message, for: toRadio, type: .withResponse)
+    }
+
     private func attach(_ peripheral: CBPeripheral) {
         reset()
         radio = peripheral
@@ -88,6 +98,14 @@ final class BluetoothRadio: NSObject, RadioLink {
         fromRadio = nil
         reading = false
         moreWaiting = false
+        askingForConfig = false
+        finishSending(.uncertain)
+    }
+
+    private func finishSending(_ result: SendResult) {
+        let done = sending
+        sending = nil
+        done?(result)
     }
 
     private func readNext() {
@@ -184,12 +202,20 @@ extension BluetoothRadio: CBPeripheralDelegate {
         }
         // The first protected write or read makes iOS ask for the radio's pairing code.
         if let toRadio {
+            askingForConfig = true
             peripheral.writeValue(ToRadio.wantConfig(.random(in: 100_000...UInt32.max)), for: toRadio, type: .withResponse)
         }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        if error == nil { readNext() } else { pairingFailed() }
+        if askingForConfig {
+            askingForConfig = false
+            if error == nil { readNext() } else { pairingFailed() }
+        } else {
+            // A message the radio wouldn't take must not unpair it.
+            finishSending(error == nil ? .sent : peripheral.state == .connected ? .failed : .uncertain)
+            readNext()
+        }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {

@@ -8,8 +8,13 @@ struct OfflineMap: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let map = MLNMapView(frame: .zero, styleURL: try? MapPackage.style())
+        let map = Self.makeMap()
         map.delegate = context.coordinator
+        return map
+    }
+
+    static func makeMap() -> MLNMapView {
+        let map = MLNMapView(frame: .zero, styleURL: try? MapPackage.style())
         map.setCenter(CLLocationCoordinate2D(latitude: 41.595, longitude: -93.63), zoomLevel: 11.5, animated: false)
         map.minimumZoomLevel = 8
         map.maximumZoomLevel = 18
@@ -89,12 +94,20 @@ struct OfflineMap: UIViewRepresentable {
             badge.layer.borderWidth = 2.5
             badge.layer.borderColor = UIColor.white.cgColor
             addSubview(badge)
+            if report.verdict == .verified {
+                let seal = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
+                seal.frame = CGRect(x: 27, y: 2, width: 16, height: 16)
+                seal.tintColor = UIColor(red: 0.12, green: 0.55, blue: 0.24, alpha: 1)
+                seal.backgroundColor = .white
+                seal.layer.cornerRadius = 8
+                addSubview(seal)
+            }
             layer.shadowOpacity = 0.3
             layer.shadowRadius = 2
             layer.shadowOffset = CGSize(width: 0, height: 1)
             isAccessibilityElement = true
             accessibilityTraits = .button
-            accessibilityLabel = "\(report.title), pending, unverified. \(report.details)"
+            accessibilityLabel = "\(report.title), \(report.status). \(report.details)"
         }
     }
 }

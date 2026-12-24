@@ -13,8 +13,22 @@ final class AppModel {
     private(set) var problem: String?
     var selected: Report?
 
-    var toReview: [Report] { reports.filter { $0.coordinate == nil } }
-    var onMap: [Report] { reports.filter { $0.coordinate != nil } }
+    private(set) var chat: [HeardMessage] = []
+    private(set) var outgoing: [Outgoing] = []
+
+    var toReview: [Report] { reports.filter { !$0.isDeclined && $0.coordinate == nil } }
+    var onMap: [Report] { reports.filter { !$0.isDeclined && $0.coordinate != nil } }
+    var archived: [Report] { reports.filter(\.isDeclined) }
+    /// Other people's reports still waiting for a location.
+    var reviewCount: Int { toReview.filter { !$0.isMine }.count }
+    var isConnected: Bool { if case .connected = link { true } else { false } }
+
+    @ObservationIgnored private var outbox: Outbox?
+    @ObservationIgnored private var myNode: UInt32?
+    @ObservationIgnored private var hopLimit = ToRadio.defaultHopLimit
+    /// The packet being handed to the radio. One at a time.
+    @ObservationIgnored private var inFlight: UInt32?
+    @ObservationIgnored private var wake: Timer?
 
     @ObservationIgnored private var store: Store?
     @ObservationIgnored private var inbox: Inbox?
@@ -24,18 +38,29 @@ final class AppModel {
     @ObservationIgnored private var radio: RadioLink
     @ObservationIgnored private var incoming: [RadioChannel] = []
     private static let channelKey = "reportChannel"
+    /// The last radio's channels, so messages can be written and queued while it's out of reach.
+    private static let channelsKey = "knownChannels"
 
     init(bluetooth: RadioLink, network: NetworkRadio = NetworkRadio(), database: URL?, streets: URL?) {
         self.bluetooth = bluetooth
         self.network = network
         radio = NetworkRadio.hasSavedRadio ? network : bluetooth
+        if NetworkRadio.hasSavedRadio || BluetoothRadio.hasSavedRadio,
+           let data = UserDefaults.standard.data(forKey: Self.channelsKey),
+           let known = try? JSONDecoder().decode([RadioChannel].self, from: data) {
+            channels = known
+            channel = Self.preferred(known)
+        }
         do {
             let store = try Store(url: database)
             var index: StreetIndex?
             if let streets { index = try StreetIndex(json: Data(contentsOf: streets)) }
             self.store = store
             inbox = Inbox(store: store, streets: index)
-            reports = try store.reports()
+            let outbox = Outbox(store: store)
+            try outbox.recover()
+            self.outbox = outbox
+            try refresh()
         } catch {
             problem = "Reports can't be saved on this phone right now. (\(error))"
         }
@@ -71,9 +96,13 @@ final class AppModel {
     }
 
     func forgetRadio() {
+        myNode = nil
+        abandonHandover()
         radio.forget()
         channels = []
         channel = nil
+        UserDefaults.standard.removeObject(forKey: Self.channelsKey)
+        perform("The chat couldn't be loaded") { try refresh() }
     }
 
     private func use(_ next: RadioLink) {
@@ -81,19 +110,130 @@ final class AppModel {
             link.onState = nil
             link.onData = nil
         }
+        if radio !== next {
+            myNode = nil
+            abandonHandover()
+        }
         radio = next
-        next.onState = { [weak self] state in MainActor.assumeIsolated { self?.link = state } }
+        next.onState = { [weak self] state in MainActor.assumeIsolated { self?.linkChanged(state) } }
         next.onData = { [weak self] data in MainActor.assumeIsolated { self?.receive(data) } }
     }
 
     /// The app is on screen again. Bluetooth keeps itself connected; Wi-Fi doesn't.
     func returned() {
         if radio === network { network.start() }
+        pump()
     }
 
     func listen(to channel: RadioChannel) {
         self.channel = channel
         UserDefaults.standard.set(channel.title, forKey: Self.channelKey)
+        perform("The chat couldn't be loaded") { try refresh() }
+    }
+
+    // MARK: Review
+
+    func decide(_ report: Report, _ verdict: Verdict?, note: String = "") {
+        perform("Your decision couldn't be saved") { try store?.decide(report, verdict, note: note) }
+    }
+
+    func pin(_ report: Report, at place: Coordinate?) {
+        perform("The pin couldn't be saved") { try store?.pin(report, at: place) }
+    }
+
+    // MARK: Sending
+
+    /// Queues a report. Throws `Compose.Problem` or `Outbox.NeedsPublicConfirmation`.
+    func sendReport(_ category: Category, description: String, at place: Coordinate?, publicConfirmed: Bool = false) throws {
+        let text = try Compose.checkedReport(category, description: description, at: place)
+        try queue(.report, text, publicConfirmed: publicConfirmed)
+    }
+
+    func sendChat(_ message: String, publicConfirmed: Bool = false) throws {
+        try queue(.chat, try Compose.checkedChat(message), publicConfirmed: publicConfirmed)
+    }
+
+    struct NoChannel: Error {}
+
+    private func queue(_ kind: OutgoingKind, _ text: String, publicConfirmed: Bool) throws {
+        guard let channel, let outbox else { throw NoChannel() }
+        try outbox.add(kind, text, channel: channel, publicConfirmed: publicConfirmed)
+        try refresh()
+        pump()
+    }
+
+    func retry(_ item: Outgoing, publicConfirmed: Bool = false) throws {
+        try outbox?.retry(item.id, channels: channels, publicConfirmed: publicConfirmed)
+        try refresh()
+        pump()
+    }
+
+    func remove(_ item: Outgoing) {
+        perform("It couldn't be removed") { try store?.remove(item) }
+    }
+
+    func dismiss(_ item: Outgoing) {
+        perform("It couldn't be removed") { try outbox?.dismiss(item.id) }
+    }
+
+    func holdReason(_ item: Outgoing) -> String? {
+        if item.isStale(at: Date()) { return "More than 15 minutes old" }
+        guard isConnected else { return "No radio connected" }
+        return Outbox.hold(item, channels: channels, now: Date())
+    }
+
+    /// Hands the next message to the radio, or sets a timer for when the sending limit allows it.
+    private func pump() {
+        wake?.invalidate()
+        wake = nil
+        guard inFlight == nil, isConnected, let myNode, let outbox else { return }
+        perform("A message couldn't be sent") {
+            let now = Date()
+            guard let next = try outbox.next(channels: channels, now: now) else { return }
+            let allowed = try outbox.allowedAt(now: now)
+            guard allowed <= now else {
+                wake = Timer.scheduledTimer(withTimeInterval: allowed.timeIntervalSince(now) + 0.1, repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.pump() }
+                }
+                return
+            }
+            try outbox.begin(next.item, from: myNode, now: now)
+            let packet = next.item.packet
+            inFlight = packet
+            radio.send(ToRadio.text(next.item.text, channel: next.channel.index, id: packet, hopLimit: hopLimit)) { [weak self] result in
+                MainActor.assumeIsolated { self?.handedOver(packet, result) }
+            }
+        }
+    }
+
+    private func handedOver(_ packet: UInt32, _ result: SendResult) {
+        guard inFlight == packet else { return }
+        inFlight = nil
+        let state: OutgoingState = switch result {
+        case .sent: .sent
+        case .notSent: .waiting
+        case .uncertain: .uncertain
+        case .failed: .failed
+        }
+        perform("A message's status couldn't be saved") {
+            if let item = try outbox?.finish(packet: packet, state) { try keep(item) }
+        }
+        pump() // the sending limit sets when the next one, or this one again, can go
+    }
+
+    private func abandonHandover() {
+        if let inFlight { handedOver(inFlight, .uncertain) }
+    }
+
+    private func linkChanged(_ state: LinkState) {
+        link = state
+        if !isConnected { abandonHandover() }
+    }
+
+    /// Puts a sent report on this phone's own map. The radio doesn't play our messages back to us.
+    private func keep(_ item: Outgoing) throws {
+        guard item.kind == .report, item.state == .sent || item.state == .uncertain, let from = item.from else { return }
+        try inbox?.keep(item, from: from)
     }
 
     func receive(_ data: Data) {
@@ -101,14 +241,26 @@ final class AppModel {
         guard let message = try? FromRadio(data), let inbox else { return }
         do {
             switch message {
-            case .packet(let packet): if try inbox.receive(packet, channel: channel) { try refresh() }
+            case .packet(let packet):
+                let changed = try inbox.receive(packet, channel: channel)
+                if changed || packet.text != nil { try refresh() }
             case .node(let node): try inbox.receive(node)
             case .channel(let channel): if channel.isEnabled { incoming.append(channel) }
             case .configComplete:
                 chooseChannel()
                 try refresh()
                 radio.configured()
-            case .myNode: incoming = []
+                pump()
+            case .myNode(let number):
+                myNode = number
+                incoming = []
+                hopLimit = ToRadio.defaultHopLimit
+            case .hopLimit(let limit): hopLimit = limit
+            case .queueStatus(let status):
+                if let item = try outbox?.answered(status) {
+                    try keep(item)
+                    try refresh()
+                }
             case .rebooted, .other: break
             }
         } catch is ProtoReader.Failure {
@@ -121,13 +273,30 @@ final class AppModel {
     /// The channel picked last time, else the first private one, else the primary channel.
     private func chooseChannel() {
         channels = incoming
-        let saved = UserDefaults.standard.string(forKey: Self.channelKey)
-        channel = channels.first { $0.title == saved } ?? channels.first { $0.isPrivate } ?? channels.first { $0.isPrimary }
+        channel = Self.preferred(channels)
+        UserDefaults.standard.set(try? JSONEncoder().encode(channels), forKey: Self.channelsKey)
+    }
+
+    private static func preferred(_ channels: [RadioChannel]) -> RadioChannel? {
+        let saved = UserDefaults.standard.string(forKey: channelKey)
+        return channels.first { $0.title == saved } ?? channels.first { $0.isPrivate } ?? channels.first { $0.isPrimary }
     }
 
     private func refresh() throws {
         guard let store else { return }
         reports = try store.reports()
+        outgoing = try store.outgoing()
+        chat = try channel.map { try store.chat(channel: $0.title) } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
+    }
+
+    /// Runs something that writes to the database, shows the result, and says so if it failed.
+    private func perform(_ failure: String, _ work: () throws -> Void) {
+        do {
+            try work()
+            try refresh()
+        } catch {
+            problem = "\(failure). (\(error))"
+        }
     }
 }
