@@ -23,7 +23,7 @@ For app reports, default to the phone’s current position. A tap on the map rep
 
 Accept coordinates, street names and intersections from standard clients. For `#FIRE HERE`, use a separately available position only if its freshness, precision and association with the report are known. Otherwise queue the report immediately. Never wait for a position broadcast. [Firmware 2.8](https://meshtastic.org/blog/lets-talk-about-2-8/) disables these broadcasts by default and withholds precise positions on public channels.
 
-Apply owner-adjustable age and uncertainty limits to automatic GPS placement. Start with a proposed 60-second age limit. Review ambiguous, missing, stale or imprecise locations before placing a pin. A manually selected point stays where the sender placed it.
+Apply owner-adjustable age and uncertainty limits to automatic GPS placement. Start with a proposed 60-second age limit. Review ambiguous, missing, stale or imprecise locations before placing a pin. One exception: when street names cross in several towns and exactly one match is near central Des Moines, pin that match and say on the report that the names also cross elsewhere. A manually selected point stays where the sender placed it.
 
 ### Source and identity
 
