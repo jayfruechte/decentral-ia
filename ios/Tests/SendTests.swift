@@ -387,3 +387,39 @@ final class FilterTests: XCTestCase {
         XCTAssertEqual(try store.reports().first?.coordinate, here)
     }
 }
+
+final class HardeningTests: XCTestCase {
+    func testBusyHoldRunsOut() throws {
+        var full = ProtoWriter()
+        full.varint(3, 16)
+        var hold = BusyHold()
+        XCTAssertNil(hold.remaining(at: now))
+        hold.note(try QueueStatus(full.data), at: now)
+        XCTAssertEqual(hold.remaining(at: now.addingTimeInterval(10)), 20)
+        XCTAssertNil(hold.remaining(at: now.addingTimeInterval(30)))
+        hold.note(try QueueStatus(full.data), at: now)
+        full.varint(2, 3)
+        hold.note(try QueueStatus(full.data), at: now)
+        XCTAssertNil(hold.remaining(at: now))
+    }
+
+    func testThousandsOfMessages() throws {
+        let store = try Store(url: nil)
+        let inbox = Inbox(store: store, streets: nil)
+        let start = UInt32(now.timeIntervalSince1970)
+        func receive(_ i: Int) throws {
+            let text = i % 3 == 0 ? "just chatting \(i)" : "#ROAD 41.6,-93.625 closed \(i)"
+            let data = Sample.text(text, from: UInt32(1 + i % 20), id: UInt32(i + 1), at: start)
+            guard case .packet(let packet) = try FromRadio(data) else { return XCTFail() }
+            _ = try inbox.receive(packet, channel: dsm, now: now)
+        }
+        for i in 0..<3000 { try receive(i) }
+        for i in 0..<300 { try receive(i) }   // the same packets again
+        let began = Date()
+        let reports = try store.reports()
+        let took = Date().timeIntervalSince(began)
+        print("Loaded \(reports.count) reports in \(took) s")
+        XCTAssertEqual(reports.count, 2000)
+        XCTAssertLessThan(took, 0.5)
+    }
+}

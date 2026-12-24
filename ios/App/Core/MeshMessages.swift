@@ -284,3 +284,21 @@ enum ToRadio {
         return writer.data
     }
 }
+
+/// Holds sending while the radio says its queue is full. It runs out, in case the radio never says otherwise.
+struct BusyHold {
+    static let wait: TimeInterval = 30
+    private(set) var until: Date?
+
+    mutating func note(_ status: QueueStatus, at now: Date = Date()) {
+        until = status.isFull ? now.addingTimeInterval(Self.wait) : nil
+    }
+
+    mutating func clear() { until = nil }
+
+    /// Seconds still to wait, or nil when sending may go ahead.
+    func remaining(at now: Date = Date()) -> TimeInterval? {
+        guard let until, until > now else { return nil }
+        return until.timeIntervalSince(now)
+    }
+}
