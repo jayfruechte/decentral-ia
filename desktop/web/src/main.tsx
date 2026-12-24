@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Radio,
@@ -72,7 +72,9 @@ function App() {
   )
     .filter((e) => tab !== "Reports" || filter === "All" || e.status === filter)
     .filter((e) => e.body.toLowerCase().includes(search.toLowerCase()));
+  const navigation = useRef(0);
   const change = (t: string) => {
+    navigation.current++;
     select(undefined);
     show(t);
     narrow("All");
@@ -99,10 +101,14 @@ function App() {
       hold(false);
     }
   };
-  const update = (r: Entry, action: string, point = {}) =>
-    request("entries/" + r.id, { action, ...point }, () =>
-      change(action === "Declined" ? "Archive" : "Reports"),
-    );
+  const update = (r: Entry, action: string, point = {}) => {
+    const start = navigation.current;
+    return request("entries/" + r.id, { action, ...point }, () => {
+      // A late place/verify response must not dismiss a newly opened composer.
+      if (start === navigation.current)
+        change(action === "Declined" ? "Archive" : "Reports");
+    });
+  };
   const compose = tab === "New";
   const [resolved, resolve] = useState<{
     input: string;

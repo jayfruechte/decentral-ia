@@ -1,9 +1,6 @@
 import mimetypes
 import time
-
-
 from contextlib import asynccontextmanager
-from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -93,14 +90,14 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False):
 
     @app.get("/api/state")
     def state():
-        return dict(
-            entries=store.entries(),
-            status=radio.status,
-            channel=channel,
-            demo=demo,
-            radio=bool(uri),
-            testMesh=test_mesh,
-        )
+        return {
+            "entries": store.entries(),
+            "status": radio.status,
+            "channel": channel,
+            "demo": demo,
+            "radio": bool(uri),
+            "testMesh": test_mesh,
+        }
 
     @app.post("/api/resolve")
     def resolve(m: Message):

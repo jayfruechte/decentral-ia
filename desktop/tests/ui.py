@@ -23,10 +23,13 @@ with sync_playwright() as p:
     assert not page.locator(".maperror").count()
     page.get_by_text("Smoke reported near intersection").click()
     page.get_by_text("Verify", exact=True).click()
+    page.get_by_placeholder("Search reports").wait_for()
     page.get_by_role("button", name="Review").click()
     page.get_by_text("Tree across sidewalk", exact=False).click()
     page.get_by_text("Set location on map").click()
-    page.mouse.click(730, 320)
+    with page.expect_response("**/api/entries/*") as placed:
+        page.mouse.click(730, 320)
+    assert placed.value.ok
     page.get_by_role("button", name="New report").click()
     page.get_by_placeholder("6th Ave & University Ave").fill("6th & University")
     page.get_by_text("#FIRE 41.60080,-93.62576", exact=True).wait_for()

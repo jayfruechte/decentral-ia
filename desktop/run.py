@@ -1,12 +1,15 @@
 import argparse
 import hashlib
+import os
 import socket
 import sys
-import webbrowser
 import threading
-from pathlib import Path
 import time
+import webbrowser
+from pathlib import Path
+
 import uvicorn
+
 from station.api import make_app
 
 
@@ -47,8 +50,6 @@ def main():
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"
     if sys.stdout is None:
         # Windowed Windows builds have no console, including for radio library logs.
-        import os
-
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     print(url, flush=True)
     server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False))
@@ -65,7 +66,18 @@ def main():
     if sys.platform.startswith("linux"):
         # System browsers support WebGL 2 without bundling a distro-specific GTK stack.
         try:
-            webbrowser.open(url)
+            # External browsers must load their own libraries, not PyInstaller's.
+            env = os.environ.copy()
+            if getattr(sys, "frozen", False):
+                if "LD_LIBRARY_PATH_ORIG" in env:
+                    os.environ["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+                else:
+                    os.environ.pop("LD_LIBRARY_PATH", None)
+            try:
+                webbrowser.open(url)
+            finally:
+                if "LD_LIBRARY_PATH" in env:
+                    os.environ["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH"]
             while t.is_alive():
                 t.join(0.5)
         except KeyboardInterrupt:

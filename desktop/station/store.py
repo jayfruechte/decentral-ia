@@ -135,16 +135,6 @@ class Store:
 
     def dispatch(self, send):
         with self.lock, self.db:
-            columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
-            if "source" not in columns:
-                self.db.execute(
-                    "alter table entries add column source text default 'Unsigned'"
-                )
-            if "note" not in columns:
-                self.db.execute("alter table entries add column note text default ''")
-            self.db.execute(
-                "create index if not exists packet_lookup on entries(packet)"
-            )
             self.db.execute(
                 "update entries set delivery='Stale' where delivery='Queued' and created<?",
                 (time.time() - 900,),
@@ -154,16 +144,6 @@ class Store:
             ).fetchone()
             if not r:
                 return False
-            columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
-            if "source" not in columns:
-                self.db.execute(
-                    "alter table entries add column source text default 'Unsigned'"
-                )
-            if "note" not in columns:
-                self.db.execute("alter table entries add column note text default ''")
-            self.db.execute(
-                "create index if not exists packet_lookup on entries(packet)"
-            )
             self.db.execute(
                 "update entries set delivery='Sending' where id=?", (r["id"],)
             )
