@@ -643,6 +643,35 @@ function App() {
               Close
             </button>
             <h2>Station details</h2>
+            <strong>New HERE reports</strong>
+            {[
+              [30, 60, 120, 300],
+              [50, 100, 250, 500],
+            ].map((options, i) => (
+              <label className="row" key={i}>
+                {i ? "Accuracy within" : "Position age up to"}
+                <select
+                  disabled={busy || !data.limits}
+                  value={data.limits?.[i]}
+                  onChange={(e) => {
+                    const [seconds, meters] = data.limits!;
+                    const v = Number(e.target.value);
+                    void request(
+                      "limits",
+                      { seconds: i ? seconds : v, meters: i ? v : meters },
+                      () => {},
+                    );
+                  }}
+                >
+                  {options.map((v) => (
+                    <option key={v} value={v}>
+                      {v} {i ? "m" : "seconds"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {error && <p role="alert">{error}</p>}
             <p>
               {data.status} · {reports.length} active reports
             </p>

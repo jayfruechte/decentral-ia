@@ -20,6 +20,13 @@ class Store:
                 packet text, delivery text)""")
             self.contacts = Contacts(self.db)
             self.db.execute(
+                "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
+            )
+            self.db.execute("insert or ignore into here_limits values(1,60,100)")
+            self.limits = tuple(
+                self.db.execute("select seconds,meters from here_limits").fetchone()
+            )
+            self.db.execute(
                 "create table if not exists proofs (sender text, digest blob, frame blob, primary key(sender,digest))"
             )
             columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
@@ -158,14 +165,27 @@ class Store:
                 if sig.matches(row["body"], checked):
                     self._attach(row["id"], row["body"], frame)
 
-    def place_here(self, sender, lon, lat, measured):
+    def set_limits(self, seconds, meters):
+        if seconds not in (30, 60, 120, 300) or meters not in (50, 100, 250, 500):
+            raise ValueError("Unsupported HERE limits")
+        with self.lock, self.db:
+            self.db.execute(
+                "update here_limits set seconds=?,meters=?", (seconds, meters)
+            )
+            self.limits = (seconds, meters)
+
+    def place_here(self, sender, lon, lat, measured, accuracy):
+
         # Transport ID associates short-lived position observations only.
         with self.lock, self.db:
+            seconds, meters = self.limits
+            if accuracy > meters or abs(time.time() - measured) > seconds:
+                return
             self.db.execute(
                 """update entries set lon=?,lat=?,note='Recent radio position'
                 where location='HERE' and lon is null and origin='Mesh'
-                and status='Pending' and packet like ? and abs(created-?)<=60""",
-                (lon, lat, f"{sender}/%", measured),
+                and status='Pending' and packet like ? and abs(created-?)<=?""",
+                (lon, lat, f"{sender}/%", measured, seconds),
             )
 
     def entries(self):

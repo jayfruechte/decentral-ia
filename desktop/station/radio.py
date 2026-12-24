@@ -133,14 +133,21 @@ class Radio:
             measured = timestamp(
                 pos.get("timestamp") or pos.get("time") or packet.get("rxTime"), None
             )
-            if (lon == lat == 0) or measured is None or abs(now - measured) > 60:
+            if (
+                (lon == lat == 0)
+                or measured is None
+                or abs(now - measured) > self.store.limits[0]
+            ):
                 return
             if sender in self.positions and measured < self.positions[sender][2]:
                 return
-            if not 1 <= bits <= 32 or 2 ** (32 - bits) * 111320 / 2e7 > 100:
+            accuracy = (
+                2 ** (32 - bits) * 111320 / 2e7 if 1 <= bits <= 32 else float("inf")
+            )
+            if accuracy > self.store.limits[1]:
                 self.positions.pop(sender, None)
                 return
-            self.positions[sender] = (lon / 1e7, lat / 1e7, measured)
+            self.positions[sender] = (lon / 1e7, lat / 1e7, measured, accuracy)
             self.store.place_here(sender, *self.positions[sender])
             return
         if d.get("portnum", "TEXT_MESSAGE_APP") not in (
@@ -159,7 +166,10 @@ class Radio:
             return
         ref = f"{sender}/{packet['id']}" if packet.get("id") else None
         self.store.add(text, "Mesh", ref, now=heard, radio_signed=radio_signed(packet))
-        if sender in self.positions and abs(now - self.positions[sender][2]) <= 60:
+        if (
+            sender in self.positions
+            and abs(now - self.positions[sender][2]) <= self.store.limits[0]
+        ):
             self.store.place_here(sender, *self.positions[sender])
 
     def disconnected(self, interface):

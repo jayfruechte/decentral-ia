@@ -131,3 +131,21 @@ def test_queue_answer(answer, expected):
     if answer != 0:
         s.update(rid, "Retry")
         assert s.entries()[0]["delivery"] == "Approved"
+
+
+def test_here_limits(tmp_path):
+    db = tmp_path / "settings"
+    s = Store(db)
+    assert s.limits == (60, 100)
+    with pytest.raises(ValueError):
+        s.set_limits(0, 500)
+    s.set_limits(120, 250)
+    s.db.close()
+    s = Store(db)
+    assert s.limits == (120, 250)
+    s.add("#INFO HERE", "Mesh", "9/1")
+    for age, accuracy in [(130, 100), (80, 300)]:
+        s.place_here(9, -93.62, 41.6, time.time() - age, accuracy)
+        assert s.entries()[0]["lat"] is None
+    s.place_here(9, -93.62, 41.6, time.time() - 80, 200)
+    assert s.entries()[0]["lat"] == 41.6

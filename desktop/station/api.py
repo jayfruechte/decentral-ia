@@ -27,6 +27,11 @@ SAMPLES = [
 ]
 
 
+class Limits(BaseModel):
+    seconds: int
+    meters: int
+
+
 class Message(BaseModel):
     text: str
     transmit: bool = False
@@ -106,6 +111,7 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
     def state():
         return {
             "entries": store.entries(),
+            "limits": store.limits,
             "status": radio.status,
             "channel": channel,
             "demo": demo,
@@ -113,6 +119,14 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
             "testMesh": test_mesh,
             "phone": f"{drill.host} · {drill.count()} peers" if drill else "",
         }
+
+    @app.post("/api/limits")
+    def limits(m: Limits):
+        try:
+            store.set_limits(m.seconds, m.meters)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return store.limits
 
     @app.post("/api/contacts")
     def contacts(m: ContactAction):
