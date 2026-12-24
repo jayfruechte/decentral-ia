@@ -1,0 +1,115 @@
+import MapLibre
+import SwiftUI
+
+struct OfflineMap: UIViewRepresentable {
+    var reports: [Report]
+    @Binding var selected: Report?
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> MLNMapView {
+        let map = MLNMapView(frame: .zero, styleURL: try? MapPackage.style())
+        map.delegate = context.coordinator
+        map.setCenter(CLLocationCoordinate2D(latitude: 41.595, longitude: -93.63), zoomLevel: 11.5, animated: false)
+        map.minimumZoomLevel = 8
+        map.maximumZoomLevel = 18
+        map.allowsTilting = false
+        // The credit is always visible on the map screen, so the hidden-behind-a-button version isn't needed.
+        map.logoView.isHidden = true
+        map.attributionButton.isHidden = true
+        return map
+    }
+
+    func updateUIView(_ map: MLNMapView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.show(reports, on: map)
+    }
+
+    final class Pin: MLNPointAnnotation {
+        var report: Report
+        init(_ report: Report, _ place: Coordinate) {
+            self.report = report
+            super.init()
+            coordinate = CLLocationCoordinate2D(latitude: place.latitude, longitude: place.longitude)
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+    }
+
+    final class Coordinator: NSObject, MLNMapViewDelegate {
+        var parent: OfflineMap
+        private var pins: [Int64: Pin] = [:]
+        private var focused: Int64?
+
+        init(_ parent: OfflineMap) { self.parent = parent }
+
+        func show(_ reports: [Report], on map: MLNMapView) {
+            let current = Dictionary(uniqueKeysWithValues: reports.map { ($0.id, $0) })
+            let gone = pins.filter { current[$0.key] != $0.value.report }
+            map.removeAnnotations(Array(gone.values))
+            gone.keys.forEach { pins[$0] = nil }
+            for report in reports where pins[report.id] == nil {
+                guard let place = report.coordinate else { continue }
+                let pin = Pin(report, place)
+                pins[report.id] = pin
+                map.addAnnotation(pin)
+            }
+            if parent.selected?.id != focused {
+                focused = parent.selected?.id
+                if let focused, let pin = pins[focused] {
+                    map.setCenter(pin.coordinate, zoomLevel: max(map.zoomLevel, 14), animated: true)
+                }
+            }
+        }
+
+        func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            guard let pin = annotation as? Pin else { return nil }
+            let view = PinView(reuseIdentifier: nil)
+            view.show(pin.report)
+            return view
+        }
+
+        func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) {
+            mapView.deselectAnnotation(annotation, animated: false)
+            guard let pin = annotation as? Pin else { return }
+            focused = pin.report.id // it's already on screen, so don't move the map
+            parent.selected = pin.report
+        }
+    }
+
+    final class PinView: MLNAnnotationView {
+        func show(_ report: Report) {
+            frame = CGRect(x: 0, y: 0, width: 44, height: 44)
+            let badge = UIImageView(image: UIImage(systemName: report.category.symbol,
+                                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
+            badge.frame = bounds.insetBy(dx: 5, dy: 5)
+            badge.contentMode = .center
+            badge.tintColor = .white
+            badge.backgroundColor = UIColor(report.category.color)
+            badge.layer.cornerRadius = badge.bounds.width / 2
+            badge.layer.borderWidth = 2.5
+            badge.layer.borderColor = UIColor.white.cgColor
+            addSubview(badge)
+            layer.shadowOpacity = 0.3
+            layer.shadowRadius = 2
+            layer.shadowOffset = CGSize(width: 0, height: 1)
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+            accessibilityLabel = "\(report.title), pending, unverified. \(report.details)"
+        }
+    }
+}
+
+extension Category {
+    var color: Color {
+        switch self {
+        case .fire: Color(red: 0.80, green: 0.27, blue: 0.13)
+        case .sos: Color(red: 0.72, green: 0.05, blue: 0.12)
+        case .road, .hazard: Color(red: 0.70, green: 0.42, blue: 0.03)
+        case .power, .weather: Color(red: 0.42, green: 0.32, blue: 0.62)
+        case .flood, .water: Color(red: 0.11, green: 0.42, blue: 0.62)
+        case .medical: Color(red: 0.70, green: 0.17, blue: 0.36)
+        case .shelter, .supplies: Color(red: 0.18, green: 0.45, blue: 0.31)
+        case .comms, .info, .other: Color(red: 0.33, green: 0.36, blue: 0.40)
+        }
+    }
+}

@@ -1,0 +1,221 @@
+import Foundation
+
+/// What the radio tells the phone. Field numbers follow Meshtastic's published mesh.proto and channel.proto.
+enum FromRadio {
+    case packet(MeshPacket)
+    case myNode(UInt32)
+    case node(NodeInfo)
+    case channel(RadioChannel)
+    case configComplete(UInt32)
+    case rebooted
+    case other
+
+    init(_ data: Data) throws {
+        self = .other
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 2: if let d = value.data { self = .packet(try MeshPacket(d)) }
+            case 3: if let d = value.data { self = .myNode(try Self.nodeNumber(d)) }
+            case 4: if let d = value.data { self = .node(try NodeInfo(d)) }
+            case 7: if let id = value.uint32 { self = .configComplete(id) }
+            case 8: if value.bool { self = .rebooted }
+            case 10: if let d = value.data { self = .channel(try RadioChannel(d)) }
+            default: break
+            }
+        }
+    }
+
+    private static func nodeNumber(_ data: Data) throws -> UInt32 {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            if field == 1 { return value.uint32 ?? 0 }
+        }
+        return 0
+    }
+}
+
+struct MeshPacket {
+    static let broadcast: UInt32 = 0xFFFF_FFFF
+
+    enum Port { static let text = 1, position = 3, nodeInfo = 4, alert = 11 }
+
+    var from: UInt32 = 0
+    var to: UInt32 = 0
+    var channel: Int = 0
+    var id: UInt32 = 0
+    /// When the radio heard it (seconds since 1970). 0 when the radio didn't know the time.
+    var receivedAt: UInt32 = 0
+    /// Firmware 2.8 and later: the radio checked the sender's signature and it was valid.
+    var radioSigned = false
+    var port = 0
+    var payload = Data()
+    /// Not 0 for an emoji reaction to another message.
+    var emoji: UInt32 = 0
+
+    init() {}
+
+    init(_ data: Data) throws {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 1: from = value.uint32 ?? 0
+            case 2: to = value.uint32 ?? 0
+            case 3: channel = Int(value.uint32 ?? 0)
+            case 4: if let d = value.data { try readBody(d) }
+            case 6: id = value.uint32 ?? 0
+            case 7: receivedAt = value.uint32 ?? 0
+            case 22: radioSigned = value.bool
+            default: break
+            }
+        }
+    }
+
+    private mutating func readBody(_ data: Data) throws {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 1: port = Int(value.uint32 ?? 0)
+            case 2: payload = value.data ?? Data()
+            case 8: emoji = value.uint32 ?? 0
+            default: break
+            }
+        }
+    }
+
+    /// The readable text, if this is a text message (or a text alert).
+    var text: String? {
+        guard port == Port.text || port == Port.alert, emoji == 0 else { return nil }
+        return String(data: payload, encoding: .utf8)
+    }
+}
+
+struct NodePosition: Equatable {
+    var coordinate: Coordinate
+    /// When the position was measured; 0 if the sender didn't say.
+    var time: UInt32 = 0
+    /// How many leading bits of the coordinate are real. 32 is exact, 0 means the sender didn't say.
+    var precisionBits: Int = 0
+
+    init(coordinate: Coordinate, time: UInt32, precisionBits: Int) {
+        self.coordinate = coordinate
+        self.time = time
+        self.precisionBits = precisionBits
+    }
+
+    init?(_ data: Data) throws {
+        var lat: UInt32?, lon: UInt32?, sent: UInt32 = 0, fix: UInt32 = 0
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 1: lat = value.uint32
+            case 2: lon = value.uint32
+            case 4: sent = value.uint32 ?? 0
+            case 7: fix = value.uint32 ?? 0
+            case 23: precisionBits = Int(value.uint32 ?? 0)
+            default: break
+            }
+        }
+        guard let lat, let lon,
+              let place = Coordinate(checking: Double(Int32(bitPattern: lat)) / 1e7,
+                                     Double(Int32(bitPattern: lon)) / 1e7),
+              place != Coordinate(latitude: 0, longitude: 0) else { return nil }
+        coordinate = place
+        time = fix != 0 ? fix : sent
+    }
+
+    /// Half the width of the square the sender could be in, in meters. Nil when unknown.
+    var uncertainty: Double? {
+        guard precisionBits > 0 else { return nil }
+        guard precisionBits < 32 else { return 0 }
+        return pow(2, Double(32 - precisionBits)) / 1e7 * 111_320 / 2
+    }
+}
+
+struct NodeInfo {
+    var number: UInt32 = 0
+    var longName = ""
+    var shortName = ""
+    var position: NodePosition?
+
+    init() {}
+
+    init(_ data: Data) throws {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 1: number = value.uint32 ?? 0
+            case 2: if let d = value.data { try readUser(d) }
+            case 3: if let d = value.data { position = try NodePosition(d) }
+            default: break
+            }
+        }
+    }
+
+    mutating func readUser(_ data: Data) throws {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 2: longName = value.string ?? ""
+            case 3: shortName = value.string ?? ""
+            default: break
+            }
+        }
+    }
+}
+
+struct RadioChannel: Identifiable, Equatable {
+    var index = 0
+    var name = ""
+    var isPrimary = false
+    var isEnabled = false
+    /// True when the channel has its own full-length key. The published default key is sent as one byte.
+    var isPrivate = false
+
+    var id: Int { index }
+    var title: String { name.isEmpty ? (isPrimary ? "Primary (default)" : "Channel \(index)") : name }
+
+    init(index: Int, name: String, isPrimary: Bool, isPrivate: Bool) {
+        self.index = index
+        self.name = name
+        self.isPrimary = isPrimary
+        self.isPrivate = isPrivate
+        isEnabled = true
+    }
+
+    init(_ data: Data) throws {
+        var reader = ProtoReader(data)
+        while let (field, value) = try reader.next() {
+            switch field {
+            case 1: index = Int(value.uint32 ?? 0)
+            case 2:
+                guard let settings = value.data else { break }
+                var inner = ProtoReader(settings)
+                while let (field, value) = try inner.next() {
+                    if field == 2 { isPrivate = (value.data?.count ?? 0) >= 16 }
+                    if field == 3 { name = value.string ?? "" }
+                }
+            case 3:
+                isPrimary = value.uint32 == 1
+                isEnabled = value.uint32 != 0
+            default: break
+            }
+        }
+    }
+}
+
+enum ToRadio {
+    /// Asks the radio for its details, channels and known nodes, then any waiting messages.
+    static func wantConfig(_ id: UInt32) -> Data {
+        var writer = ProtoWriter()
+        writer.varint(3, UInt64(id))
+        return writer.data
+    }
+
+    /// Tells the radio this app is still here.
+    static var heartbeat: Data {
+        var writer = ProtoWriter()
+        writer.bytes(7, Data())
+        return writer.data
+    }
+}

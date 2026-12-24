@@ -1,0 +1,15 @@
+[
+  {"text": "#ROAD 41.60080,-93.62576 | Drill", "kind": "report", "tag": "ROAD", "place": [41.6008, -93.62576], "details": "Drill"},
+  {"text": "#ROAD 41.60080,-93.62576 bridge closed", "kind": "report", "tag": "ROAD", "place": [41.6008, -93.62576], "details": "bridge closed"},
+  {"text": "#FIRE 6th Ave & University Ave | Smoke reported", "kind": "report", "tag": "FIRE", "place": [41.6008, -93.62576], "details": "Smoke reported"},
+  {"text": "#POWER 42nd St & Ingersoll Ave", "kind": "report", "tag": "POWER", "place": [41.58638, -93.67435], "details": ""},
+  {"text": "#POWER NOLOC | lines down", "kind": "report", "tag": "POWER", "details": "lines down"},
+  {"text": "#FIRE HERE", "kind": "report", "tag": "FIRE"},
+  {"text": "#FIRE ON UNIVERSITY", "kind": "report", "tag": "FIRE"},
+  {"text": "#HAZARD University Ave | Tree across sidewalk", "kind": "report", "tag": "HAZARD"},
+  {"text": "#SINKHOLE 41.60080,-93.62576 | Test", "kind": "report", "tag": "SINKHOLE", "place": [41.6008, -93.62576], "details": "Test"},
+  {"text": "#SOS", "kind": "report", "tag": "SOS"},
+  {"text": "#lunch anyone?", "kind": "chat"},
+  {"text": "I can confirm that fire", "kind": "chat"},
+  {"text": "Fire at 6th Ave & University Ave", "kind": "chat"}
+]

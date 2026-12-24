@@ -1,0 +1,14 @@
+{
+  "name": "Des Moines area",
+  "bounds": [
+    -93.95,
+    41.34,
+    -93.35,
+    41.8
+  ],
+  "dataDate": "2026-12-24T02:23:37Z",
+  "minZoom": 8,
+  "maxZoom": 14,
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL-1.0"
+}
