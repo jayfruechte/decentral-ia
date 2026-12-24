@@ -1,10 +1,32 @@
 # Decentral IA desktop preview
 
-This is the independent desktop workstream. It interoperates with the iPhone preview through readable channel messages. See [the compatibility checks](INTEROP.md). A Python process serves a bundled React and MapLibre dashboard on loopback, opened in a native window with pywebview. No external map requests are needed. Desktop UI state refreshes every 2.5 seconds.
+This is the independent desktop workstream. It interoperates with the iPhone preview through readable channel messages. See [the compatibility checks](INTEROP.md). A Python process serves a bundled React and MapLibre dashboard on loopback, opened in a native window on Windows and macOS or the default browser on Linux. No external map requests are needed. Desktop UI state refreshes every 2.5 seconds.
 
-## Quick start
+## Run a packaged preview
 
-Use Python 3.12 and Node 24. Run these commands in `desktop/`. On Windows activate with `.venv\Scripts\Activate.ps1`. Windows needs WebView2. On Linux use a WebGL 2 capable browser with `--browser`, or install GTK, PyGObject and WebKitGTK for a native window.
+Open [Desktop previews on GitHub Actions](https://github.com/jayfruechte/decentral-ia/actions/workflows/desktop.yml?query=branch%3Adesktop%2Fstation), choose a successful run from `desktop/station` and download the artifact for your OS while signed in. Artifacts expire after 14 days. Extract the outer GitHub ZIP first. These are unsigned development builds. Only run an archive from a commit you trust.
+
+**Windows x64** — Extract `Decentral-IA-Windows-x64.zip` into a short path. Keep the whole directory together, including `_internal`. Use the Microsoft Edge WebView2 Runtime. In PowerShell from the extracted directory, try the isolated demo first.
+
+```powershell
+& '.\Decentral IA.exe' --demo
+```
+
+Double-click the executable for a persistent local workspace. Exit by closing the window. To connect a radio, replace `python run.py` in the examples below with `& '.\Decentral IA.exe'`.
+
+**Linux x64** — The package targets Ubuntu 24.04 with a desktop session and a WebGL 2 browser. Extract the tarball with permissions intact, then run from a terminal.
+
+```sh
+tar -xzf Decentral-IA-Linux-x64.tar.gz
+cd 'Decentral IA'
+./'Decentral IA' --demo
+```
+
+The service opens the system browser. If no tab appears, open the printed loopback URL. Keep the terminal open and press Ctrl+C there to stop the station. Closing a tab alone leaves it running. For a physical radio, try `./'Decentral IA' --radio usb:/dev/ttyACM0 --channel 1` after confirming your serial device path and user permissions. Bluetooth requires a working BlueZ service and adapter.
+
+## Run from source
+
+Use Python 3.12 and Node 24. Run these commands in `desktop/`. On Windows create the environment with `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1`. Linux uses the browser without a Python GTK dependency.
 
 ```sh
 python3.12 -m venv .venv
@@ -51,7 +73,7 @@ python tests/ui.py http://127.0.0.1:8168
 python scripts/package.py
 ```
 
-Build on each target OS. PyInstaller emits a local app bundle on macOS and a directory with an executable on Windows or Linux. The Mac build is ad hoc signed for local development only. Windows and Linux builds need native verification. This is not a signed public distribution.
+Build on each target OS. PyInstaller emits a local app bundle on macOS and a directory with an executable on Windows or Linux. The Mac build is ad hoc signed for local development only. The Windows ZIP and Linux tarball are in `dist/`. The packaging test runs the demo from an extracted archive, exercises the map and review UI in Chromium, checks the Windows WebView2 window on Windows, and exchanges two reports through the iPhone team's simulated mesh. To repeat it from a clean build, run `python tests/packaged.py ../tools/testmesh/testmesh.py` with the path adjusted to the iPhone checkout. Reserve loopback port 4403 for the simulator. These tests do not exercise real USB or Bluetooth devices.
 
 ## Map data and licensing
 

@@ -2,6 +2,16 @@
 
 The apps exchange readable radio messages on one channel. They do not need a shared database, cloud account or sync server. The iPhone preview used for this drill receives reports. Its report composer and signed companion format are still pending. A simulator pass establishes message compatibility for the tested cases only.
 
+## Handoff for Claude and iPhone contributors
+
+Reviewed [iPhone PR #1](https://github.com/jayfruechte/decentral-ia/pull/1) at `818b06f`. The desktop already implements the central crossing exception described there. Both clients select `41.60080,-93.62576` for `6th & University` and disclose alternatives. Please include that shorter spelling and a genuinely ambiguous crossing in the shared examples when the rule is documented.
+
+- Please update the iPhone test mesh instructions to use `python run.py --test-mesh` on the desktop. It uses memory only, checks the simulator's credentials and cannot point to a LAN radio. The regular TCP mode in the current instructions creates persistent state.
+- When the phone can transmit, send the Supplies example below, a NOLOC report and a multibyte message at the 165-byte limit. Check the same raw text and location on desktop. Compare HERE with missing, stale and cross-channel positions before relying on cached positions.
+- Before implementing the companion, share the application port, exact signed bytes, text hashing rules, report reference, timestamp and coordinate encoding, plus valid and mismatched test vectors. Keep a text-only report usable if the companion never arrives.
+
+Windows and Linux CI use the test mesh and examples pinned at `818b06f`. Two desktop processes exchange Unicode reports through that simulator. This checks both directions of desktop TCP, without running Swift. Once the projects are together, pytest automatically prefers the repository's shared examples over the offline snapshot. Update the pinned checkout in `.github/workflows/desktop.yml` when the mesh or examples change.
+
 ## Shared contract
 
 - Use the iPhone project’s `docs/message-format/examples.json` as the common acceptance fixture. A snapshot of the 13 Apache-2.0 examples and their license lives in `tests/message-format/`. Recheck the authoritative file after any protocol change.
@@ -37,7 +47,7 @@ DATA=$(xcrun simctl get_app_container "$SIM_ID" com.jayfruechte.decentralia data
 python tests/compare_simulator.py "$DATA/Library/Application Support/reports.sqlite"
 ```
 
-The desktop can also run `python run.py --test-mesh` in its native window. This mode is separate from `--demo`, which has no radio at all. The standalone comparison is for the iPhone preview’s current SQLite schema.
+The desktop can also run `python run.py --test-mesh` using its normal launcher. This mode is separate from `--demo`, which has no radio at all. The standalone comparison is for the iPhone preview’s current SQLite schema.
 
 ## Remaining checks
 

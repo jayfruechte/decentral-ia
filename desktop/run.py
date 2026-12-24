@@ -2,10 +2,10 @@ import argparse
 import hashlib
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
 
 import uvicorn
@@ -66,18 +66,16 @@ def main():
     if sys.platform.startswith("linux"):
         # System browsers support WebGL 2 without bundling a distro-specific GTK stack.
         try:
-            # External browsers must load their own libraries, not PyInstaller's.
+            # Keep the station's library paths intact for radio adapter imports.
             env = os.environ.copy()
             if getattr(sys, "frozen", False):
+                env.pop("LD_LIBRARY_PATH", None)
                 if "LD_LIBRARY_PATH_ORIG" in env:
-                    os.environ["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
-                else:
-                    os.environ.pop("LD_LIBRARY_PATH", None)
+                    env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
             try:
-                webbrowser.open(url)
-            finally:
-                if "LD_LIBRARY_PATH" in env:
-                    os.environ["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH"]
+                subprocess.Popen(["xdg-open", url], env=env)
+            except OSError:
+                print(f"Open {url} in a WebGL 2 browser.", flush=True)
             while t.is_alive():
                 t.join(0.5)
         except KeyboardInterrupt:

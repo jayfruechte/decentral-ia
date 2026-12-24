@@ -126,15 +126,25 @@ def main():
         )
         port = free_port()
         url = f"http://127.0.0.1:{port}"
-        proc = subprocess.Popen(
-            [exe, "--demo", "--browser", "--port", str(port)], cwd=temp
-        )
+        args = [exe, "--demo", "--port", str(port)]
+        env = os.environ.copy()
+        if windows:
+            args.append("--browser")
+        else:
+            # Capture the normal launcher URL without a desktop session.
+            opener = Path(temp) / "xdg-open"
+            opener.write_text('#!/bin/sh\necho "$1" > opened-url\n')
+            opener.chmod(0o755)
+            env["PATH"] = temp + os.pathsep + env["PATH"]
+        proc = subprocess.Popen(args, cwd=temp, env=env)
         try:
             state = wait_ready(proc, url + "/api/state")
             assert state["demo"] and not state["radio"] and len(state["entries"]) == 7
             subprocess.run(
                 [sys.executable, "tests/ui.py", url], check=True, timeout=150
             )
+            if not windows:
+                assert (Path(temp) / "opened-url").read_text().strip() == url
         finally:
             proc.terminate()
             proc.wait(timeout=15)
