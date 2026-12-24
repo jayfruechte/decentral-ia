@@ -1,0 +1,61 @@
+import argparse
+import hashlib
+import socket
+import threading
+from pathlib import Path
+import time
+import uvicorn
+from station.api import make_app
+
+
+def main():
+    p = argparse.ArgumentParser(description="Decentral IA desktop")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument(
+        "--demo", action="store_true", help="Simulated data, never transmits"
+    )
+    group.add_argument("--radio", help="usb:/dev/... or ble:address or tcp:hostname")
+    p.add_argument("--channel", type=int, choices=range(8), default=0)
+    p.add_argument(
+        "--browser", action="store_true", help="Run a local HTTP server only"
+    )
+    p.add_argument(
+        "--workspace",
+        default="default",
+        help="Separate local database, e.g. after channel rotation",
+    )
+    p.add_argument("--port", type=int, default=0)
+    args = p.parse_args()
+    root = Path.home() / ".decentral-ia"
+    if not args.demo:
+        root.mkdir(mode=0o700, exist_ok=True)
+    name = hashlib.sha256(
+        f"{args.workspace}/{args.radio}/{args.channel}".encode()
+    ).hexdigest()[:16]
+    app = make_app(root / (name + ".sqlite"), args.radio, args.channel, args.demo)
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", args.port))
+    url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+    print(url, flush=True)
+    server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False))
+    if args.browser:
+        server.run(sockets=[sock])
+        return
+    import webview
+
+    t = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+    t.start()
+    while not server.started:
+        if not t.is_alive():
+            raise SystemExit("Cannot start station")
+        time.sleep(0.02)
+    webview.create_window(
+        "Decentral IA", url, width=1400, height=890, min_size=(960, 650)
+    )
+    webview.start()
+    server.should_exit = True
+    t.join(3)
+
+
+if __name__ == "__main__":
+    main()

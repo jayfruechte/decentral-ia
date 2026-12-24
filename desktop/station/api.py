@@ -1,0 +1,116 @@
+import time
+import mimetypes
+
+mimetypes.add_type("text/javascript", ".mjs")
+from contextlib import asynccontextmanager
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .store import ROOT, Store, parse
+from .radio import Radio
+
+SAMPLES = [
+    "#WEATHER 41.6102,-93.6475 | Strong winds near Drake",
+    "#POWER 41.5815,-93.6515 | Streetlights out",
+    "#WATER 41.5902,-93.6055 | Water main repair",
+    "#ROAD 41.5845,-93.6155 | Lane closed by the bridge",
+    "#HAZARD University Ave | Tree across sidewalk",
+    "#FIRE 6th Ave & University Ave | Smoke reported near intersection",
+    "Drill channel open. All reports are simulated.",
+]
+
+
+class Message(BaseModel):
+    text: str
+    transmit: bool = False
+
+
+class Change(BaseModel):
+    action: str
+    lon: Optional[float] = None
+    lat: Optional[float] = None
+
+
+def make_app(path, uri=None, channel=0, demo=False):
+    store = Store(":memory:" if demo else path)
+    if demo:
+        if uri:
+            raise ValueError("Demo cannot transmit")
+        for i, text in enumerate(SAMPLES):
+            rid = store.add(text, "Drill", now=time.time() - (len(SAMPLES) - i) * 95)
+            if i in (0, 2):
+                store.update(rid, "Verified")
+    radio = Radio(store, uri, channel)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        radio.start()
+        yield
+        radio.stop.set()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        host = request.headers.get("host", "")
+        if host.split(":")[0] not in ("localhost", "127.0.0.1") or (
+            request.method != "GET"
+            and (
+                request.headers.get("x-decentral") != "1"
+                or request.headers.get("origin", "http://" + host) != "http://" + host
+            )
+        ):
+            return JSONResponse({"detail": "Local access only"}, 403)
+        response = await call_next(request)
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; frame-ancestors 'none'"
+        )
+        return response
+
+    @app.get("/api/map")
+    def basemap():
+        return FileResponse(
+            ROOT / "data/metro.json.gz",
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip"},
+        )
+
+    @app.get("/api/state")
+    def state():
+        return dict(
+            entries=store.entries(),
+            status=radio.status,
+            channel=channel,
+            demo=demo,
+            radio=bool(uri),
+        )
+
+    @app.post("/api/messages")
+    def message(m: Message):
+        if m.transmit and not uri:
+            raise HTTPException(400, "No radio configured")
+        if parse(m.text.strip())[0] == "SOS":
+            raise HTTPException(400, "SOS is unavailable. This app cannot summon help.")
+        if len(m.text.strip().encode()) > 165:
+            raise HTTPException(400, "Limit is 165 encoded bytes")
+        try:
+            return store.add(m.text, "You", delivery="Queued" if m.transmit else "")
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.post("/api/entries/{rid}")
+    def change(rid: int, m: Change):
+        try:
+            store.update(rid, m.action, m.lon, m.lat)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return True
+
+    app.mount("/", StaticFiles(directory=ROOT / "web/dist", html=True, check_dir=False))
+    return app

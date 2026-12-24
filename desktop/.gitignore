@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+build/
+*.spec
+*.sqlite*
+*.osm.pbf
+*.log
+.DS_Store
+.ruff_cache/

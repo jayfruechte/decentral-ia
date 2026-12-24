@@ -1,0 +1,36 @@
+import sys
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        executable_path=__import__("os").getenv("BROWSER_PATH"),
+        args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    )
+    page = browser.new_page(viewport={"width": 1260, "height": 800})
+    page.on("pageerror", lambda e: print(str(e)[:300]))
+    page.on(
+        "console",
+        lambda m: print(m.text[:220]) if m.type in ("error", "warning") else None,
+    )
+    page.set_default_timeout(5000)
+    page.goto(sys.argv[1])
+    page.wait_for_timeout(3200)
+    page.screenshot(path="/tmp/decentral-ia-ui.png")
+    assert not page.locator(".maperror").count()
+    page.get_by_text("Smoke reported near intersection").click()
+    page.get_by_text("Verify", exact=True).click()
+    page.get_by_role("button", name="Review").click()
+    page.get_by_text("Tree across sidewalk").click()
+    page.get_by_text("Set location on map").click()
+    page.mouse.click(730, 320)
+    page.get_by_role("button", name="New report").click()
+    page.mouse.click(760, 450)
+    page.get_by_placeholder("What did you observe?").fill("UI drill")
+    page.get_by_text("Add to drill").click()
+    page.get_by_text("UI drill", exact=True).click()
+    page.get_by_text("Decline", exact=True).click()
+    page.get_by_text("UI drill", exact=True).click()
+    page.get_by_text("Restore", exact=True).click()
+    page.get_by_text("UI drill", exact=True).wait_for()
+    print("UI drill passed")
+    browser.close()
