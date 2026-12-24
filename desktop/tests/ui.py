@@ -103,5 +103,11 @@ with sync_playwright() as p:
     page.get_by_label("Location to add, optional").fill("6th & University")
     page.get_by_text("Add to drill").click()
     page.get_by_text("Located chat @ 41.60080,-93.62576").wait_for()
+    # Measure between two clicks, then leave measuring.
+    page.get_by_role("button", name="Measure", exact=True).click()
+    page.mouse.click(700, 500)
+    page.mouse.click(860, 500)
+    page.locator(".measure b").filter(has_text=" mi").wait_for()
+    page.locator(".measure").get_by_role("button", name="Done").click()
     print("UI drill passed")
     browser.close()

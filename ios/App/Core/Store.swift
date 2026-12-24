@@ -69,6 +69,23 @@ struct MapNote: Identifiable, Equatable {
     var text: String
 }
 
+/// A path the owner measured and kept. Like a note, it's never sent.
+struct MapLine: Identifiable, Equatable {
+    var id: Int64 = 0
+    var name: String
+    var points: [Coordinate]
+
+    /// Miles along the path.
+    static func miles(_ points: [Coordinate]) -> Double {
+        zip(points, points.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } / 1609.344
+    }
+
+    static func length(_ points: [Coordinate]) -> String {
+        let miles = miles(points)
+        return miles < 0.1 ? "\(Int((miles * 5280).rounded())) ft" : String(format: "%.2f mi", miles)
+    }
+}
+
 enum Verdict: String { case verified, declined }
 
 /// A message as heard, for the chat screen.
@@ -150,6 +167,12 @@ final class Store {
             try transaction {
                 try run("CREATE TABLE notes(id INTEGER PRIMARY KEY, latitude REAL, longitude REAL, text TEXT)")
                 try run("PRAGMA user_version = 4")
+            }
+        }
+        if version < 5 {
+            try transaction {
+                try run("CREATE TABLE lines(id INTEGER PRIMARY KEY, name TEXT, points TEXT)")
+                try run("PRAGMA user_version = 5")
             }
         }
     }
@@ -394,6 +417,24 @@ final class Store {
     }
 
     func delete(_ note: MapNote) throws { try run("DELETE FROM notes WHERE id = ?", [note.id]) }
+
+    /// Points are kept as "lat,lon;lat,lon".
+    func lines() throws -> [MapLine] {
+        try rows("SELECT id, name, points FROM lines ORDER BY id DESC") {
+            let points = ($0.string(2) ?? "").split(separator: ";").compactMap { pair -> Coordinate? in
+                let parts = pair.split(separator: ",").compactMap { Double($0) }
+                return parts.count == 2 ? Coordinate(latitude: parts[0], longitude: parts[1]) : nil
+            }
+            return MapLine(id: $0.int(0), name: $0.string(1) ?? "", points: points)
+        }
+    }
+
+    func save(_ line: MapLine) throws {
+        let points = line.points.map { "\($0.latitude),\($0.longitude)" }.joined(separator: ";")
+        try run("INSERT INTO lines(name, points) VALUES(?,?)", [line.name, points])
+    }
+
+    func delete(_ line: MapLine) throws { try run("DELETE FROM lines WHERE id = ?", [line.id]) }
 
     func rememberMyKey(_ publicKey: Data) throws { try run("INSERT OR IGNORE INTO my_keys VALUES(?)", [publicKey]) }
 

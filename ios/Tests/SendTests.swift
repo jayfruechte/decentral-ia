@@ -454,3 +454,18 @@ final class FindingTests: XCTestCase {
         XCTAssertEqual(ReportFilter.load(defaults), ReportFilter(miles: 5, center: here))
     }
 }
+
+final class LineTests: XCTestCase {
+    func testLengthAndStorage() throws {
+        let north = Coordinate(latitude: here.latitude + 0.0144927, longitude: here.longitude)
+        XCTAssertEqual(MapLine.miles([here, north]), 1, accuracy: 0.01)
+        XCTAssertEqual(MapLine.miles([here]), 0)
+        let store = try Store(url: nil)
+        try store.save(MapLine(name: "walk", points: [here, north]))
+        let line = try XCTUnwrap(store.lines().first)
+        XCTAssertEqual(line.points, [here, north])
+        try store.delete(line)
+        XCTAssertTrue(try store.lines().isEmpty)
+        XCTAssertTrue(try store.outgoing().isEmpty)
+    }
+}
