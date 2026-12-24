@@ -2,9 +2,14 @@
 
 **Early development**
 
-Decentral IA is a planned native iPhone app for sharing short reports on one private radio channel around Des Moines, Iowa. The goal is to place a report on an offline map built from OpenStreetMap data, then let each recipient verify or decline it independently. The first release will work without a server or desktop computer.
+Decentral IA shares short reports on one private radio channel around Des Moines, Iowa. Reports appear on an offline map built from OpenStreetMap data, and each recipient verifies or declines them independently. It needs no server, account or internet connection.
 
-This repository contains the proposed design and acceptance tests. The [iPhone app](ios/README.md) is in early development and can't send reports yet. There is no public release and no emergency response capability.
+There are two apps:
+
+- [iPhone](ios/README.md): receive and send reports and chat, sign reports, exchange contacts by QR code, filter the map and keep private notes.
+- [Desktop station](desktop/README.md) (preview): the same readable reports on a computer, with signing and contacts.
+
+Both are early. They work together over the [test mesh](tools/testmesh/README.md), but **neither has been tested with a real radio**. There is no public release and no emergency response capability: it cannot summon help.
 
 ## Start here
 
@@ -12,7 +17,7 @@ This repository contains the proposed design and acceptance tests. The [iPhone a
 2. Review the [implementation plan](Implementation%20plan.md) for the Swift architecture, radio protocol, release sequence and pass/fail tests.
 3. [Open an issue](https://github.com/jayfruechte/decentral-ia/issues/new) for an unresolved question or [propose a change by pull request](CONTRIBUTING.md).
 
-To try the apps without radios, use the [test mesh](tools/testmesh/README.md). Everything that sends or reads reports should follow the [message format](docs/message-format/README.md).
+What still needs real hardware is listed in [HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md). Everything that sends or reads reports should follow the [message format](docs/message-format/README.md).
 
 ## Review priorities
 
@@ -21,7 +26,7 @@ To try the apps without radios, use the [test mesh](tools/testmesh/README.md). E
 - **Identity and privacy.** Can a reviewer distinguish a verified signature from a verified incident? What remains exposed after a channel member leaves?
 - **Release readiness.** Check the airtime assumptions, offline map packaging, licensing and hardware tests. Mark estimates separately from measured results.
 
-Keep proposed changes focused on the first release. Please use synthetic examples and omit channel keys, personal coordinates and identifying radio logs from public submissions.
+Please use synthetic examples and omit channel keys, personal coordinates and identifying radio logs from public submissions.
 
 ## Project notices
 

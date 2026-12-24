@@ -4,7 +4,7 @@ This is the independent desktop workstream. It interoperates with the iPhone pre
 
 ## Run a packaged preview
 
-Open [Desktop previews on GitHub Actions](https://github.com/jayfruechte/decentral-ia/actions/workflows/desktop.yml?query=branch%3Adesktop%2Fstation), choose a successful run from `desktop/station` and download the artifact for your OS while signed in. Artifacts expire after 14 days. Extract the outer GitHub ZIP first. These are unsigned development builds. Only run an archive from a commit you trust.
+Open [Desktop previews on GitHub Actions](https://github.com/jayfruechte/decentral-ia/actions/workflows/desktop.yml?query=branch%3Amain), choose a successful run from `main` and download the artifact for your OS while signed in. Artifacts expire after 14 days. Extract the outer GitHub ZIP first. These are unsigned development builds. Only run an archive from a commit you trust.
 
 **Windows x64** — Extract `Decentral-IA-Windows-x64.zip` into a short path. Keep the whole directory together, including `_internal`. Use the Microsoft Edge WebView2 Runtime. In PowerShell from the extracted directory, try the isolated demo first.
 
@@ -58,13 +58,17 @@ If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv
 
 In New report choose Info, click a map point, enter “Wi-Fi drill only”, check Queue for radio and send. Check the phone for the same point. Older iPhone builds can read the text but may show the trailing ID and label it Unsigned. Disconnect the phone and exit the desktop station to stop hosting. The desktop drill database disappears on exit. The phone may retain received messages.
 
+## Filters, history and chat location
+
+Filters in Reports limit what the map and feed show by age, category, or signatures from you and your contacts. Anything left out is under History, and distress messages are always shown. Filter choices last until the station closes. In Chat you can add an intersection or coordinates to a message.
+
 ## Signing and QR contacts
 
 Open Contacts, choose a callsign and a unique passphrase of at least 12 characters. In a persistent workspace the desktop saves a passphrase-encrypted Ed25519 private key in SQLite. Contacts and reports remain readable on disk. The key starts locked after restart. Losing the passphrase means losing signing access. Identities and contacts are local to the workspace, including its radio and channel. Demo and test modes use temporary identities.
 
 Exchange the public QR image or contact text. Choose a photo or paste the text in Contacts. Compare the full public key directly with the person before confirming. Revoke a lost key locally and confirm a replacement separately. Revocation does not change the channel key or recall received traffic.
 
-While unlocked, New report signs automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Review the [draft and Swift handoff](https://github.com/jayfruechte/decentral-ia/pull/3) before relying on cross-client signing.
+While unlocked, New report signs automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Both apps follow the [DIA1 format](../docs/message-format/DIA1.md). Signing between them has been checked on the test mesh, not with real radios.
 
 ## Private radio testing
 
