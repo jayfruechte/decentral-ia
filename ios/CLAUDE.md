@@ -12,7 +12,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.
 
 ## Structure
-- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps).
+- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 5), `ReportFilter` (what the map shows).
 - `App/Radio/`: `RadioLink` protocol, `BluetoothRadio`, `NetworkRadio` (Wi-Fi radios and the test mesh; only while the app is open), `DemoRadio` (Debug only; `Sample` also builds test packets).
 - `App/Views/`: SwiftUI, and MapLibre in `OfflineMap`.
 - `App/Resources/Map/`: copied into the app as a folder. `MapPackage.style()` fills in file paths at launch.

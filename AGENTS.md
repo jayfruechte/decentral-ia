@@ -19,8 +19,10 @@ Two apps share this repository. Each is its own workstream:
 
 ## Where things stand (2026-12-24)
 
-Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, and filter what's on the map. The iPhone also has private map notes and adjustable limits for a sender's `HERE`. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (3).
+Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, filter what's on the map (age, category, signer, distance), list reports stacked on one spot, and measure distances. The iPhone also has search, private map notes and saved lines, and adjustable limits for a sender's `HERE`. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (5).
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
-Not started: drawing and measuring, custom categories, distance filters, grouping, sync, relays and sending SOS. Ask the owner before starting sync, relays or SOS.
+Known gaps against the specification: the desktop ignores the radio's queue status, can't replace a lost identity key, and has fixed `HERE` limits. Linked follow-up reports are in neither app.
+
+Not started: custom categories (changes the shared format), sync, relays and sending SOS. Ask the owner before starting sync, relays or SOS.

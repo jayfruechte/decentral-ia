@@ -60,7 +60,7 @@ In New report choose Info, click a map point, enter “Wi-Fi drill only”, chec
 
 ## Filters, history and chat location
 
-Filters in Reports limit what the map and feed show by age, category, or signatures from you and your contacts. Anything left out is under History, and distress messages are always shown. Filter choices last until the station closes. In Chat you can add an intersection or coordinates to a message.
+Filters in Reports limit what the map and feed show by age, category, or signatures from you and your contacts. Anything left out is under History, and distress messages are always shown. You can also keep only reports within a distance of the middle of the map, and measure with the ruler button. Filter choices last until the station closes. In Chat you can add an intersection or coordinates to a message.
 
 ## Signing and QR contacts
 
