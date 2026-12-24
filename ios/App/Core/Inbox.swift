@@ -62,6 +62,19 @@ final class Inbox {
         return changed
     }
 
+    /// Saves a report this phone sent, so it shows here like any other.
+    func keep(_ item: Outgoing, from node: UInt32) throws {
+        guard let parsed = parser.parse(item.text) else { return }
+        try store.transaction {
+            guard try store.save(from: node, packet: item.packet, channel: item.channel, text: item.text,
+                                 at: item.createdAt, radioSigned: false) else { return }
+            let (place, note) = placement(for: parsed.location, from: node, at: item.createdAt)
+            try store.add(Report(from: node, packet: item.packet, tag: parsed.tag, details: parsed.details, text: item.text,
+                                 observedAt: item.createdAt, source: .unsigned, placement: place,
+                                 saidHere: false, placeNote: note))
+        }
+    }
+
     private func placement(for location: ParsedReport.Location, from node: UInt32, at date: Date) -> (Report.Placement, note: String?) {
         switch location {
         case .coordinate(let place): return (.placed(place), nil)

@@ -38,6 +38,10 @@ final class DemoRadio: RadioLink {
     func connect(_ id: UUID) { start() }
     func forget() { onState?(.idle) }
     func configured() { onState?(.connected(name)) }
+
+    func send(_ message: Data, done: @escaping (SendResult) -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { done(.sent) }
+    }
 }
 
 /// Builds messages the way a radio encodes them. Used by the demo and the tests.

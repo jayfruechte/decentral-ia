@@ -59,7 +59,10 @@ final class NetworkRadio: RadioLink {
     /// Connects to the saved radio. Also called when the app comes back to the screen.
     func start() {
         guard saved != nil else { return }
-        if let connection, connection.state == .ready { return }
+        switch connection?.state {
+        case .setup, .preparing, .ready: return // already there, or on the way
+        default: break
+        }
         open(again: connection != nil)
     }
 
@@ -107,6 +110,14 @@ final class NetworkRadio: RadioLink {
     }
 
     func configured() { onState?(.connected(name)) }
+
+    /// TCP only tells us this phone's network stack took the bytes; the radio's own answer comes separately.
+    func send(_ message: Data, done: @escaping (SendResult) -> Void) {
+        guard let connection, connection.state == .ready else { return done(.notSent) }
+        connection.send(content: FrameReader.frame(message), completion: .contentProcessed { error in
+            done(error == nil ? .sent : .uncertain)
+        })
+    }
 
     private func close() {
         retry?.cancel()

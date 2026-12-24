@@ -23,13 +23,15 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Decentral IA uses Bluetooth to connect to your mesh radio and receive reports from it.</string>
+	<string>Decentral IA uses Bluetooth to connect to your mesh radio and to send and receive reports and messages.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_meshtastic._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Decentral IA looks for a radio, or a test mesh on your computer, on your own Wi-Fi network.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Decentral IA uses your location only while you write a report, to put it in the message your radio sends.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>
