@@ -1,0 +1,16 @@
+{
+  "contact" : "DIA1:b_cu7aDujrBIriG7ovIWLXDLyPLR5t0lAF1DHyQrWbVTd2lmdC1kcmlsbGmJDeDVQohAkBp4fXm3qTe734FVCsIA5CMq5XqQGQpvh-H5M6IzomNhM7p3AxQVTSMqQpaFZpdMf79CP5y__QM",
+  "public_key" : "6ff72eeda0ee8eb048ae21bba2f2162d70cbc8f2d1e6dd25005d431f242b59b5",
+  "reports" : [
+    {
+      "companion" : "444941316ff72eeda0ee8eb048ae21bba2f2162d70cbc8f2d1e6dd25005d431f242b59b536cb6e503562ecc46b2c98c0003f74aeff7110759d6a31c7b94234d76a6278977a91073c59c0bebd98c1bd8e38739b503eea6ced8d6ac6a7161d5c12aebb548f90c0626807a0c691c24aea3f036d60fe63aa0f00ddab14522a6480b0f2ab442c082c8077579814d45ae609ac42a47db950120706",
+      "observed" : 1798084800,
+      "text" : "#SUPPLIES 41.58638,-93.67435 | Café drill from iPhone [D1:625c5ce954fe56d14ad6922ca16ad334]"
+    },
+    {
+      "companion" : "444941316ff72eeda0ee8eb048ae21bba2f2162d70cbc8f2d1e6dd25005d431f242b59b5f16e1974b0bb320c6b2c98c080000000800000003f7c56644bcb155d979b515e349dea1c07ea3efedd98e458712d6a7b6589f76e6b373fa0ce2ffd6452223993648accf283ce5c8d47ef0bea4e53651c97d67a81c8313297e00e255a1203e48e5935e60dfe440c893806967d4bd578593c83cf0e",
+      "observed" : 1798084800,
+      "text" : "#POWER NOLOC | Drill [D1:5f5144033ebf132fe963e252d3b1f66f]"
+    }
+  ]
+}
