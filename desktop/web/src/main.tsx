@@ -63,6 +63,10 @@ function App() {
   );
   const reports = current.filter((e) => shows(e, filters));
   const history = current.filter((e) => !shows(e, filters));
+  // With nothing left in History its button goes away, so don't stay on it.
+  useEffect(() => {
+    if (filter === "History" && !history.length) narrow("All");
+  }, [filter, history.length]);
   const queue = reports.filter((e) => e.lon === null);
   const outbox = entries.filter(
     (e) => e.delivery && !["Canceled", "Handed to radio"].includes(e.delivery),
@@ -565,7 +569,17 @@ function App() {
           </footer>
         </aside>
         <Atlas
-          rows={tab === "Reports" && !selected ? list : reports}
+          rows={[
+            ...(tab === "Reports" && !selected ? list : reports),
+            // A distress pin stays on the map whatever the list is narrowed to.
+            ...reports.filter(
+              (r) =>
+                r.kind === "SOS" &&
+                tab === "Reports" &&
+                !selected &&
+                !list.includes(r),
+            ),
+          ]}
           selected={selected}
           pick={pick}
           onPoint={point}
