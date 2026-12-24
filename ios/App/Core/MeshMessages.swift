@@ -200,7 +200,7 @@ struct NodeInfo {
     }
 }
 
-struct RadioChannel: Identifiable, Equatable {
+struct RadioChannel: Identifiable, Equatable, Codable {
     var index = 0
     var name = ""
     var isPrimary = false

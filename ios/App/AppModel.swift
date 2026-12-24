@@ -38,11 +38,19 @@ final class AppModel {
     @ObservationIgnored private var radio: RadioLink
     @ObservationIgnored private var incoming: [RadioChannel] = []
     private static let channelKey = "reportChannel"
+    /// The last radio's channels, so messages can be written and queued while it's out of reach.
+    private static let channelsKey = "knownChannels"
 
     init(bluetooth: RadioLink, network: NetworkRadio = NetworkRadio(), database: URL?, streets: URL?) {
         self.bluetooth = bluetooth
         self.network = network
         radio = NetworkRadio.hasSavedRadio ? network : bluetooth
+        if NetworkRadio.hasSavedRadio || BluetoothRadio.hasSavedRadio,
+           let data = UserDefaults.standard.data(forKey: Self.channelsKey),
+           let known = try? JSONDecoder().decode([RadioChannel].self, from: data) {
+            channels = known
+            channel = Self.preferred(known)
+        }
         do {
             let store = try Store(url: database)
             var index: StreetIndex?
@@ -88,11 +96,13 @@ final class AppModel {
     }
 
     func forgetRadio() {
+        myNode = nil
         abandonHandover()
         radio.forget()
-        myNode = nil
         channels = []
         channel = nil
+        UserDefaults.standard.removeObject(forKey: Self.channelsKey)
+        perform("The chat couldn't be loaded") { try refresh() }
     }
 
     private func use(_ next: RadioLink) {
@@ -101,9 +111,8 @@ final class AppModel {
             link.onData = nil
         }
         if radio !== next {
+            myNode = nil
             abandonHandover()
-            channels = []
-            channel = nil
         }
         radio = next
         next.onState = { [weak self] state in MainActor.assumeIsolated { self?.linkChanged(state) } }
@@ -205,8 +214,7 @@ final class AppModel {
         perform("A message's status couldn't be saved") {
             if let item = try outbox?.finish(packet: packet, state) { try keep(item) }
         }
-        // Asked again later rather than at once, if nothing could leave the phone.
-        if result != .notSent { pump() }
+        pump() // the sending limit sets when the next one, or this one again, can go
     }
 
     private func abandonHandover() {
@@ -261,8 +269,13 @@ final class AppModel {
     /// The channel picked last time, else the first private one, else the primary channel.
     private func chooseChannel() {
         channels = incoming
-        let saved = UserDefaults.standard.string(forKey: Self.channelKey)
-        channel = channels.first { $0.title == saved } ?? channels.first { $0.isPrivate } ?? channels.first { $0.isPrimary }
+        channel = Self.preferred(channels)
+        UserDefaults.standard.set(try? JSONEncoder().encode(channels), forKey: Self.channelsKey)
+    }
+
+    private static func preferred(_ channels: [RadioChannel]) -> RadioChannel? {
+        let saved = UserDefaults.standard.string(forKey: channelKey)
+        return channels.first { $0.title == saved } ?? channels.first { $0.isPrivate } ?? channels.first { $0.isPrimary }
     }
 
     private func refresh() throws {

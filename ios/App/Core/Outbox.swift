@@ -102,7 +102,7 @@ final class Outbox {
     func begin(_ item: Outgoing, from node: UInt32, now: Date) throws {
         var item = item
         item.state = .sending
-        item.from = node
+        item.from = item.from ?? node // a retry stays the same transmission in our own records
         try store.transaction {
             try store.update(item)
             try store.noteAttempt(at: now)
