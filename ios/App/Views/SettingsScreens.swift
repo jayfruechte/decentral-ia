@@ -10,11 +10,9 @@ struct FilterScreen: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Keep on the map for", selection: $model.filter.keepHours) {
-                        Text("Until declined").tag(0)
-                        Text("6 hours").tag(6)
-                        Text("1 day").tag(24)
-                        Text("3 days").tag(72)
+                    NavigationLink { LifetimesScreen() } label: {
+                        LabeledContent("Keep on the map for", value: Lifetimes.label(model.lifetimes.hours)
+                                       + (model.lifetimes.byCategory.isEmpty ? "" : ", or by category"))
                     }
                     Toggle("Only signed by me and my contacts", isOn: $model.filter.signedOnly)
                 } footer: {
@@ -47,7 +45,7 @@ struct FilterScreen: View {
                             set: { if $0 { model.filter.hidden.remove(category) } else { model.filter.hidden.insert(category) } }))
                     }
                 }
-                if model.filter.isOn { Section { Button("Show everything") { model.filter = ReportFilter() } } }
+                if model.filter.isOn { Section { Button("Turn off filters") { model.filter = ReportFilter() } } }
             }
             // Only ask for the position once a distance is wanted.
             .onChange(of: model.filter.miles > 0, initial: true) { _, on in if on { location.start() } }
@@ -56,6 +54,37 @@ struct FilterScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+}
+
+struct LifetimesScreen: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            Section {
+                Picker("All reports", selection: $model.lifetimes.hours) { choices }
+            } footer: {
+                Text("Counted from when your radio heard the report. Expired reports leave the map and are kept under History. Distress messages never expire.")
+            }
+            Section("Different for a category") {
+                ForEach(Category.allCases.filter { $0 != .sos }, id: \.self) { category in
+                    Picker(category.title, selection: Binding(
+                        get: { model.lifetimes.byCategory[category] ?? -1 },
+                        set: { model.lifetimes.byCategory[category] = $0 < 0 ? nil : $0 })) {
+                            Text("Same as all").tag(-1)
+                            choices
+                        }
+                }
+            }
+        }
+        .navigationTitle("Time on the map")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var choices: some View {
+        ForEach([0] + Lifetimes.choices, id: \.self) { Text(Lifetimes.label($0)).tag($0) }
     }
 }
 

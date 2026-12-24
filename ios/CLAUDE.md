@@ -12,7 +12,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.
 
 ## Structure
-- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 5), `ReportFilter` (what the map shows).
+- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 6), `ReportFilter` (what the map shows, and `Lifetimes` for how long).
 - `App/Radio/`: `RadioLink` protocol, `BluetoothRadio`, `NetworkRadio` (Wi-Fi radios and the test mesh; only while the app is open), `DemoRadio` (Debug only; `Sample` also builds test packets).
 - `App/Views/`: SwiftUI, and MapLibre in `OfflineMap`.
 - `App/Resources/Map/`: copied into the app as a folder. `MapPackage.style()` fills in file paths at launch.
@@ -24,6 +24,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - The signing key stays in the Keychain, this device only. A signature never changes a verdict or a pin.
 - Never use the node number as a person's identity: it changes when a radio moves to 2.8.
 - Reports sent from the app carry coordinates or `NOLOC`, never `HERE`.
+- Accepted is not verified: no green mark, and it always says Unverified. Nothing expires unless the owner sets a time, and distress messages never do.
 - "Sent to radio" never reads as delivered or seen. No SOS sending.
 - One send per 10 seconds, six a minute. Anything older than 15 minutes is only sent if the person says so.
 - No web requests at all. `OfflineOnly` refuses any the map library tries.
