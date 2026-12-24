@@ -12,6 +12,7 @@ struct ContactsScreen: View {
     @State private var checking: DIA1.Contact?
     @State private var revoking: ContactEntry?
     @State private var problem: String?
+    @State private var scanned: String?
 
     var body: some View {
         List {
@@ -35,10 +36,14 @@ struct ContactsScreen: View {
         }
         .navigationTitle("Signing and contacts")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $scanning) {
+        // The code is checked once the camera sheet has gone: a second sheet can't open while one is closing.
+        .sheet(isPresented: $scanning, onDismiss: {
+            if let code = scanned { check(code) }
+            scanned = nil
+        }) {
             ScanSheet { code in
+                scanned = code
                 scanning = false
-                check(code)
             }
         }
         .sheet(item: $checking) { contact in ConfirmContact(contact: contact) }
@@ -51,7 +56,9 @@ struct ContactsScreen: View {
 
     @ViewBuilder private var identitySection: some View {
         Section {
-            if let identity = model.identity, let code = model.contactCode, !replacing {
+            if model.identityUnreadable {
+                Text("Your key couldn't be read just now. Close the app and open it again with the phone unlocked.")
+            } else if let identity = model.identity, let code = model.contactCode, !replacing {
                 Text(identity.callsign).font(.headline)
                 if let image = Self.qr(code) {
                     Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
@@ -104,7 +111,7 @@ struct ContactsScreen: View {
         }
         if let known = model.contacts.first(where: { $0.publicKey == contact.publicKey }) {
             problem = known.revoked ? "You revoked that key. It stays revoked." : "You already have that key, as \(known.callsign)."
-        } else if contact.publicKey == model.identity?.key.publicKey.rawRepresentation {
+        } else if model.isMyKey(contact.publicKey) {
             problem = "That's your own code."
         } else {
             problem = nil
@@ -147,6 +154,12 @@ private struct ConfirmContact: View {
                 } footer: {
                     Text("Compare the whole key with the one on their screen, in person. A callsign alone proves nothing.")
                 }
+                if model.contacts.contains(where: { $0.callsign.caseInsensitiveCompare(contact.callsign) == .orderedSame }) {
+                    Section {
+                        Label("You already have a contact called \(contact.callsign), with a different key. Make sure this is really them.",
+                              systemImage: "exclamationmark.triangle.fill")
+                    }
+                }
                 Section {
                     Button("The keys match. Add contact") {
                         model.add(contact)
@@ -166,10 +179,21 @@ private struct ScanSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
 
+    /// The simulator has no camera. -fakeScan CODE stands in for one in Debug builds.
+    private static var fakeScan: String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "fakeScan")
+        #else
+        nil
+        #endif
+    }
+
     var body: some View {
         NavigationStack {
             Group {
-                if AVCaptureDevice.default(for: .video) == nil {
+                if let fake = Self.fakeScan {
+                    Button("Use the test code") { found(fake) }
+                } else if AVCaptureDevice.default(for: .video) == nil {
                     ContentUnavailableView("No camera here", systemImage: "camera", description: Text("Paste the code instead."))
                 } else if access == .authorized {
                     Scanner(found: found).ignoresSafeArea(edges: .bottom)

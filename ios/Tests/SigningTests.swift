@@ -165,7 +165,9 @@ final class SignedInboxTests: XCTestCase {
         try store.revoke(contact.publicKey)
         try store.add(contact)
         XCTAssertEqual(try only().signer, .revoked("Neighbor"))
-        XCTAssertEqual(try store.reports(me: contact.publicKey).first?.signer, .me)
+        try store.rememberMyKey(contact.publicKey)
+        try store.rememberMyKey(Curve25519.Signing.PrivateKey().publicKey.rawRepresentation) // replaced since
+        XCTAssertEqual(try only().signer, .me)
     }
 
     func testCompanionFollowsItsReport() throws {
@@ -183,7 +185,36 @@ final class SignedInboxTests: XCTestCase {
         XCTAssertEqual(try next(Date())?.kind == .companion, try next(Date())?.packet == 11)
         XCTAssertEqual(try outbox.next(channels: [dsm], now: now)?.item.data, signed.companion)
         try inbox.keep(report, from: 1)
-        XCTAssertEqual(try store.reports(me: key.publicKey.rawRepresentation).first?.signer, .me)
+        try store.rememberMyKey(key.publicKey.rawRepresentation)
+        XCTAssertNil(try store.reports().first?.signerKey, "Not signed until the signature has gone")
+        try outbox.begin(try XCTUnwrap(next(Date())), from: 1, now: now)
+        try inbox.keepSignature(try XCTUnwrap(outbox.finish(packet: 11, .sent)), from: 1)
+        XCTAssertEqual(try store.reports().first?.signer, .me)
+    }
+
+    func testASignatureThatDoesNotGoCanBeSeenAndSentAgain() throws {
+        let outbox = Outbox(store: store)
+        try outbox.add(signed, channel: dsm, packet: 10, companionPacket: 11, now: now)
+        func companion() throws -> Outgoing { try XCTUnwrap(store.outgoing().first { $0.packet == 11 }) }
+        try outbox.begin(try store.outgoing()[0], from: 1, now: now)
+        try outbox.finish(packet: 10, .sent)
+        // Stale
+        XCTAssertTrue(try companion().isStale(at: now.addingTimeInterval(1000)))
+        // Interrupted by a restart
+        try outbox.begin(try companion(), from: 1, now: now)
+        try Outbox(store: store).recover()
+        XCTAssertEqual(try companion().state, .uncertain)
+        // Sent again, with the same bytes and packet ID
+        try outbox.retry(try companion().id, channels: [dsm], now: now)
+        XCTAssertEqual(try outbox.next(channels: [dsm], now: now)?.item.packet, 11)
+        XCTAssertEqual(try companion().data, signed.companion)
+        // Refused
+        try outbox.begin(try companion(), from: 1, now: now)
+        try outbox.finish(packet: 11, .failed)
+        try inbox.keepSignature(try companion(), from: 1)
+        XCTAssertEqual(try companion().state, .failed)
+        try store.removeCompanions(of: try store.outgoing()[0].id)
+        XCTAssertEqual(try store.outgoing().count, 1)
     }
 
     func testDeletingAReportDeletesItsSignature() throws {

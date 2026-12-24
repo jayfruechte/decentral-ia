@@ -91,7 +91,12 @@ struct ReportsScreen: View {
     @State private var composing = false
 
     /// Ours that aren't on the list below yet, or need something from the person.
-    private var unsent: [Outgoing] { model.outgoing.filter { $0.kind == .report && $0.state != .sent && $0.state != .dismissed } }
+    private var unsent: [Outgoing] {
+        model.outgoing.filter { item in
+            guard item.kind == .report, item.state != .dismissed else { return false }
+            return item.state != .sent || model.signature(of: item).map { $0.state != .sent } == true
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -186,6 +191,11 @@ struct ReportRow: View {
                 Text(report.displayText).font(.subheadline)
                 if let source = report.signerLabel {
                     Label(source, systemImage: "signature").font(.caption).foregroundStyle(.secondary)
+                }
+                if let signed = report.signedAt, report.observedAt.timeIntervalSince(signed) > Outbox.staleAfter {
+                    Label("Signed \(signed.formatted(date: .abbreviated, time: .shortened)), well before it was heard",
+                          systemImage: "clock.arrow.circlepath")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if let status = report.rowStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)

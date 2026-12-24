@@ -2,7 +2,7 @@
 
 Puts short reports from a mesh radio onto an offline map of the Des Moines, Iowa area. No account, no server, no internet needed.
 
-**Status: early development.** It receives reports and puts clear ones on the map. You can verify or decline them and place pins (those decisions stay on your phone), send reports and chat, and see what's still waiting to go. Messages it sends aren't signed, and "Sent to radio" doesn't mean anyone received them. Bluetooth hasn't been tested with a real radio.
+**Status: early development.** It receives reports and puts clear ones on the map. You can verify or decline them and place pins (those decisions stay on your phone), send reports and chat, and see what's still waiting to go. Reports can be signed with a key on your phone, and contacts exchanged by QR code (camera scanning is untested). Chat is never signed, and "Sent to radio" doesn't mean anyone received them. Bluetooth hasn't been tested with a real radio.
 
 > Decentral IA is not an emergency service and does not contact 911 or dispatch. In an emergency, call 911.
 

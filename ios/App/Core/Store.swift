@@ -132,6 +132,8 @@ final class Store {
                     CREATE TABLE signatures(from_node INTEGER, packet INTEGER, public_key BLOB, report_id TEXT, observed_at REAL, \
                     PRIMARY KEY(from_node, packet))
                     """)
+                // Every key this phone has signed with, so replacing one doesn't disown older reports.
+                try run("CREATE TABLE my_keys(public_key BLOB PRIMARY KEY)")
                 try run("ALTER TABLE outgoing ADD COLUMN parent INTEGER")
                 try run("ALTER TABLE outgoing ADD COLUMN data BLOB")
                 try run("PRAGMA user_version = 3")
@@ -164,7 +166,8 @@ final class Store {
     }
 
     /// One report per signed report ID: a signed report sent again is the same report, so it can't undo a decline.
-    func reports(me: Data? = nil) throws -> [Report] {
+    func reports() throws -> [Report] {
+        let mine = Set(try myKeys())
         var reportIDs: [Int64: String] = [:]
         let all = try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
@@ -190,7 +193,7 @@ final class Store {
             let key = row.data(19)
             var signer: Signer?
             if let key {
-                if key == me { signer = .me }
+                if mine.contains(key) { signer = .me }
                 else if let callsign = row.string(21) { signer = row.int(22) == 1 ? .revoked(callsign) : .contact(callsign) }
                 else { signer = .unknown }
             }
@@ -361,6 +364,10 @@ final class Store {
         }
         return changed
     }
+
+    func rememberMyKey(_ publicKey: Data) throws { try run("INSERT OR IGNORE INTO my_keys VALUES(?)", [publicKey]) }
+
+    func myKeys() throws -> [Data] { try rows("SELECT public_key FROM my_keys") { $0.data(0) ?? Data() } }
 
     func contacts() throws -> [ContactEntry] {
         try rows("SELECT public_key, callsign, revoked FROM contacts ORDER BY revoked, callsign") {

@@ -26,6 +26,9 @@ struct OutgoingRow: View {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
                 buttons(stale: stale)
+                if item.kind == .report, let signature = model.signature(of: item), signature.state != .sent {
+                    SignatureStatus(report: item, signature: signature)
+                }
             }
         }
         .confirmationDialog(question, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
@@ -83,6 +86,33 @@ struct OutgoingRow: View {
         case .uncertain: "questionmark.circle"
         case .failed: "xmark.circle"
         case .dismissed: "questionmark.circle"
+        }
+    }
+}
+
+/// The second message of a signed report. Without it, others see the report as unsigned.
+struct SignatureStatus: View {
+    @Environment(AppModel.self) private var model
+    var report: Outgoing
+    var signature: Outgoing
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            // While the report itself hasn't gone, its own buttons look after both.
+            let reportGone = report.state == .sent
+            let stuck = reportGone && (signature.state == .failed || signature.state == .uncertain || signature.isStale(at: context.date))
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Signature: \(signature.state == .waiting && stuck ? "not sent" : signature.state.label.lowercased())",
+                      systemImage: "signature")
+                    .font(.caption).foregroundStyle(.secondary)
+                if reportGone && signature.state != .sending && signature.state != .sent {
+                    HStack(spacing: 20) {
+                        if stuck { Button("Send signature") { try? model.retry(signature, publicConfirmed: report.publicOK) } }
+                        Button("Leave unsigned") { model.skipSignature(of: report) }
+                    }
+                    .font(.subheadline).buttonStyle(.borderless)
+                }
+            }
         }
     }
 }

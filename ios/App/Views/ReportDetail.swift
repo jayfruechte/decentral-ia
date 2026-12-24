@@ -29,6 +29,10 @@ struct ReportDetail: View {
                 if !report.note.isEmpty, report.verdict == .verified { LabeledContent("Your note", value: report.note) }
                 if let delivery = report.delivery { LabeledContent("Delivery", value: delivery.label) }
                 LabeledContent("Source", value: report.sourceLabel)
+                if let signature = model.signature(of: report), signature.state != .sent,
+                   let item = model.outgoing.first(where: { $0.id == signature.parent }) {
+                    SignatureStatus(report: item, signature: signature)
+                }
                 if let signer = report.signerLabel { LabeledContent("Signed by", value: signer) }
                 if let key = report.signerKey {
                     Text("Key \(DIA1.hex(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)

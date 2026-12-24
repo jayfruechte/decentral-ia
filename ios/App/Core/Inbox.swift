@@ -80,10 +80,13 @@ final class Inbox {
                                  observedAt: item.createdAt, source: .unsigned, placement: place,
                                  saidHere: false, placeNote: note))
         }
-        // The radio doesn't play our own signature back either.
-        if let companion = try store.outgoing().first(where: { $0.parent == item.id })?.data {
-            try store.save(proof: companion, from: node, channel: item.channel)
-        }
+        try store.matchProofs(from: node, channel: item.channel)
+    }
+
+    /// Marks this phone's report as signed, once its signature has reached the radio and not before.
+    func keepSignature(_ item: Outgoing, from node: UInt32) throws {
+        guard item.state == .sent, let companion = item.data else { return }
+        try store.save(proof: companion, from: node, channel: item.channel)
         try store.matchProofs(from: node, channel: item.channel)
     }
 
