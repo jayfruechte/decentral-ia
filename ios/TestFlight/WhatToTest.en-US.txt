@@ -1,10 +1,12 @@
-Build 2 of Decentral IA can send as well as receive. No radio needed for this test.
+Build 3 of Decentral IA adds signing, contacts, filters, chat location and private map notes. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
-3. Tap Report on the map. Try your position, a point on the map, and no location. Allow location access.
-4. Send a chat message from the Chat tab and one from the desktop app.
-5. Open a report: verify it, decline it, restore it from the Archive, and move its pin.
-6. Stop the test mesh, send a report, then start it again. It should wait, then go.
+3. Radio tab, Signing and contacts: create your identity. Scan the desktop app's contact code with the camera.
+4. Send a signed report from each side and open it on the other.
+5. Chat tab: add your location to one message, then turn "always" on and off.
+6. Filters button on the map: hide a category, try "Only signed by me and my contacts", then check History in Reports.
+7. Press and hold the map to add a note. Edit it, then delete it.
+8. Stop the test mesh, send a signed report, then start it again with the desktop connected first.
 
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.
