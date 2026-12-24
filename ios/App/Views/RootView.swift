@@ -47,7 +47,7 @@ struct MapScreen: View {
 
     var body: some View {
         @Bindable var model = model
-        OfflineMap(reports: model.onMap, selected: $model.selected)
+        OfflineMap(reports: model.onMap, selected: $model.selected, notes: model.notes) { model.editingNote = $0 }
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
                 Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
@@ -67,6 +67,7 @@ struct MapScreen: View {
                 .padding(.top, 58).padding(.trailing, 12)
             }
             .sheet(isPresented: $filtering) { FilterScreen() }
+            .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .overlay(alignment: .bottomLeading) { MapCredit() }
             .overlay(alignment: .bottomTrailing) {
                 Button("Report", systemImage: "plus") { composing = true }
@@ -109,6 +110,7 @@ struct ReportsScreen: View {
     @State private var opened: Report?
     @State private var composing = false
     @State private var filtering = false
+    @State private var editing: MapNote?
 
     /// Ours that aren't on the list below yet, or need something from the person.
     private var unsent: [Outgoing] {
@@ -149,6 +151,13 @@ struct ReportsScreen: View {
                         }
                     }
                 }
+                if !model.notes.isEmpty {
+                    Section("Your notes") {
+                        ForEach(model.notes) { note in
+                            Button { editing = note } label: { Label(note.text, systemImage: "note.text") }
+                        }
+                    }
+                }
                 if !model.history.isEmpty || !model.archived.isEmpty {
                     Section {
                         if !model.history.isEmpty {
@@ -162,7 +171,7 @@ struct ReportsScreen: View {
             }
             .buttonStyle(.plain)
             .overlay {
-                if model.reports.isEmpty, unsent.isEmpty, model.problem == nil {
+                if model.reports.isEmpty, unsent.isEmpty, model.notes.isEmpty, model.problem == nil {
                     ContentUnavailableView("No reports yet", systemImage: "tray",
                                            description: Text("Reports appear here when your radio hears one, such as “#FIRE 6th & University”."))
                 }
@@ -179,6 +188,7 @@ struct ReportsScreen: View {
             }
             .sheet(isPresented: $composing) { ComposeReport() }
             .sheet(isPresented: $filtering) { FilterScreen() }
+            .sheet(item: $editing) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
         }
     }

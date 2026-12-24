@@ -16,6 +16,9 @@ final class AppModel {
     private(set) var chat: [HeardMessage] = []
     private(set) var outgoing: [Outgoing] = []
     private(set) var contacts: [ContactEntry] = []
+    private(set) var notes: [MapNote] = []
+    /// A note being written or looked at.
+    var editingNote: MapNote?
     private(set) var identity: Identity?
     /// The key is there but couldn't be read just now. Nothing may replace it meanwhile.
     private(set) var identityUnreadable = false
@@ -168,6 +171,13 @@ final class AppModel {
 
     func pin(_ report: Report, at place: Coordinate?) {
         perform("The pin couldn't be saved") { try store?.pin(report, at: place) }
+    }
+
+    func save(_ note: MapNote) {
+        perform("The note couldn't be saved") { try store?.save(note) }
+    }
+    func delete(_ note: MapNote) {
+        perform("The note couldn't be deleted") { try store?.delete(note) }
     }
 
     // MARK: Sending
@@ -390,6 +400,7 @@ final class AppModel {
         outgoing = try store.outgoing()
         now = Date()
         contacts = try store.contacts()
+        notes = try store.notes()
         chat = try channel.map { try store.chat(channel: $0.title) } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
     }

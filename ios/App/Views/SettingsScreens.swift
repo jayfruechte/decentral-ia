@@ -56,3 +56,39 @@ struct LimitsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 }
+
+struct NoteEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State var note: MapNote
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Note", text: $note.text, axis: .vertical).lineLimit(2...6)
+                } footer: {
+                    Text(String(format: "%.5f, %.5f. Only on this phone: notes are never sent.", note.place.latitude, note.place.longitude))
+                }
+                if note.id != 0 {
+                    Button("Delete note", role: .destructive) {
+                        model.delete(note)
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle(note.id == 0 ? "New note" : "Your note")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        model.save(note)
+                        dismiss()
+                    }
+                    .disabled(note.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
