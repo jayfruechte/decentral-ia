@@ -121,6 +121,14 @@ struct ChatScreen: View {
         .onAppear { if located { location.start() } }
     }
 
+    /// Chat has no map to pick a point on, so it says what can be done here.
+    private var locationProblem: String {
+        if location.authorization == .denied || location.authorization == .restricted || location.isApproximate {
+            return "Precise location is off for this app. Turn it on in Settings, or don't add your location."
+        }
+        return "Waiting for a good position…"
+    }
+
     private var channelName: String { model.channel?.title ?? "" }
     private var always: Bool { model.locatedChannels.contains(channelName) }
     private var located: Bool { once || always }
@@ -132,7 +140,7 @@ struct ChatScreen: View {
     }
 
     private func status(at now: Date) -> String {
-        if located, location.fix(at: now) == nil { return location.problem }
+        if located, location.fix(at: now) == nil { return locationProblem }
         let what = !located ? "No location is attached." : always ? "Your location goes with every message here." : "Your location goes with this message."
         return Compose.oneLine(draft).isEmpty ? what : "\(what) \(length) of \(Compose.maxBytes) bytes"
     }
@@ -155,7 +163,7 @@ struct ChatScreen: View {
     private func send(publicConfirmed: Bool = false) {
         // Never send without the position when the person asked for it to be there.
         let place = located ? location.fix() : nil
-        if located, place == nil { return error = location.problem }
+        if located, place == nil { return error = locationProblem }
         do {
             try model.sendChat(draft, at: place, publicConfirmed: publicConfirmed)
             draft = ""

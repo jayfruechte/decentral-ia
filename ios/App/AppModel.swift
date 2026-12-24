@@ -398,6 +398,7 @@ final class AppModel {
         guard let store else { return }
         reports = try store.reports()
         outgoing = try store.outgoing()
+        now = Date()
         contacts = try store.contacts()
         notes = try store.notes()
         chat = try channel.map { try store.chat(channel: $0.title) } ?? []

@@ -15,9 +15,9 @@ struct FilterScreen: View {
                         Text("1 day").tag(24)
                         Text("3 days").tag(72)
                     }
-                    Toggle("Only signed reports", isOn: $model.filter.signedOnly)
+                    Toggle("Only from me and my contacts", isOn: $model.filter.signedOnly)
                 } footer: {
-                    Text("Nothing is deleted. Anything left out is listed under History in Reports. Distress messages are always shown.")
+                    Text("Contacts' reports count when signed. Nothing is deleted. Anything left out is listed under History in Reports. Distress messages are always shown.")
                 }
                 Section("Categories") {
                     ForEach(Category.allCases.filter { $0 != .sos }, id: \.self) { category in

@@ -15,7 +15,12 @@ struct ReportFilter: Equatable {
         if report.category == .sos { return true }
         if keepHours > 0, now.timeIntervalSince(report.observedAt) > Double(keepHours) * 3600 { return false }
         if hidden.contains(report.category) { return false }
-        return !signedOnly || report.signerKey != nil
+        // Anyone can make a key, so only your own and your contacts' signatures count. A revoked one doesn't.
+        if !signedOnly { return true }
+        switch report.signer {
+        case .me, .contact: return true
+        case .unknown, .revoked, nil: return false
+        }
     }
 
     static func load(_ defaults: UserDefaults = .standard) -> ReportFilter {

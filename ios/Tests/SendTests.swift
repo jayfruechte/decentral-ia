@@ -332,9 +332,10 @@ final class NoteTests: XCTestCase {
 }
 
 final class FilterTests: XCTestCase {
-    private func report(_ tag: String, hoursAgo: Double = 0, signed: Bool = false) -> Report {
+    private func report(_ tag: String, hoursAgo: Double = 0, signer: Signer? = nil) -> Report {
         Report(from: 1, packet: 1, tag: tag, details: "", text: "", observedAt: now.addingTimeInterval(-hoursAgo * 3600),
-               source: .unsigned, placement: .needsReview(""), saidHere: false, signerKey: signed ? Data([1]) : nil)
+               source: .unsigned, placement: .needsReview(""), saidHere: false, signerKey: signer == nil ? nil : Data([1]),
+               signer: signer)
     }
 
     func testExpiryCategoryAndSigned() {
@@ -347,8 +348,10 @@ final class FilterTests: XCTestCase {
         filter.hidden = [.road]
         XCTAssertFalse(filter.shows(report("ROAD"), at: now))
         filter.signedOnly = true
-        XCTAssertFalse(filter.shows(report("FIRE"), at: now))
-        XCTAssertTrue(filter.shows(report("FIRE", signed: true), at: now))
+        for signer in [nil, .unknown, .revoked("x")] as [Signer?] {
+            XCTAssertFalse(filter.shows(report("FIRE", signer: signer), at: now))
+        }
+        for signer in [.me, .contact("x")] as [Signer] { XCTAssertTrue(filter.shows(report("FIRE", signer: signer), at: now)) }
     }
 
     func testDistressIsNeverHidden() {
