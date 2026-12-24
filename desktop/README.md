@@ -1,0 +1,103 @@
+# Decentral IA desktop preview
+
+This is the independent desktop workstream. It interoperates with the iPhone preview through readable channel messages. See [the compatibility checks](INTEROP.md). A Python process serves a bundled React and MapLibre dashboard on loopback, opened in a native window on Windows and macOS or the default browser on Linux. No external map requests are needed. Desktop UI state refreshes every 2.5 seconds.
+
+## Run a packaged preview
+
+Open [Desktop previews on GitHub Actions](https://github.com/jayfruechte/decentral-ia/actions/workflows/desktop.yml?query=branch%3Adesktop%2Fstation), choose a successful run from `desktop/station` and download the artifact for your OS while signed in. Artifacts expire after 14 days. Extract the outer GitHub ZIP first. These are unsigned development builds. Only run an archive from a commit you trust.
+
+**Windows x64** — Extract `Decentral-IA-Windows-x64.zip` into a short path. Keep the whole directory together, including `_internal`. Use the Microsoft Edge WebView2 Runtime. In PowerShell from the extracted directory, try the isolated demo first.
+
+```powershell
+& '.\Decentral IA.exe' --demo
+```
+
+Double-click the executable for a persistent local workspace. Exit by closing the window. To connect a radio, replace `python run.py` in the examples below with `& '.\Decentral IA.exe'`.
+
+**Linux x64** — The package targets Ubuntu 24.04 with a desktop session and a WebGL 2 browser. Extract the tarball with permissions intact, then run from a terminal.
+
+```sh
+tar -xzf Decentral-IA-Linux-x64.tar.gz
+cd 'Decentral IA'
+./'Decentral IA' --demo
+```
+
+The service opens the system browser. If no tab appears, open the printed loopback URL. Keep the terminal open and press Ctrl+C there to stop the station. Closing a tab alone leaves it running. For a physical radio, try `./'Decentral IA' --radio usb:/dev/ttyACM0 --channel 1` after confirming your serial device path and user permissions. Bluetooth requires a working BlueZ service and adapter.
+
+## Run from source
+
+Use Python 3.12 and Node 24. Run these commands in `desktop/`. On Windows create the environment with `py -3.12 -m venv .venv` and activate with `.venv\Scripts\Activate.ps1`. Linux uses the browser without a Python GTK dependency.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+npm --prefix web ci
+npm --prefix web run build
+python run.py --demo
+```
+
+The drill runs entirely in memory and cannot open a radio. Restart it to reset. Launch without arguments for an empty persistent local workspace. Use `--browser --port 8168` to open http://127.0.0.1:8168 manually. The API is local and unauthenticated. Use on a trusted single-user machine only. Do not expose it to the LAN. SQLite files in `~/.decentral-ia/` contain unencrypted reports and chat.
+
+## Try the workflow
+
+1. Select New report, click a point on the map, enter a short description and save. Select the report to verify, decline or move the pin. Restore declined reports from Archive.
+2. Try `6th Ave & University Ave`. The local index resolves the downtown intersection. For `6th & University`, both apps select the only crossing within 10 km of central Des Moines and note the alternative. Multiple nearby matches stay in Review. HERE without reliable location evidence also needs review.
+3. In Chat, ordinary text stays in chat. Structured commands such as `#ROAD 41.60080,-93.62576 | Drill` become reports. The composer resolves recognized intersections to latitude, longitude before transmission. Leave location blank to send NOLOC. Unresolved locations can be saved locally. Use New report for signing. Chat sends unsigned text. Incoming Radio-signed labels reflect the connected radio’s signature flag and never change the owner’s review decision. It does not implement synchronization, collaborative layers or emergency response. It cannot summon help.
+
+## Try an iPhone on trusted Wi-Fi without radios
+
+Start the station with `--phone-drill` on a trusted network. This explicitly opens an unencrypted simulator on the selected private IPv4 address, TCP 4403. Anyone who can reach it can read and inject traffic. Use fictional messages and disposable contacts only. The dashboard stays on loopback. No Bluetooth pairing is involved. Bluetooth mode requires a radio.
+
+- macOS – `open -n "Decentral IA.app" --args --phone-drill`
+- Windows PowerShell – `& '.\Decentral IA.exe' --phone-drill`
+- Linux – `./'Decentral IA' --phone-drill`
+- From source – `python run.py --phone-drill`
+
+If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv4 address after the flag. On iPhone, allow Local Network access and open Radio → Wi-Fi. Enter the address shown in the desktop footer, tap Connect and select Test Mesh on channel 1. Keep the app open. The peer count shows connected remote clients. A connection does not guarantee receipt.
+
+In New report choose Info, click a map point, enter “Wi-Fi drill only”, check Queue for radio and send. Check the phone for the same point. Older iPhone builds can read the text but may show the trailing ID and label it Unsigned. Disconnect the phone and exit the desktop station to stop hosting. The desktop drill database disappears on exit. The phone may retain received messages.
+
+## Signing and QR contacts
+
+Open Contacts, choose a callsign and a unique passphrase of at least 12 characters. In a persistent workspace the desktop saves a passphrase-encrypted Ed25519 private key in SQLite. Contacts and reports remain readable on disk. The key starts locked after restart. Losing the passphrase means losing signing access. Identities and contacts are local to the workspace, including its radio and channel. Demo and test modes use temporary identities.
+
+Exchange the public QR image or contact text. Choose a photo or paste the text in Contacts. Compare the full public key directly with the person before confirming. Revoke a lost key locally and confirm a replacement separately. Revocation does not change the channel key or recall received traffic.
+
+While unlocked, New report signs automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Review the [draft and Swift handoff](https://github.com/jayfruechte/decentral-ia/pull/3) before relying on cross-client signing.
+
+## Private radio testing
+
+Only use a dedicated private test channel and clearly identify drills. Choose one configured interface and channel index. Examples follow. Replace the example address with the radio's actual address.
+
+```sh
+python run.py --radio usb:/dev/cu.usbmodem123 --channel 1
+python run.py --radio usb:COM5 --channel 1
+python run.py --radio ble:DEVICE_ADDRESS --channel 1
+python run.py --radio tcp:192.168.1.20 --channel 1
+```
+
+The adapter requires an enabled channel with a nonzero 16- or 32-byte key. This check alone cannot establish secrecy. Everyone with that key can read the channel. Use a trusted LAN for TCP. Changing a bound channel name or key blocks reuse of the queue. Start with a new `--workspace NAME` after rotation. No device credentials are stored in this repository.
+
+By default saving is local. Check **Queue for radio** explicitly to allow transmission. The worker sends report text before companion signatures, then chat with a 10-second gap between normal handoffs. The outbox asks for confirmation after 15 minutes or an uncertain send. Handoff does not prove delivery. Pending items survive restart in the same workspace. Run one instance per workspace. Do not change a radio's channel settings while connected.
+
+Hardware acceptance remains open. With firmware 2.7.26 test each transport, lost connection and reconnection, disabled channel, inbound and outbound Unicode, duplicates and wrong-channel isolation on separate radios. Do not treat node numbers as identities.
+
+## Tests and packaging
+
+```sh
+python -m pip install pytest httpx playwright pyinstaller
+python -m pytest -q
+python -m playwright install chromium
+# In another terminal run a fresh demo with --browser --port 8168
+python tests/ui.py http://127.0.0.1:8168
+python scripts/package.py
+```
+
+Build on each target OS. PyInstaller emits a local app bundle on macOS and a directory with an executable on Windows or Linux. The Mac build is ad hoc signed for local development only. The Windows ZIP and Linux tarball are in `dist/`. The packaging test runs the demo from an extracted archive, exercises the map and review UI in Chromium, checks the Windows WebView2 window on Windows, and exchanges two reports through the iPhone team's simulated mesh. To repeat it from a clean build, run `python tests/packaged.py ../tools/testmesh/testmesh.py` with the path adjusted to the iPhone checkout. Reserve loopback port 4403 for the simulator. These tests do not exercise real USB or Bluetooth devices.
+
+## Map data and licensing
+
+The bundled street map and intersection index are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Source is the [Geofabrik Iowa extract](https://download.geofabrik.de/north-america/us/iowa.html), replication date 2026-12-23. Rebuild with `python -m pip install osmium==4.4.0` and `python -m scripts.build_map data/iowa.osm.pbf` after placing an Iowa PBF there. The script selects road and landscape features in the metro area. It omits some complex geometries, approximates river widths and is unsuitable for navigation.
+
+Desktop code is GPL-3.0. See [LICENSE](LICENSE). The web client uses MapLibre GL JS, React, Lucide and Inter. The runtime uses FastAPI, Uvicorn, pywebview and the Meshtastic Python library. Review all third-party licenses before redistribution. Meshtastic® is a registered trademark of Meshtastic LLC. This project is not affiliated with or endorsed by Meshtastic.

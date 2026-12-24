@@ -1,0 +1,70 @@
+import sys
+import tempfile
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        executable_path=__import__("os").getenv("BROWSER_PATH"),
+        args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+    )
+    page = browser.new_page(viewport={"width": 1260, "height": 800})
+    page.on("pageerror", lambda e: print(str(e)[:300]))
+    page.on(
+        "console",
+        lambda m: print(m.text[:220]) if m.type in ("error", "warning") else None,
+    )
+    page.set_default_timeout(20000)
+    page.goto(sys.argv[1])
+    page.locator('canvas[data-ready="true"]').wait_for()
+    page.locator(".pin").first.wait_for()
+    page.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-ui.png")
+    assert not page.locator(".maperror").count()
+    page.get_by_text("Smoke reported near intersection").click()
+    page.get_by_text("Verify", exact=True).click()
+    page.get_by_placeholder("Search reports").wait_for()
+    page.get_by_role("button", name="Review").click()
+    page.get_by_text("Tree across sidewalk", exact=False).click()
+    page.get_by_text("Set location on map").click()
+    with page.expect_response("**/api/entries/*") as placed:
+        page.mouse.click(730, 320)
+    assert placed.value.ok
+    page.get_by_role("button", name="New report").click()
+    page.get_by_placeholder("6th Ave & University Ave").fill("6th & University")
+    page.get_by_text("#FIRE 41.60080,-93.62576", exact=True).wait_for()
+    page.get_by_text("Only match within 10 km", exact=False).wait_for()
+    page.mouse.click(760, 450)
+    page.get_by_placeholder("What did you observe?").fill("UI drill")
+    report = page.locator("button.item").filter(has_text="UI drill")
+    page.get_by_text("Add to drill").click()
+    report.get_by_text("Pending", exact=True).wait_for()
+    report.click()
+    page.get_by_text("Decline", exact=True).click()
+    report.get_by_text("Declined", exact=True).wait_for()
+    report.click()
+    page.get_by_text("Restore", exact=True).click()
+    report.get_by_text("Pending", exact=True).wait_for()
+    import base64
+    import secrets
+
+    page.get_by_role("button", name="Contacts", exact=True).click()
+    page.get_by_placeholder("Callsign").fill("Demo")
+    page.get_by_placeholder("Passphrase", exact=False).fill(secrets.token_hex(16))
+    page.get_by_role("button", name="Create identity").click()
+    img = page.get_by_alt_text("Your signed contact QR")
+    img.wait_for()
+    png = base64.b64decode(img.get_attribute("src").split(",")[1])
+    page.get_by_label("Contact QR image").set_input_files(
+        {"name": "test.png", "mimeType": "image/png", "buffer": png}
+    )
+    page.get_by_text("Demo · Valid signature").wait_for()
+    page.get_by_role("button", name="Close contacts").click()
+    page.get_by_role("button", name="New report").click()
+    page.get_by_placeholder("What did you observe?").fill("Signed drill")
+    page.get_by_text("Add to drill").click()
+    page.locator("button.item").filter(has_text="Signed drill").get_by_text(
+        "App-signed", exact=False
+    ).wait_for()
+    print("UI drill passed")
+    browser.close()

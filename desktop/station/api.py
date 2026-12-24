@@ -1,0 +1,173 @@
+import mimetypes
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .protocol import ROOT, interpret
+from .radio import Radio
+from .store import Store
+
+# Windows may register JavaScript as text/plain, breaking module loading.
+for suffix in (".js", ".mjs"):
+    mimetypes.add_type("text/javascript", suffix)
+mimetypes.add_type("text/css", ".css")
+
+SAMPLES = [
+    "#WEATHER 41.6102,-93.6475 | Strong winds near Drake",
+    "#POWER 41.5815,-93.6515 | Streetlights out",
+    "#WATER 41.5902,-93.6055 | Water main repair",
+    "#ROAD 41.5845,-93.6155 | Lane closed by the bridge",
+    "#HAZARD University Ave | Tree across sidewalk",
+    "#FIRE 6th Ave & University Ave | Smoke reported near intersection",
+    "Drill channel open. All reports are simulated.",
+]
+
+
+class Message(BaseModel):
+    text: str
+    transmit: bool = False
+    signed: bool = False
+
+
+class ContactAction(BaseModel):
+    action: str
+    name: str = ""
+    password: str = ""
+    pk: str = ""
+    code: str = ""
+
+
+class Change(BaseModel):
+    action: str
+    lon: float | None = None
+    lat: float | None = None
+
+
+def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None):
+    if test_mesh:
+        if demo or uri:
+            raise ValueError("Test mesh requires an isolated workspace")
+        path, uri, channel = (
+            ":memory:",
+            "tcp:" + (drill.host if drill else "127.0.0.1"),
+            1,
+        )
+    store = Store(":memory:" if demo else path)
+    if demo:
+        if uri:
+            raise ValueError("Demo cannot transmit")
+        for i, text in enumerate(SAMPLES):
+            rid = store.add(text, "Drill", now=time.time() - (len(SAMPLES) - i) * 95)
+            if i in (0, 2):
+                store.update(rid, "Verified")
+    radio = Radio(store, uri, channel, test_mesh)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        radio.start()
+        yield
+        radio.stop.set()
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        host = request.headers.get("host", "")
+        if host.split(":")[0] not in ("localhost", "127.0.0.1") or (
+            request.method != "GET"
+            and (
+                request.headers.get("x-decentral") != "1"
+                or request.headers.get("origin", "http://" + host) != "http://" + host
+            )
+        ):
+            return JSONResponse({"detail": "Local access only"}, 403)
+        response = await call_next(request)
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; frame-ancestors 'none'"
+        )
+        return response
+
+    @app.get("/api/map")
+    def basemap():
+        return FileResponse(
+            ROOT / "data/metro.json.gz",
+            media_type="application/json",
+            headers={"Content-Encoding": "gzip"},
+        )
+
+    @app.get("/api/state")
+    def state():
+        return {
+            "entries": store.entries(),
+            "status": radio.status,
+            "channel": channel,
+            "demo": demo,
+            "radio": bool(uri),
+            "testMesh": test_mesh,
+            "phone": f"{drill.host} · {drill.count()} peers" if drill else "",
+        }
+
+    @app.post("/api/contacts")
+    def contacts(m: ContactAction):
+        with store.lock, store.db:
+            try:
+                return store.contacts.act(**m.model_dump())
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/resolve")
+    def resolve(m: Message):
+        place = m.text.strip()
+        if not place or len(place.encode()) > 233:
+            raise HTTPException(400, "Enter a location within the message budget.")
+        reading = interpret("#INFO " + place)
+        if reading.lon is None or reading.detail:
+            return {
+                "point": None,
+                "note": "Select a map point or enter an unambiguous intersection.",
+            }
+        return {"point": f"{reading.lat:.5f},{reading.lon:.5f}", "note": reading.note}
+
+    @app.post("/api/messages")
+    def message(m: Message):
+        if m.transmit and not uri:
+            raise HTTPException(400, "No radio configured")
+        if len(m.text.encode()) > 165:
+            raise HTTPException(400, "Limit is 165 encoded bytes")
+        reading = interpret(m.text)
+        if (
+            m.transmit
+            and reading.kind != "CHAT"
+            and reading.location != "NOLOC"
+            and (
+                reading.lon is None
+                or "&" in reading.location
+                or reading.location == "HERE"
+            )
+        ):
+            raise HTTPException(400, "Send coordinates or NOLOC for radio reports.")
+        if reading.kind == "SOS":
+            raise HTTPException(400, "SOS is unavailable. This app cannot summon help.")
+        try:
+            return store.add(
+                m.text, "You", signed=m.signed, delivery="Queued" if m.transmit else ""
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.post("/api/entries/{rid}")
+    def change(rid: int, m: Change):
+        try:
+            store.update(rid, m.action, m.lon, m.lat)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return True
+
+    app.mount("/", StaticFiles(directory=ROOT / "web/dist", html=True, check_dir=False))
+    return app

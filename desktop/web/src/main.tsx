@@ -1,0 +1,608 @@
+import { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Radio,
+  Plus,
+  Search,
+  MessagesSquare,
+  Inbox,
+  MapPin,
+  Check,
+  X,
+  ChevronLeft,
+  LocateFixed,
+  Send,
+  Archive,
+  Undo2,
+  ArrowUpRight,
+  RadioTower,
+} from "lucide-react";
+import "@fontsource-variable/inter/index.css";
+import { api, category, clock, types, type Entry, type State } from "./model";
+import { Contacts, displayKey } from "./Contacts";
+import { Atlas } from "./Atlas";
+import { shows, useFilters } from "./filters";
+import { FilterPanel } from "./FilterPanel";
+import "./style.css";
+
+function App() {
+  const [signing, sign] = useState(false);
+  const [data, set] = useState<State>({
+    entries: [],
+    status: "Starting",
+    demo: false,
+    testMesh: false,
+    radio: false,
+    channel: 0,
+  });
+  const [tab, show] = useState("Reports"),
+    [filter, narrow] = useState("All"),
+    [search, find] = useState(""),
+    [id, select] = useState<number>();
+  const [kind, tag] = useState("FIRE"),
+    [place, locate] = useState(""),
+    [note, write] = useState(""),
+    [chat, say] = useState(""),
+    [chatPlace, locateChat] = useState("");
+  const [error, warn] = useState(""),
+    [busy, hold] = useState(false),
+    [placing, mark] = useState(false),
+    [transmit, send] = useState(false);
+  const refresh = () => api("state").then(set);
+  useEffect(() => {
+    const poll = () => refresh().catch(() => warn("Station disconnected."));
+    poll();
+    const t = setInterval(poll, 2500);
+    return () => clearInterval(t);
+  }, []);
+  const entries = data.entries,
+    selected = entries.find((e) => e.id === id);
+  const [filters, filterBy] = useFilters();
+  const current = entries.filter(
+    (e) => e.kind !== "CHAT" && e.status !== "Declined",
+  );
+  const reports = current.filter((e) => shows(e, filters));
+  const history = current.filter((e) => !shows(e, filters));
+  const queue = reports.filter((e) => e.lon === null);
+  const outbox = entries.filter(
+    (e) => e.delivery && !["Canceled", "Handed to radio"].includes(e.delivery),
+  );
+  const list = (
+    tab === "Archive"
+      ? entries.filter((e) => e.status === "Declined")
+      : tab === "Chat"
+        ? entries.filter((e) => e.kind === "CHAT")
+        : tab === "Outbox"
+          ? outbox
+          : tab === "Review"
+            ? queue
+            : filter === "History"
+              ? history
+              : reports
+  )
+    .filter(
+      (e) =>
+        tab !== "Reports" ||
+        filter === "All" ||
+        filter === "History" ||
+        e.status === filter,
+    )
+    .filter((e) => e.body.toLowerCase().includes(search.toLowerCase()));
+  const navigation = useRef(0);
+  const change = (t: string) => {
+    navigation.current++;
+    select(undefined);
+    show(t);
+    narrow("All");
+    find("");
+    mark(false);
+    warn("");
+    send(false);
+  };
+  const pick = (r: Entry) => {
+    change(r.status === "Declined" ? "Archive" : "Reports");
+    select(r.id);
+  };
+  const request = async (path: string, payload: object, done: () => void) => {
+    if (busy) return;
+    hold(true);
+    warn("");
+    try {
+      await api(path, payload);
+      await refresh();
+      done();
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      hold(false);
+    }
+  };
+  const update = (r: Entry, action: string, point = {}) => {
+    const start = navigation.current;
+    return request("entries/" + r.id, { action, ...point }, () => {
+      // A late place/verify response must not dismiss a newly opened composer.
+      if (start === navigation.current)
+        change(action === "Declined" ? "Archive" : "Reports");
+    });
+  };
+  const compose = tab === "New";
+  const where = compose ? place : tab === "Chat" ? chatPlace : "";
+  const [resolved, resolve] = useState<{
+    input: string;
+    point: string | null;
+    note: string;
+  }>();
+  useEffect(() => {
+    if (!where.trim()) {
+      resolve(undefined);
+      return;
+    }
+    let ignore = false;
+    const t = setTimeout(
+      () =>
+        api("resolve", { text: where })
+          .then((r) => {
+            if (!ignore) resolve({ ...r, input: where });
+          })
+          .catch((e) => {
+            if (!ignore) warn(String(e));
+          }),
+      120,
+    );
+    return () => {
+      ignore = true;
+      clearTimeout(t);
+    };
+  }, [where]);
+  const match = resolved?.input === where ? resolved : undefined;
+  const unresolved = !!where.trim() && !match?.point;
+  const text = compose
+    ? "#" +
+      kind +
+      " " +
+      (match?.point || place.trim() || "NOLOC") +
+      (note.trim() ? " | " + note.trim() : "")
+    : chat.trim() && match?.point
+      ? chat.trim() + " @ " + match.point
+      : chat.trim();
+  const signed = compose && signing;
+  const size = new TextEncoder().encode(text).length + (signed ? 38 : 0);
+  const submit = () =>
+    request("messages", { text, transmit, signed }, () => {
+      if (compose) {
+        write("");
+        locate("");
+      } else {
+        say("");
+        locateChat("");
+      }
+      change(compose ? "Reports" : "Chat");
+    });
+  const point = (lon: number, lat: number) => {
+    if (Math.abs(lon + 93.635) > 0.255 || Math.abs(lat - 41.62) > 0.16) {
+      if (placing || compose) warn("Select a point within the Des Moines map.");
+      return;
+    }
+    if (compose) {
+      locate(lat.toFixed(5) + "," + lon.toFixed(5));
+      warn("");
+    } else if (placing && selected) update(selected, "Place", { lon, lat });
+  };
+  const controls = (
+    <>
+      <div className="row">
+        <span>{size} / 165 bytes</span>
+        {data.radio && (
+          <label>
+            <input
+              type="checkbox"
+              checked={transmit}
+              onChange={(e) => send(e.target.checked)}
+            />{" "}
+            Queue for radio
+          </label>
+        )}
+      </div>
+      <button
+        className="primary wide"
+        disabled={
+          busy ||
+          !text ||
+          size > 165 ||
+          !!((transmit || signed || tab === "Chat") && unresolved) ||
+          (tab === "Chat" && !!chatPlace.trim() && chat.trim().startsWith("#"))
+        }
+        onClick={submit}
+      >
+        <Send size={16} />
+        {transmit
+          ? "Queue for channel " + data.channel
+          : data.demo
+            ? "Add to drill"
+            : compose
+              ? "Save locally"
+              : "Save local message"}
+      </button>
+    </>
+  );
+  return (
+    <>
+      <header>
+        <div className="brand">
+          <RadioTower size={24} />
+          Decentral <b>IA</b>
+        </div>
+        <span className="station">Desktop station</span>
+        <div className="grow" />
+        {data.testMesh && (
+          <strong className="drill">TEST MESH · UNENCRYPTED</strong>
+        )}
+        {data.demo && <strong className="drill">DRILL · SIMULATED</strong>}
+        <Contacts temporary={data.demo || data.testMesh} onChange={sign} />
+        <span className="connection">
+          <Radio size={17} />
+          {data.status}
+          {data.radio ? " · CH " + data.channel : ""}
+        </span>
+        <button className="primary" onClick={() => change("New")}>
+          <Plus size={17} />
+          New report
+        </button>
+      </header>
+      <section>
+        <aside>
+          <nav>
+            {(
+              [
+                ["Reports", Inbox],
+                ["Review", LocateFixed],
+                ["Chat", MessagesSquare],
+                ["Archive", Archive],
+                ["Outbox", Send],
+              ] as const
+            ).map(([t, I]) => (
+              <button
+                key={t}
+                title={t}
+                aria-label={t}
+                className={tab === t ? "chosen" : ""}
+                onClick={() => change(t)}
+              >
+                <I size={17} />
+                {t === "Archive" || t === "Outbox" ? "" : t}
+                {t === "Review" && queue.length > 0 && (
+                  <small>{queue.length}</small>
+                )}
+                {t === "Outbox" && outbox.length > 0 && (
+                  <small>{outbox.length}</small>
+                )}
+              </button>
+            ))}
+          </nav>
+          {error && (
+            <div className="warning" role="alert">
+              {error}
+              <button onClick={() => warn("")}>
+                <X size={15} />
+              </button>
+            </div>
+          )}
+          {compose ? (
+            <div className="form">
+              <button onClick={() => change("Reports")}>
+                <ChevronLeft size={16} />
+                Back
+              </button>
+              <h2>New report</h2>
+              <label>
+                Category
+                <select value={kind} onChange={(e) => tag(e.target.value)}>
+                  {Object.keys(types)
+                    .filter((k) => k !== "SOS")
+                    .map((k) => (
+                      <option value={k} key={k}>
+                        {types[k].label}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Location
+                <input
+                  value={place}
+                  onChange={(e) => locate(e.target.value)}
+                  placeholder="6th Ave & University Ave"
+                />
+              </label>
+              <p>
+                Click the map to place a pin, enter an intersection or leave
+                blank for review.
+              </p>
+              <label>
+                Description
+                <textarea
+                  value={note}
+                  onChange={(e) => write(e.target.value)}
+                  placeholder="What did you observe?"
+                />
+              </label>
+              {match?.note && <p className="warning">{match.note}</p>}
+              <div className="preview">{text}</div>
+              <p>
+                {signed
+                  ? "Signing on · includes 38 bytes for the report ID."
+                  : "Unsigned · unlock signing in Contacts."}
+              </p>
+              {controls}
+            </div>
+          ) : selected ? (
+            <div className="form">
+              <button onClick={() => change(tab)}>
+                <ChevronLeft size={16} />
+                Back to {tab.toLowerCase()}
+              </button>
+              <h2>{category(selected.kind).label}</h2>
+              <span className="badge">{selected.status}</span>{" "}
+              <span className="badge">{selected.source}</span>
+              {selected.signer && (
+                <>
+                  <p>
+                    {selected.revoked
+                      ? "Revoked key"
+                      : selected.callsign ||
+                        (selected.origin === "You"
+                          ? "Your signature"
+                          : "Unknown signer")}{" "}
+                    · observed{" "}
+                    {new Date(selected.observed! * 1000).toLocaleString()}
+                  </p>
+                  <code>{displayKey(selected.signer)}</code>
+                </>
+              )}
+              {selected.note && <p className="warning">{selected.note}</p>}
+              <h3>{selected.detail || selected.location}</h3>
+              <p>
+                {new Date(selected.created * 1000).toLocaleString()} ·{" "}
+                {selected.origin}
+              </p>
+              <div className="preview">{selected.body}</div>
+              <p>
+                {selected.lon == null
+                  ? "Location needs review"
+                  : selected.lat!.toFixed(5) + ", " + selected.lon.toFixed(5)}
+              </p>
+              {selected.kind === "SOS" ? (
+                <div className="warning">
+                  Unverified message. This app cannot summon help.
+                </div>
+              ) : selected.status === "Declined" ? (
+                <button
+                  className="outline"
+                  onClick={() => update(selected, "Pending")}
+                >
+                  <Undo2 size={16} />
+                  Restore
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="outline wide"
+                    onClick={() => mark(!placing)}
+                  >
+                    <MapPin size={16} />
+                    {placing
+                      ? "Click map to save · Cancel"
+                      : "Set location on map"}
+                  </button>
+                  <div className="actions">
+                    <button
+                      className="primary"
+                      disabled={!selected.lon || selected.status === "Verified"}
+                      onClick={() => update(selected, "Verified")}
+                    >
+                      <Check size={16} />
+                      Verify
+                    </button>
+                    <button
+                      className="outline"
+                      onClick={() => update(selected, "Declined")}
+                    >
+                      <X size={16} />
+                      Decline
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="heading">
+                <h2>
+                  {
+                    {
+                      Reports: "Incident feed",
+                      Review: "Location review",
+                      Chat: "Channel chat",
+                      Archive: "Declined reports",
+                      Outbox: "Outgoing queue",
+                    }[tab]
+                  }{" "}
+                  <span>{list.length}</span>
+                </h2>
+                {tab === "Reports" && (
+                  <>
+                    <label className="search">
+                      <Search size={17} />
+                      <input
+                        placeholder="Search reports"
+                        value={search}
+                        onChange={(e) => find(e.target.value)}
+                      />
+                    </label>
+                    <div className="filters">
+                      {[
+                        "All",
+                        "Pending",
+                        "Verified",
+                        ...(history.length ? ["History"] : []),
+                      ].map((f) => (
+                        <button
+                          key={f}
+                          className={filter === f ? "selected" : ""}
+                          onClick={() => narrow(f)}
+                        >
+                          {f === "History" ? `History (${history.length})` : f}
+                        </button>
+                      ))}
+                    </div>
+                    <FilterPanel value={filters} change={filterBy} />
+                  </>
+                )}
+              </div>
+              <div className="feed">
+                {!list.length && (
+                  <div className="empty">
+                    <Inbox />
+                    <h3>{search ? "No matches" : "No items yet"}</h3>
+                    {tab === "Reports" && !search && (
+                      <p>Add a local report to explore the map.</p>
+                    )}
+                  </div>
+                )}
+                {list.map((r) => {
+                  const { icon: Icon, color, label } = category(r.kind);
+                  return tab === "Chat" || tab === "Outbox" ? (
+                    <article key={r.id}>
+                      <b>{r.origin}</b> · {clock(r.created)}
+                      <p>{r.body}</p>
+                      {r.phase === 1 && r.delivery !== "Handed to radio"
+                        ? "Signature · "
+                        : ""}
+                      {r.delivery}
+                      {tab === "Outbox" && (
+                        <div className="actions">
+                          {["Stale", "Uncertain"].includes(r.delivery) && (
+                            <button onClick={() => update(r, "Retry")}>
+                              Confirm retry
+                            </button>
+                          )}
+                          <button onClick={() => update(r, "Cancel")}>
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  ) : (
+                    <button className="item" key={r.id} onClick={() => pick(r)}>
+                      <span
+                        className="type"
+                        style={{ color, background: color + "16" }}
+                      >
+                        <Icon size={20} />
+                      </span>
+                      <div className="summary">
+                        <div className="row">
+                          <b
+                            style={{
+                              color: r.kind === "SOS" ? color : undefined,
+                            }}
+                          >
+                            {label}
+                          </b>
+                          <time>{clock(r.created)}</time>
+                        </div>
+                        <div className="description">
+                          {r.detail || r.location || r.body}
+                        </div>
+                        <div className="meta">
+                          <span className={"badge " + r.status}>
+                            {r.status}
+                          </span>
+                          {r.source}
+                          {r.lon == null && " · Needs location"}
+                          {r.delivery && " · " + r.delivery}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {tab === "Chat" && (
+                <div className="chat">
+                  <textarea
+                    value={chat}
+                    placeholder="Write a message"
+                    onChange={(e) => say(e.target.value)}
+                  />
+                  {chatPlace.trim() && chat.trim().startsWith("#") && (
+                    <p>A location can't be added to text starting with #.</p>
+                  )}
+                  <input
+                    value={chatPlace}
+                    onChange={(e) => locateChat(e.target.value)}
+                    aria-label="Location to add, optional"
+                    placeholder="Add a location (optional)"
+                  />
+                  {controls}
+                </div>
+              )}
+            </>
+          )}
+          <footer>
+            <span className="led" />{" "}
+            {data.testMesh
+              ? data.phone
+                ? "Wi-Fi " + data.phone
+                : "Local simulator · resets on exit"
+              : data.demo
+                ? "Demo · changes reset on exit"
+                : data.radio
+                  ? "Private radio · channel " + data.channel
+                  : "Local workspace · no radio"}
+            <button title="Station details" onClick={() => change("Station")}>
+              <ArrowUpRight size={16} />
+            </button>
+          </footer>
+        </aside>
+        <Atlas
+          rows={tab === "Reports" && !selected ? list : reports}
+          selected={selected}
+          pick={pick}
+          onPoint={point}
+          placing={placing || compose}
+        />
+        {tab === "Station" && (
+          <div className="dialog">
+            <button onClick={() => change("Reports")}>
+              <X size={18} />
+              Close
+            </button>
+            <h2>Station details</h2>
+            <p>
+              {data.status} · {reports.length} active reports
+            </p>
+            <p>
+              Offline street map · Des Moines metro
+              <br />
+              OpenStreetMap data, 23 Dec 2026 · ODbL
+            </p>
+            <p>
+              {data.phone && (
+                <>
+                  iPhone Radio → Wi-Fi → {data.phone}. Choose Test Mesh. Keep
+                  the app open. Anyone on this network can read or inject drill
+                  messages. Close this station to stop.
+                  <br />
+                </>
+              )}
+              Start with --radio usb:PORT, ble:ADDRESS or tcp:HOST and --channel
+              INDEX to use a configured private channel. Unlock Contacts to sign
+              new reports. Chat stays unsigned. This build cannot summon help.
+            </p>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
