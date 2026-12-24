@@ -5,6 +5,8 @@ struct ReportDetail: View {
     var report: Report
     @State private var note = ""
     @State private var picking = false
+    @State private var grouping = false
+    @State private var opened: Report?
 
     /// The sheet was opened with a copy; show what's saved now.
     private var current: Report { model.reports.first { $0.id == report.id } ?? report }
@@ -60,11 +62,14 @@ struct ReportDetail: View {
             } footer: {
                 Text(footer(report))
             }
+            groupSections(report)
             if report.category != .sos, !report.isDeclined { expirySection(report) }
         }
         .sheet(isPresented: $picking) {
             PointPicker(start: report.coordinate) { model.pin(report, at: $0) }
         }
+        .sheet(isPresented: $grouping) { GroupPicker(report: report) }
+        .sheet(item: $opened) { ReportDetail(report: $0) }
     }
 
     @ViewBuilder private func reviewSection(_ report: Report) -> some View {
@@ -87,6 +92,33 @@ struct ReportDetail: View {
             }
         } header: {
             Text("Your review")
+        }
+    }
+
+    @ViewBuilder private func groupSections(_ report: Report) -> some View {
+        let members = model.grouped(with: report)
+        if !members.isEmpty {
+            Section {
+                ForEach(members) { other in
+                    Button { opened = other } label: { ReportRow(report: other) }.buttonStyle(.plain)
+                }
+                Button("Take this report out of the group", systemImage: "arrow.uturn.backward") { model.ungroup(report) }
+            } header: {
+                Text("Same incident")
+            } footer: {
+                Text("You grouped these. Each keeps its own pin, review and source, and other phones don't see the group.")
+            }
+        }
+        ForEach(model.suggestions[report.id] ?? []) { other in
+            Section("Could be the same incident") {
+                Button { opened = other } label: { ReportRow(report: other) }.buttonStyle(.plain)
+                Text(report.apart(from: other)).font(.footnote).foregroundStyle(.secondary)
+                Button("Group them", systemImage: "square.stack") { model.group(report, other) }
+                Button("Not the same", systemImage: "xmark") { model.notSame(report, other) }
+            }
+        }
+        if !model.groupable(with: report).isEmpty {
+            Section { Button("Group with another report", systemImage: "square.stack.3d.up") { grouping = true } }
         }
     }
 
@@ -124,7 +156,41 @@ struct ReportDetail: View {
     }
 }
 
+struct GroupPicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    var report: Report
+
+    var body: some View {
+        NavigationStack {
+            List(model.groupable(with: report)) { other in
+                Button {
+                    model.group(report, other)
+                    dismiss()
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ReportRow(report: other)
+                        Text(report.apart(from: other)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .navigationTitle("Same incident as…")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+}
+
 extension Report {
+    /// Such as "0.12 mi and 14 minutes apart".
+    func apart(from other: Report) -> String {
+        let minutes = Int((abs(observedAt.timeIntervalSince(other.observedAt)) / 60).rounded())
+        let time = minutes < 1 ? "less than a minute" : minutes < 120 ? "\(minutes) min" : "\(minutes / 60) hours"
+        guard let here = coordinate, let there = other.coordinate else { return "\(time) apart" }
+        return here == there ? "Same spot, \(time) apart" : "\(MapLine.length([here, there])) and \(time) apart"
+    }
+
     var sourceLabel: String {
         if signerKey != nil { return "App-signed" }
         return source == .radioSigned ? "Radio-signed" : "Unsigned"
