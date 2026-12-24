@@ -43,7 +43,28 @@ The drill runs entirely in memory and cannot open a radio. Restart it to reset. 
 
 1. Select New report, click a point on the map, enter a short description and save. Select the report to verify, decline or move the pin. Restore declined reports from Archive.
 2. Try `6th Ave & University Ave`. The local index resolves the downtown intersection. For `6th & University`, both apps select the only crossing within 10 km of central Des Moines and note the alternative. Multiple nearby matches stay in Review. HERE without reliable location evidence also needs review.
-3. In Chat, ordinary text stays in chat. Structured commands such as `#ROAD 41.60080,-93.62576 | Drill` become reports. The composer resolves recognized intersections to latitude, longitude before transmission. Leave location blank to send NOLOC. Unresolved locations can be saved locally. This prototype sends unsigned text only. Incoming Radio-signed labels reflect the connected radio’s signature flag and never change the owner’s review decision. It does not implement signed companions, verified contacts, synchronization, collaborative layers or emergency response. It cannot summon help.
+3. In Chat, ordinary text stays in chat. Structured commands such as `#ROAD 41.60080,-93.62576 | Drill` become reports. The composer resolves recognized intersections to latitude, longitude before transmission. Leave location blank to send NOLOC. Unresolved locations can be saved locally. Use New report for signing. Chat sends unsigned text. Incoming Radio-signed labels reflect the connected radio’s signature flag and never change the owner’s review decision. It does not implement synchronization, collaborative layers or emergency response. It cannot summon help.
+
+## Try an iPhone on trusted Wi-Fi without radios
+
+Start the station with `--phone-drill` on a trusted network. This explicitly opens an unencrypted simulator on the selected private IPv4 address, TCP 4403. Anyone who can reach it can read and inject traffic. Use fictional messages and disposable contacts only. The dashboard stays on loopback. No Bluetooth pairing is involved. Bluetooth mode requires a radio.
+
+- macOS – `open -n "Decentral IA.app" --args --phone-drill`
+- Windows PowerShell – `& '.\Decentral IA.exe' --phone-drill`
+- Linux – `./'Decentral IA' --phone-drill`
+- From source – `python run.py --phone-drill`
+
+If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv4 address after the flag. On iPhone, allow Local Network access and open Radio → Wi-Fi. Enter the address shown in the desktop footer, tap Connect and select Test Mesh on channel 1. Keep the app open. The peer count shows connected remote clients. A connection does not guarantee receipt.
+
+In New report choose Info, click a map point, enter “Wi-Fi drill only”, check Queue for radio and send. Check the phone for the same point. Older iPhone builds can read the text but may show the trailing ID and label it Unsigned. Disconnect the phone and exit the desktop station to stop hosting. The desktop drill database disappears on exit. The phone may retain received messages.
+
+## Signing and QR contacts
+
+Open Contacts, choose a callsign and a unique passphrase of at least 12 characters. In a persistent workspace the desktop saves a passphrase-encrypted Ed25519 private key in SQLite. Contacts and reports remain readable on disk. The key starts locked after restart. Losing the passphrase means losing signing access. Identities and contacts are local to the workspace, including its radio and channel. Demo and test modes use temporary identities.
+
+Exchange the public QR image or contact text. Choose a photo or paste the text in Contacts. Compare the full public key directly with the person before confirming. Revoke a lost key locally and confirm a replacement separately. Revocation does not change the channel key or recall received traffic.
+
+While unlocked, New report signs automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Review the [draft and Swift handoff](https://github.com/jayfruechte/decentral-ia/pull/3) before relying on cross-client signing.
 
 ## Private radio testing
 
@@ -58,7 +79,7 @@ python run.py --radio tcp:192.168.1.20 --channel 1
 
 The adapter requires an enabled channel with a nonzero 16- or 32-byte key. This check alone cannot establish secrecy. Everyone with that key can read the channel. Use a trusted LAN for TCP. Changing a bound channel name or key blocks reuse of the queue. Start with a new `--workspace NAME` after rotation. No device credentials are stored in this repository.
 
-By default saving is local. Check **Queue for radio** explicitly to allow transmission. The worker sends reports before chat with a 10-second gap between normal handoffs. The outbox asks for confirmation after 15 minutes or an uncertain send. Handoff does not prove delivery. Pending items survive restart in the same workspace. Run one instance per workspace. Do not change a radio's channel settings while connected.
+By default saving is local. Check **Queue for radio** explicitly to allow transmission. The worker sends report text before companion signatures, then chat with a 10-second gap between normal handoffs. The outbox asks for confirmation after 15 minutes or an uncertain send. Handoff does not prove delivery. Pending items survive restart in the same workspace. Run one instance per workspace. Do not change a radio's channel settings while connected.
 
 Hardware acceptance remains open. With firmware 2.7.26 test each transport, lost connection and reconnection, disabled channel, inbound and outbound Unicode, duplicates and wrong-channel isolation on separate radios. Do not treat node numbers as identities.
 

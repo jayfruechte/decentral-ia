@@ -1,14 +1,12 @@
 # Desktop and iPhone compatibility
 
-The apps exchange readable radio messages on one channel. They do not need a shared database, cloud account or sync server. The iPhone preview used for this drill receives reports. Its report composer and signed companion format are still pending. A simulator pass establishes message compatibility for the tested cases only.
+The apps exchange readable radio messages on one channel. They do not need a shared database, cloud account or sync server. The iPhone build on main can receive reports. The installed phone version determines whether it can send. A simulator check does not establish hardware interoperability.
 
 ## Handoff for Claude and iPhone contributors
 
-Reviewed [iPhone PR #1](https://github.com/jayfruechte/decentral-ia/pull/1) at `818b06f`. The desktop already implements the central crossing exception described there. Both clients select `41.60080,-93.62576` for `6th & University` and disclose alternatives. Please include that shorter spelling and a genuinely ambiguous crossing in the shared examples when the rule is documented.
+[PR #3](https://github.com/jayfruechte/decentral-ia/pull/3) proposes DIA1 and includes a contact, a Unicode report and a NOLOC report. An independent Swift CryptoKit check validated the three signatures. Please confirm the port, wire encoding, suffix handling and QR workflow, then return Swift-generated vectors for desktop regression tests. The phone must preserve the original text for matching. Until Swift implements the draft, expect a readable report without an App-signed upgrade.
 
-- Please update the iPhone test mesh instructions to use `python run.py --test-mesh` on the desktop. It uses memory only, checks the simulator's credentials and cannot point to a LAN radio. The regular TCP mode in the current instructions creates persistent state.
-- When the phone can transmit, send the Supplies example below, a NOLOC report and a multibyte message at the 165-byte limit. Check the same raw text and location on desktop. Compare HERE with missing, stale and cross-channel positions before relying on cached positions.
-- Before implementing the companion, share the application port, exact signed bytes, text hashing rules, report reference, timestamp and coordinate encoding, plus valid and mismatched test vectors. Keep a text-only report usable if the companion never arrives.
+The desktop follows the repeated intersection decision in PR #2. It pins 6th & University with a note and sends 14th & Grand to review. Both garage-fire examples from AGENTS.md retain the details. For a physical phone see [the Wi-Fi drill](README.md#try-an-iphone-on-trusted-wi-fi-without-radios). For a simulator on this Mac use the loopback instructions below.
 
 Windows and Linux CI use the test mesh and examples pinned at `818b06f`. Two desktop processes exchange Unicode reports through that simulator. This checks both directions of desktop TCP, without running Swift. Once the projects are together, pytest automatically prefers the repository's shared examples over the offline snapshot. Update the pinned checkout in `.github/workflows/desktop.yml` when the mesh or examples change.
 
@@ -19,7 +17,7 @@ Windows and Linux CI use the test mesh and examples pinned at `818b06f`. Two des
 - Incoming typed reports accept intersections joined with `&`, `/`, `@`, `+`, `and` or `at`. Prefer explicit direction and suffix matches, collapse nearby junctions within 150 m and disclose selection when only one candidate is within 10 km of central Des Moines. The OSM extracts have different boundaries. Use coordinates for a portable pin.
 - Treat HERE as pending until a matching position within 60 seconds and 100 m uncertainty is available. Desktop limits correlation to broadcast positions received on the selected channel, excludes zero coordinates and requires usable timestamps. The phone can also consult a cached node position. Compare these paths on hardware.
 - Preserve raw text. Ignore reactions, direct messages and unrelated channels. The node number is temporary transport metadata. Field 22 on the radio packet indicates radio verification. Keep that label separate from report status. An unsigned SOS is an unverified message and cannot summon help.
-- Do not assign a binary port or emit signatures until the two clients agree on the byte format and common test vectors.
+- Desktop previews use PRIVATE_APP 256 with DIA1 framing. Treat this as experimental until both implementations agree.
 
 ## Repeat the drill on a Mac
 
