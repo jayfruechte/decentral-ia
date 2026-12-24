@@ -15,7 +15,7 @@ struct FilterScreen: View {
                         Text("1 day").tag(24)
                         Text("3 days").tag(72)
                     }
-                    Toggle("Only from me and my contacts", isOn: $model.filter.signedOnly)
+                    Toggle("Only signed by me and my contacts", isOn: $model.filter.signedOnly)
                 } footer: {
                     Text("Contacts' reports count when signed. Nothing is deleted. Anything left out is listed under History in Reports. Distress messages are always shown.")
                 }
