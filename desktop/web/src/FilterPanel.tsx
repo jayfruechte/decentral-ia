@@ -4,11 +4,17 @@ import { everything, type Filters } from "./filters";
 export function FilterPanel({
   value,
   change,
+  middle,
 }: {
   value: Filters;
   change: (f: Filters) => void;
+  middle: () => [number, number];
 }) {
-  const on = value.hours > 0 || value.hidden.length > 0 || value.trusted;
+  const on =
+    value.hours > 0 ||
+    value.hidden.length > 0 ||
+    value.trusted ||
+    value.miles > 0;
   return (
     <details className="filterpanel">
       <summary>Filters{on ? " · on" : ""}</summary>
@@ -24,6 +30,31 @@ export function FilterPanel({
           <option value={72}>3 days</option>
         </select>
       </label>
+      <label>
+        Only within
+        <select
+          value={value.miles}
+          onChange={(e) =>
+            change({
+              ...value,
+              miles: Number(e.target.value),
+              center: value.center ?? middle(),
+            })
+          }
+        >
+          <option value={0}>Anywhere</option>
+          {[1, 2, 5, 10].map((m) => (
+            <option value={m} key={m}>
+              {m} {m === 1 ? "mile" : "miles"}
+            </option>
+          ))}
+        </select>
+      </label>
+      {value.miles > 0 && (
+        <button onClick={() => change({ ...value, center: middle() })}>
+          Measure from the middle of the map
+        </button>
+      )}
       <label className="check">
         <input
           type="checkbox"

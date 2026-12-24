@@ -58,6 +58,7 @@ function App() {
   const entries = data.entries,
     selected = entries.find((e) => e.id === id);
   const [filters, filterBy] = useFilters();
+  const middle = useRef<[number, number]>([-93.626, 41.592]);
   const current = entries.filter(
     (e) => e.kind !== "CHAT" && e.status !== "Declined",
   );
@@ -455,7 +456,11 @@ function App() {
                         </button>
                       ))}
                     </div>
-                    <FilterPanel value={filters} change={filterBy} />
+                    <FilterPanel
+                      value={filters}
+                      change={filterBy}
+                      middle={() => middle.current}
+                    />
                   </>
                 )}
               </div>
@@ -570,6 +575,7 @@ function App() {
           pick={pick}
           onPoint={point}
           placing={placing || compose}
+          center={middle}
         />
         {tab === "Station" && (
           <div className="dialog">
