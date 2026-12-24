@@ -206,7 +206,11 @@ function App() {
       <button
         className="primary wide"
         disabled={
-          busy || !text || size > 165 || !!((transmit || signed || tab === "Chat") && unresolved)
+          busy ||
+          !text ||
+          size > 165 ||
+          !!((transmit || signed || tab === "Chat") && unresolved) ||
+          (tab === "Chat" && !!chatPlace.trim() && chat.trim().startsWith("#"))
         }
         onClick={submit}
       >
@@ -530,6 +534,9 @@ function App() {
                     placeholder="Write a message"
                     onChange={(e) => say(e.target.value)}
                   />
+                  {chatPlace.trim() && chat.trim().startsWith("#") && (
+                    <p>A location can't be added to text starting with #.</p>
+                  )}
                   <input
                     value={chatPlace}
                     onChange={(e) => locateChat(e.target.value)}

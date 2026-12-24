@@ -513,3 +513,8 @@ textarea {
   box-sizing: border-box;
   margin: 6px 0;
 }
+.filterpanel[open] {
+  max-height: 40vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
