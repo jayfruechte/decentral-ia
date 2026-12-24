@@ -1,5 +1,7 @@
 # Notes for coding agents
 
+Picking the project up? Read [HANDOFF.md](HANDOFF.md).
+
 Two apps share this repository. Each is its own workstream:
 
 | Folder | What | Notes |
@@ -11,7 +13,7 @@ Two apps share this repository. Each is its own workstream:
 
 ## Working together
 
-- Stay in your app's folder. Changes to shared folders go in their own pull request that says what the other app has to change.
+- Keep a pull request to one app. Changes to shared folders go in their own pull request that says what each app has to change.
 - Every reader of reports should pass [examples.json](docs/message-format/examples.json). When you find a message the apps read differently, agree on the answer, then add it there.
 - Before saying the apps work together, run both against the [test mesh](tools/testmesh/README.md).
 - Work on a branch and open a pull request. This repository is public: no keys, personal details, real locations of people, or radio logs.
