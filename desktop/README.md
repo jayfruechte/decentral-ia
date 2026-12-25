@@ -66,6 +66,8 @@ Open **Private map → Add note**, click a point, enter the text and save. Open 
 
 **Keyboard placement** works when adding a note, measuring, or setting a report location. Focus the map and move with the arrow keys. A crosshair and coordinates show the center. Enter adds a measurement point, places a private note, or sets the location in a new report. In location review, Enter saves the correction immediately. Use Tab to leave the map.
 
+If another window edits or deletes the same private item first, the station keeps your draft open. Choose **Save as copy** to keep your version separately, or close the editor to discard it. This protection only applies to windows using the same local station.
+
 Starting or placing a report pauses your private draft. Return to the map to resume editing or measuring. Unsaved work stays in memory only and disappears on reload or exit. Save it before closing the station.
 
 These items stay in a separate table in the local workspace. They never become reports or enter the radio queue. Private means local to this station. Anyone with access to the workspace database can read them. Demo and drill modes clear them on exit. Distances are approximate measurements between points, not driving directions.

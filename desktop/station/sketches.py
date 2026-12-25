@@ -66,16 +66,25 @@ def register(app, store):
             if not row:
                 raise HTTPException(404, "This item no longer exists.")
             if change.action == "delete":
-                db.execute("delete from private_map where id=?", (sid,))
+                result = db.execute(
+                    "delete from private_map where id=? and title=?",
+                    (sid, change.original),
+                )
             else:
                 title = change.title.strip()
                 if not title or (row["kind"] == "line" and len(title) > 100):
                     raise HTTPException(400, "Enter a valid name or note.")
-                db.execute("update private_map set title=? where id=?", (title, sid))
+                result = db.execute(
+                    "update private_map set title=? where id=? and title=?",
+                    (title, sid, change.original),
+                )
+            if not result.rowcount:
+                raise HTTPException(409, "This item changed in another window.")
         return True
 
 
 class Edit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     action: Literal["delete", "rename"]
+    original: str = Field(max_length=500)
     title: str = Field(default="", max_length=500)

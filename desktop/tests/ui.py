@@ -277,5 +277,22 @@ with sync_playwright() as p:
     page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_label("Close private map").click()
     title.wait_for(state="detached")
+    # Independent browser windows can share one local station on Linux.
+    other = browser.new_page()
+    other.goto(sys.argv[1])
+    for tab in (page, other):
+        tab.get_by_role("button", name="Private map", exact=True).click()
+        tab.locator(".savedItem").filter(has_text="Drill walk").click()
+    title.fill("First window route")
+    page.get_by_text("Save line", exact=True).click()
+    page.locator(".savedItem").filter(has_text="First window route").wait_for()
+    other.get_by_placeholder("Line name").fill("Second window route")
+    other.get_by_text("Save line", exact=True).click()
+    other.get_by_role("alert").filter(has_text="changed in another window").wait_for()
+    assert other.get_by_placeholder("Line name").input_value() == "Second window route"
+    other.get_by_text("Save as copy", exact=True).click()
+    for name in ("First window route", "Second window route"):
+        other.locator(".savedItem").filter(has_text=name).wait_for()
+    other.close()
     print("UI drill passed")
     browser.close()

@@ -86,6 +86,14 @@ export const clock = (n: number) =>
     hour: "numeric",
     minute: "2-digit",
   });
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export async function api(path: string, data?: object) {
   const res = await fetch(
     "/api/" + path,
@@ -98,6 +106,6 @@ export async function api(path: string, data?: object) {
       : {},
   );
   const json = await res.json();
-  if (!res.ok) throw Error(json.detail || "Request failed");
+  if (!res.ok) throw new ApiError(res.status, json.detail || "Request failed");
   return json;
 }
