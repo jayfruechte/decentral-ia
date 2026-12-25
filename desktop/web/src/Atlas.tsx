@@ -1,3 +1,4 @@
+import { PrivateMap, type Sketch } from "./PrivateMap";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { setWorkerUrl } from "maplibre-gl";
 setWorkerUrl(workerUrl);
@@ -144,8 +145,10 @@ export function Atlas({
   onPoint,
   placing,
   center: moved,
+  temporary,
 }: {
   rows: Entry[];
+  temporary: boolean;
   selected?: Entry;
   pick: (e: Entry) => void;
   onPoint: (lon: number, lat: number) => void;
@@ -160,6 +163,16 @@ export function Atlas({
     [legend, toggle] = useState(false),
     // The path being measured; undefined when not measuring. It isn't saved or sent.
     [path, trace] = useState<[number, number][]>();
+  const [draft, edit] = useState<Sketch>(),
+    [adding, add] = useState(false);
+  const mode = useRef({ adding, draft });
+  mode.current = { adding, draft };
+  useEffect(() => {
+    if (placing) {
+      add(false);
+      trace(undefined);
+    }
+  }, [placing]);
   const tracing = useRef(false);
   tracing.current = !!path;
   useEffect(() => {
@@ -178,8 +191,18 @@ export function Atlas({
         m.getCanvas().dataset.ready = "true";
       });
       m.on("click", (e) => {
+        if (mode.current.draft) return;
+        if (mode.current.adding) {
+          add(false);
+          edit({
+            kind: "note",
+            title: "",
+            points: [[e.lngLat.wrap().lng, e.lngLat.lat]],
+          });
+          return;
+        }
         if (tracing.current)
-          trace((p) => [...(p ?? []), [e.lngLat.lng, e.lngLat.lat]]);
+          trace((p) => [...(p ?? []), [e.lngLat.wrap().lng, e.lngLat.lat]]);
         else click.current(e.lngLat.lng, e.lngLat.lat);
       });
       m.on("moveend", () => {
@@ -253,6 +276,12 @@ export function Atlas({
   const [pile, stack] = useState<number[]>([]);
   const placed = rows.filter((r) => r.lon != null);
   const open = (r: Entry) => {
+    if (draft) return;
+    if (adding) {
+      add(false);
+      edit({ kind: "note", title: "", points: [[r.lon!, r.lat!]] });
+      return;
+    }
     if (path) return trace([...path, [r.lon!, r.lat!]]);
     const at = map!.project([r.lon!, r.lat!]);
     const near = placed.filter((o) => {
@@ -271,7 +300,7 @@ export function Atlas({
   const same = (r: Entry) =>
     placed.filter((o) => o.lon === r.lon && o.lat === r.lat).length;
   return (
-    <main className={placing ? "placing" : ""}>
+    <main className={placing || adding || path ? "placing" : ""}>
       <div className="atlas" ref={ref} />
       {map &&
         // Distress pins are added last so they sit on top of a pile.
@@ -310,6 +339,19 @@ export function Atlas({
         <MapPinned size={17} />
         Des Moines, IA <span>Offline map</span>
       </div>
+      {map && (
+        <PrivateMap
+          map={map}
+          draft={draft}
+          edit={edit}
+          adding={adding}
+          add={add}
+          measure={() => trace([])}
+          finish={() => trace(undefined)}
+          placing={placing}
+          temporary={temporary}
+        />
+      )}
       {error && <div className="warning maperror">{error}</div>}
       <div className="tools">
         <button aria-label="Zoom in" onClick={() => map?.zoomIn()}>
@@ -326,6 +368,7 @@ export function Atlas({
         </button>
         <button
           aria-label={path ? "Stop measuring" : "Measure"}
+          disabled={!!draft || adding || placing}
           aria-pressed={!!path}
           onClick={() => trace(path ? undefined : [])}
         >
@@ -335,7 +378,7 @@ export function Atlas({
           <Layers />
         </button>
       </div>
-      {path && (
+      {path && !draft && (
         <div className="measure">
           <b>
             {path.length < 2
@@ -345,6 +388,14 @@ export function Atlas({
                 : `${miles.toFixed(2)} mi`}
           </b>
           <button onClick={() => trace(path.slice(0, -1))}>Undo</button>
+          {path.length >= 2 && (
+            <button
+              className="primary"
+              onClick={() => edit({ kind: "line", title: "", points: path })}
+            >
+              Save line
+            </button>
+          )}
           <button onClick={() => trace(undefined)}>Done</button>
         </div>
       )}

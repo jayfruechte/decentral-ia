@@ -681,6 +681,7 @@ function App() {
           </footer>
         </aside>
         <Atlas
+          temporary={data.demo || data.testMesh}
           rows={[
             ...(tab === "Reports" &&
             !selected &&

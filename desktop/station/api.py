@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import sketches
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -213,5 +214,6 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
             raise HTTPException(400, str(e))
         return True
 
+    sketches.register(app,store)
     app.mount("/", StaticFiles(directory=ROOT / "web/dist", html=True, check_dir=False))
     return app
