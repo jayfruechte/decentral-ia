@@ -41,13 +41,14 @@ struct RootView: View {
 
 struct MapScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
     var openRadio: () -> Void
     @State private var composing = false
     @State private var filtering = false
 
     var body: some View {
         @Bindable var model = model
-        OfflineMap(reports: model.onMap, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
+        OfflineMap(reports: model.pins, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
                    lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) })
             .ignoresSafeArea(edges: .top)
@@ -69,7 +70,7 @@ struct MapScreen: View {
                 .padding(.top, 58).padding(.trailing, 12)
             }
             .overlay(alignment: .topTrailing) {
-                Button { model.measuring = model.measuring == nil ? [] : nil } label: {
+                Button { model.lookingBack = nil; model.measuring = model.measuring == nil ? [] : nil } label: {
                     Image(systemName: model.measuring == nil ? "ruler" : "ruler.fill")
                         .font(.title3).frame(width: 30, height: 30).padding(3).background(.regularMaterial, in: Circle())
                 }
@@ -77,12 +78,27 @@ struct MapScreen: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.top, 106).padding(.trailing, 12)
             }
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    if model.lookingBack == nil { model.measuring = nil; model.lookBack() } else { model.lookingBack = nil }
+                } label: {
+                    Image(systemName: model.lookingBack == nil ? "clock.arrow.circlepath" : "clock.fill")
+                        .font(.title3).frame(width: 30, height: 30).padding(3).background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel(model.lookingBack == nil ? "Look back" : "Stop looking back")
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .padding(.top, 154).padding(.trailing, 12)
+            }
             .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar() } }
+            .overlay(alignment: .bottom) { if model.lookingBack != nil { LookBackBar() } }
+            // Coming back to an old map without noticing would be worse than starting over.
+            .onDisappear { model.lookingBack = nil }
+            .onChange(of: phase) { if phase == .background { model.lookingBack = nil } }
             .sheet(isPresented: $filtering) { FilterScreen() }
             .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .overlay(alignment: .bottomLeading) { MapCredit() }
             .overlay(alignment: .bottomTrailing) {
-                if model.measuring == nil {
+                if model.measuring == nil, model.lookingBack == nil {
                 Button("Report", systemImage: "plus") { composing = true }
                     .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -128,6 +144,57 @@ struct MeasureBar: View {
             Button("Cancel", role: .cancel) { name = "" }
         } message: {
             Text("It stays on this phone and is never sent.")
+        }
+    }
+}
+
+/// Moves the map to an earlier moment, or plays it forward.
+struct LookBackBar: View {
+    @Environment(AppModel.self) private var model
+    @State private var playing = false
+    /// How long it takes to play the whole span.
+    private static let seconds = 15.0
+
+    var body: some View {
+        @Bindable var model = model
+        if let back = model.lookingBack {
+            VStack(spacing: 8) {
+                VStack(spacing: 2) {
+                    Text(back.moment, format: .dateTime.weekday().month().day().hour().minute()).font(.headline).monospacedDigit()
+                    Text(model.laterCount == 0 ? "Everything heard so far"
+                         : model.laterCount == 1 ? "1 later report isn't shown" : "\(model.laterCount) later reports aren't shown")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                Slider(value: Binding(get: { back.moment.timeIntervalSince(back.start) },
+                                      set: { playing = false; model.lookingBack?.moment = back.start.addingTimeInterval($0) }),
+                       in: 0...back.end.timeIntervalSince(back.start))
+                    .accessibilityLabel("Moment on the map")
+                    .accessibilityValue(back.moment.formatted(date: .abbreviated, time: .shortened))
+                HStack {
+                    Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") {
+                        if !playing, back.moment >= back.end { model.lookingBack?.moment = back.start }
+                        playing.toggle()
+                    }
+                    Picker("How far back", selection: Binding(get: { back.hours }, set: { model.lookingBack?.hours = $0 })) {
+                        ForEach(LookBack.choices, id: \.self) { Text("Last \($0 == 1 ? "hour" : Lifetimes.label($0))").tag($0) }
+                    }
+                    Button("Done") { model.lookingBack = nil }
+                }
+                .buttonStyle(.bordered)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 12).padding(.bottom, 30)
+            .task(id: playing) {
+                while playing, !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard !Task.isCancelled, let now = model.lookingBack else { return }
+                    model.lookingBack?.step(0.1 / Self.seconds)
+                    if now.moment >= now.end { playing = false }
+                }
+            }
         }
     }
 }

@@ -50,6 +50,21 @@ final class AppModel {
     private var current: [Report] { active.filter(filter.shows) }
     var toReview: [Report] { current.filter { $0.coordinate == nil } }
     var onMap: [Report] { current.filter { $0.coordinate != nil } }
+    /// Set while the map shows an earlier moment. Lists always show now.
+    var lookingBack: LookBack?
+    /// What could be on the map at some moment, expired or not.
+    private var placed: [Report] { reports.filter { !$0.isDeclined && $0.coordinate != nil && filter.shows($0) } }
+    var pins: [Report] {
+        guard let lookingBack else { return onMap }
+        return placed.filter { lookingBack.shows($0, lifetimes: lifetimes) }
+    }
+    /// Heard after the moment on the map, including any that came in since.
+    var laterCount: Int {
+        guard let lookingBack else { return 0 }
+        return placed.filter { $0.observedAt > lookingBack.moment && $0.category != .sos }.count
+    }
+    func lookBack() { lookingBack = LookBack(placed, now: Date()) }
+
     /// Left out by the filters.
     var filteredOut: [Report] { active.filter { !filter.shows($0) } }
     var expired: [Report] { reports.filter { !$0.isDeclined && lifetimes.isExpired($0, at: now) } }
