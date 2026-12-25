@@ -2,6 +2,7 @@
 
 import json
 import os
+import platform
 import shutil
 import socket
 import subprocess
@@ -58,14 +59,29 @@ def mesh_drill(command, mesh):
                 raise RuntimeError(state["status"])
             stations.append((proc, url))
 
-        def contact(index, **payload):
+        def post(index, endpoint, **payload):
             req = Request(
-                stations[index][1] + "contacts",
+                stations[index][1] + endpoint,
                 data=json.dumps(payload).encode(),
                 headers={"Content-Type": "application/json", "X-Decentral": "1"},
             )
             with urlopen(req, timeout=10) as res:
                 return json.load(res)
+
+        # A note and a closed line must stay local even on connected stations.
+        point = [-93.62, 41.58]
+        post(0, "sketches", kind="note", title="Private drill", points=[point])
+        post(
+            0,
+            "sketches",
+            kind="line",
+            title="Private zone",
+            points=[point, [-93.61, 41.58], [-93.61, 41.59], point],
+        )
+        assert len(wait_ready(stations[0][0], stations[0][1] + "sketches")) == 2
+
+        def contact(index, **payload):
+            return post(index, "contacts", **payload)
 
         identity = contact(
             0, action="create", name="Demo", password=os.urandom(18).hex()
@@ -108,7 +124,13 @@ def mesh_drill(command, mesh):
                 time.sleep(0.25)
             else:
                 raise AssertionError("Missing radio report")
-        print("Two-way packaged test mesh passed")
+        assert wait_ready(stations[1][0], stations[1][1] + "sketches") == []
+        for proc, url in stations:
+            rows = wait_ready(proc, url + "state")["entries"]
+            assert len(rows) == 2 and all(
+                r["body"].startswith("#SUPPLIES ") for r in rows
+            )
+        print("Two-way packaged test mesh and private map isolation passed")
 
 
 def windows_window(exe):
@@ -148,19 +170,33 @@ def windows_window(exe):
 
 def main():
     windows = sys.platform == "win32"
-    (archive,) = Path("dist").glob("Decentral-IA-*")
+    mac = sys.platform == "darwin"
+    target = (
+        f"macOS-{platform.machine()}.zip"
+        if mac
+        else ("Windows-x64.zip" if windows else "Linux-x64.tar.gz")
+    )
+    archive = Path("dist") / ("Decentral-IA-" + target)
     with tempfile.TemporaryDirectory() as temp:
-        shutil.unpack_archive(archive, temp)
-        exe = (
-            Path(temp)
-            / "Decentral IA"
-            / ("Decentral IA.exe" if windows else "Decentral IA")
-        )
+        if mac:
+            subprocess.run(["ditto", "-x", "-k", str(archive), temp], check=True)
+            app = Path(temp) / "Decentral IA.app"
+            subprocess.run(
+                ["codesign", "--verify", "--deep", "--strict", str(app)], check=True
+            )
+            exe = app / "Contents/MacOS/Decentral IA"
+        else:
+            shutil.unpack_archive(archive, temp)
+            exe = (
+                Path(temp)
+                / "Decentral IA"
+                / ("Decentral IA.exe" if windows else "Decentral IA")
+            )
         port = free_port()
         url = f"http://127.0.0.1:{port}"
         args = [exe, "--demo", "--port", str(port)]
         env = os.environ.copy()
-        if windows:
+        if windows or mac:
             args.append("--browser")
         else:
             # Capture the normal launcher URL without a desktop session.
@@ -175,7 +211,7 @@ def main():
             subprocess.run(
                 [sys.executable, "tests/ui.py", url], check=True, timeout=150
             )
-            if not windows:
+            if not windows and not mac:
                 assert (Path(temp) / "opened-url").read_text().strip() == url
         finally:
             proc.terminate()

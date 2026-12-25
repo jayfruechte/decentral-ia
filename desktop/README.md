@@ -6,6 +6,8 @@ This is the independent desktop workstream. It interoperates with the iPhone pre
 
 Open [Desktop previews on GitHub Actions](https://github.com/jayfruechte/decentral-ia/actions/workflows/desktop.yml?query=branch%3Amain), choose a successful run from `main` and download the artifact for your OS while signed in. Artifacts expire after 14 days. Extract the outer GitHub ZIP first. These are unsigned development builds. Only run an archive from a commit you trust.
 
+**macOS local build** — Build on your Mac using the steps below. The ZIP in `dist/` is named for the build architecture. Extract it with Archive Utility and run `open -n "Decentral IA.app" --args --demo` from its folder. This is a local ad hoc build without Apple notarization. GitHub Actions currently packages Windows and Linux.
+
 **Windows x64** — Extract `Decentral-IA-Windows-x64.zip` into a short path. Keep the whole directory together, including `_internal`. Use the Microsoft Edge WebView2 Runtime. In PowerShell from the extracted directory, try the isolated demo first.
 
 ```powershell
@@ -112,13 +114,14 @@ Hardware acceptance remains open. With firmware 2.7.26 test each transport, lost
 ```sh
 python -m pip install pytest httpx playwright pyinstaller
 python -m pytest -q
+npm --prefix web test  # Geometry tests with Node 24
 python -m playwright install chromium
 # In another terminal run a fresh demo with --browser --port 8168
 python tests/ui.py http://127.0.0.1:8168
 python scripts/package.py
 ```
 
-Build on each target OS. PyInstaller emits a local app bundle on macOS and a directory with an executable on Windows or Linux. The Mac build is ad hoc signed for local development only. The Windows ZIP and Linux tarball are in `dist/`. The packaging test runs the demo from an extracted archive, exercises the map and review UI in Chromium, checks the Windows WebView2 window on Windows, and exchanges two reports through the iPhone team's simulated mesh. To repeat it from a clean build, run `python tests/packaged.py ../tools/testmesh/testmesh.py` with the path adjusted to the iPhone checkout. Reserve loopback port 4403 for the simulator. These tests do not exercise real USB or Bluetooth devices.
+Build on each target OS. PyInstaller emits a local app bundle on macOS and a directory with an executable on Windows or Linux. The Mac build is ad hoc signed for local development only. The macOS and Windows ZIPs and Linux tarball are in `dist/`. The packaging test runs the demo from an extracted archive, exercises the map and review UI in Chromium, checks the Windows WebView2 window on Windows, and exchanges two reports through the iPhone team's simulated mesh. On macOS it verifies the extracted bundle signature and runs the browser UI against the bundled executable. The two stations also check that a private note and area stay on the originating station. To repeat it from a clean build, run `python tests/packaged.py ../tools/testmesh/testmesh.py` with the path adjusted to the iPhone checkout. Reserve loopback port 4403 for the simulator. These tests do not exercise real USB or Bluetooth devices.
 
 ## Map data and licensing
 

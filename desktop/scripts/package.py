@@ -43,7 +43,7 @@ if sys.platform == "darwin":
     args += ["--osx-bundle-identifier", "org.decentralia.desktop"]
 run(args + ["run.py"])
 if sys.platform == "darwin":
-    import plistlib, subprocess
+    import platform, plistlib, subprocess
 
     app = Path("dist/Decentral IA.app")
     path = app / "Contents/Info.plist"
@@ -56,6 +56,10 @@ if sys.platform == "darwin":
     path.write_bytes(plistlib.dumps(info))
     subprocess.run(
         ["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True
+    )
+    archive = app.parent / f"Decentral-IA-macOS-{platform.machine()}.zip"
+    subprocess.run(
+        ["ditto", "-c", "-k", "--keepParent", str(app), str(archive)], check=True
     )
 elif sys.platform in ("win32", "linux"):
     windows = sys.platform == "win32"
