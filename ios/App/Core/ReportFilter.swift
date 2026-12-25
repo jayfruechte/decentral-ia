@@ -2,8 +2,6 @@ import Foundation
 
 /// What the map and the report list show. Nothing is deleted: anything left out is still under History.
 struct ReportFilter: Equatable {
-    /// Hours a report stays on the map; 0 means until you decline it.
-    var keepHours = 0
     /// Categories turned off.
     var hidden: Set<Category> = []
     var signedOnly = false
@@ -11,12 +9,11 @@ struct ReportFilter: Equatable {
     var miles = 0
     var center: Coordinate?
 
-    var isOn: Bool { keepHours > 0 || !hidden.isEmpty || signedOnly || (miles > 0 && center != nil) }
+    var isOn: Bool { !hidden.isEmpty || signedOnly || (miles > 0 && center != nil) }
 
     /// A distress message is always shown, whatever is set.
-    func shows(_ report: Report, at now: Date) -> Bool {
+    func shows(_ report: Report) -> Bool {
         if report.category == .sos { return true }
-        if keepHours > 0, now.timeIntervalSince(report.observedAt) > Double(keepHours) * 3600 { return false }
         if hidden.contains(report.category) { return false }
         // A report with no location can't be measured, so it stays.
         if miles > 0, let center, let place = report.coordinate, center.distance(to: place) > Double(miles) * 1609.344 { return false }
@@ -30,19 +27,58 @@ struct ReportFilter: Equatable {
 
     static func load(_ defaults: UserDefaults = .standard) -> ReportFilter {
         let point = defaults.array(forKey: "filterCenter") as? [Double]
-        return ReportFilter(keepHours: defaults.integer(forKey: "keepHours"),
-                     hidden: Set((defaults.stringArray(forKey: "hiddenCategories") ?? []).compactMap(Category.init)),
+        return ReportFilter(hidden: Set((defaults.stringArray(forKey: "hiddenCategories") ?? []).compactMap(Category.init)),
                      signedOnly: defaults.bool(forKey: "signedOnly"),
                      miles: defaults.integer(forKey: "filterMiles"),
                      center: point.flatMap { $0.count == 2 ? Coordinate(latitude: $0[0], longitude: $0[1]) : nil })
     }
 
     func save(_ defaults: UserDefaults = .standard) {
-        defaults.set(keepHours, forKey: "keepHours")
         defaults.set(hidden.map(\.rawValue), forKey: "hiddenCategories")
         defaults.set(signedOnly, forKey: "signedOnly")
         defaults.set(miles, forKey: "filterMiles")
         defaults.set(center.map { [$0.latitude, $0.longitude] }, forKey: "filterCenter")
+    }
+}
+
+/// How long reports stay on the map. Expired ones are kept under History.
+struct Lifetimes: Equatable {
+    static let choices = [1, 3, 6, 12, 24, 72, 168]
+
+    /// Hours for any category without its own time; 0 means until you decline it.
+    var hours = 0
+    /// Categories with their own time, 0 again meaning until you decline it.
+    var byCategory: [Category: Int] = [:]
+
+    /// When a report leaves the map; nil means it stays. A distress message always stays.
+    func end(of report: Report) -> Date? {
+        if report.category == .sos { return nil }
+        if let own = report.keepUntil { return own == .distantFuture ? nil : own }
+        let hours = byCategory[report.category] ?? hours
+        return hours > 0 ? report.observedAt.addingTimeInterval(Double(hours) * 3600) : nil
+    }
+
+    func isExpired(_ report: Report, at now: Date) -> Bool { end(of: report).map { $0 < now } ?? false }
+
+    static func label(_ hours: Int) -> String {
+        switch hours {
+        case 0: "Until declined"
+        case 1: "1 hour"
+        case 24: "1 day"
+        case let hours where hours % 24 == 0: "\(hours / 24) days"
+        default: "\(hours) hours"
+        }
+    }
+
+    static func load(_ defaults: UserDefaults = .standard) -> Lifetimes {
+        let saved = defaults.dictionary(forKey: "categoryHours") as? [String: Int] ?? [:]
+        return Lifetimes(hours: defaults.integer(forKey: "keepHours"),
+                         byCategory: Dictionary(uniqueKeysWithValues: saved.compactMap { name, hours in Category(rawValue: name).map { ($0, hours) } }))
+    }
+
+    func save(_ defaults: UserDefaults = .standard) {
+        defaults.set(hours, forKey: "keepHours")
+        defaults.set(Dictionary(uniqueKeysWithValues: byCategory.map { ($0.key.rawValue, $0.value) }), forKey: "categoryHours")
     }
 }
 

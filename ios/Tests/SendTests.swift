@@ -338,25 +338,21 @@ final class FilterTests: XCTestCase {
                signer: signer)
     }
 
-    func testExpiryCategoryAndSigned() {
+    func testCategoryAndSigned() {
         var filter = ReportFilter()
         XCTAssertFalse(filter.isOn)
-        XCTAssertTrue(filter.shows(report("FIRE", hoursAgo: 1000), at: now))
-        filter.keepHours = 6
-        XCTAssertTrue(filter.shows(report("FIRE", hoursAgo: 5), at: now))
-        XCTAssertFalse(filter.shows(report("FIRE", hoursAgo: 7), at: now))
         filter.hidden = [.road]
-        XCTAssertFalse(filter.shows(report("ROAD"), at: now))
+        XCTAssertFalse(filter.shows(report("ROAD")))
         filter.signedOnly = true
         for signer in [nil, .unknown, .revoked("x")] as [Signer?] {
-            XCTAssertFalse(filter.shows(report("FIRE", signer: signer), at: now))
+            XCTAssertFalse(filter.shows(report("FIRE", signer: signer)))
         }
-        for signer in [.me, .contact("x")] as [Signer] { XCTAssertTrue(filter.shows(report("FIRE", signer: signer), at: now)) }
+        for signer in [.me, .contact("x")] as [Signer] { XCTAssertTrue(filter.shows(report("FIRE", signer: signer))) }
     }
 
     func testDistressIsNeverHidden() {
-        let filter = ReportFilter(keepHours: 1, hidden: Set(Category.allCases), signedOnly: true)
-        XCTAssertTrue(filter.shows(report("SOS", hoursAgo: 500), at: now))
+        let filter = ReportFilter(hidden: Set(Category.allCases), signedOnly: true)
+        XCTAssertTrue(filter.shows(report("SOS", hoursAgo: 500)))
     }
 
     func testChatLocationOnlyWhenAsked() throws {
@@ -440,11 +436,11 @@ final class FindingTests: XCTestCase {
     func testDistanceKeepsDistressAndUnplaced() {
         let far = Coordinate(latitude: here.latitude + 0.1, longitude: here.longitude)
         let filter = ReportFilter(miles: 2, center: here)
-        XCTAssertTrue(filter.shows(report("ROAD", "", at: here), at: now))
-        XCTAssertFalse(filter.shows(report("ROAD", "", at: far), at: now))
-        XCTAssertTrue(filter.shows(report("SOS", "", at: far), at: now))
-        XCTAssertTrue(filter.shows(report("ROAD", "", at: nil), at: now))
-        XCTAssertTrue(ReportFilter(miles: 2).shows(report("ROAD", "", at: far), at: now))
+        XCTAssertTrue(filter.shows(report("ROAD", "", at: here)))
+        XCTAssertFalse(filter.shows(report("ROAD", "", at: far)))
+        XCTAssertTrue(filter.shows(report("SOS", "", at: far)))
+        XCTAssertTrue(filter.shows(report("ROAD", "", at: nil)))
+        XCTAssertTrue(ReportFilter(miles: 2).shows(report("ROAD", "", at: far)))
     }
 
     func testDistanceIsSaved() throws {
@@ -478,5 +474,89 @@ final class PaceTests: XCTestCase {
         try store.noteAttempt(at: now.addingTimeInterval(-2))
         XCTAssertEqual(try outbox.pace(now: now), "Waiting its turn: one message every 10 seconds")
         XCTAssertNil(try outbox.pace(now: now.addingTimeInterval(20)))
+    }
+}
+
+final class LifetimeTests: XCTestCase {
+    private func report(_ tag: String, hoursAgo: Double, keepUntil: Date? = nil) -> Report {
+        Report(from: 1, packet: 1, tag: tag, details: "", text: "", observedAt: now.addingTimeInterval(-hoursAgo * 3600),
+               source: .unsigned, placement: .placed(here), saidHere: false, keepUntil: keepUntil)
+    }
+
+    func testNothingExpiresUnlessAsked() {
+        XCTAssertFalse(Lifetimes().isExpired(report("FIRE", hoursAgo: 10_000), at: now))
+    }
+
+    func testOneReportBeatsItsCategoryWhichBeatsTheRest() {
+        let times = Lifetimes(hours: 6, byCategory: [.road: 24, .shelter: 0])
+        XCTAssertFalse(times.isExpired(report("FIRE", hoursAgo: 5), at: now))
+        XCTAssertTrue(times.isExpired(report("FIRE", hoursAgo: 7), at: now))
+        XCTAssertFalse(times.isExpired(report("ROAD", hoursAgo: 7), at: now))
+        XCTAssertTrue(times.isExpired(report("ROAD", hoursAgo: 25), at: now))
+        XCTAssertFalse(times.isExpired(report("SHELTER", hoursAgo: 1000), at: now))
+        // An expired report can be brought back, and a new one taken off early.
+        XCTAssertFalse(times.isExpired(report("FIRE", hoursAgo: 7, keepUntil: now.addingTimeInterval(3600)), at: now))
+        XCTAssertFalse(times.isExpired(report("FIRE", hoursAgo: 7, keepUntil: .distantFuture), at: now))
+        XCTAssertTrue(times.isExpired(report("SHELTER", hoursAgo: 1, keepUntil: now.addingTimeInterval(-1)), at: now))
+    }
+
+    func testDistressNeverExpires() {
+        let times = Lifetimes(hours: 1, byCategory: [.sos: 1])
+        XCTAssertFalse(times.isExpired(report("SOS", hoursAgo: 500, keepUntil: now.addingTimeInterval(-1)), at: now))
+    }
+
+    func testTimesAreSaved() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "lifetimes"))
+        defer { defaults.removePersistentDomain(forName: "lifetimes") }
+        let times = Lifetimes(hours: 24, byCategory: [.fire: 6, .shelter: 0])
+        times.save(defaults)
+        XCTAssertEqual(Lifetimes.load(defaults), times)
+    }
+
+    private func add(_ store: Store, packet: UInt32) throws {
+        _ = try store.save(from: 1, packet: packet, channel: "DSM", text: "#FIRE x", at: now, radioSigned: false)
+        try store.add(Report(from: 1, packet: packet, tag: "FIRE", details: "x", text: "#FIRE x", observedAt: now,
+                             source: .unsigned, placement: .placed(here), saidHere: false))
+    }
+
+    func testAcceptedAndTimeAreSeparateDecisions() throws {
+        let store = try Store(url: nil)
+        try add(store, packet: 1)
+        var report = try XCTUnwrap(store.reports().first)
+        try store.keep(report, until: .distantFuture)
+        try store.decide(report, .accepted, note: "neighbor called")
+        report = try XCTUnwrap(store.reports().first)
+        XCTAssertEqual(report.keepUntil, .distantFuture)
+        XCTAssertEqual(report.verdict, .accepted)
+        XCTAssertEqual(report.note, "neighbor called")
+        XCTAssertTrue(report.status.contains("Unverified"))
+        XCTAssertEqual(report.source, .unsigned)
+        try store.keep(report, until: nil)
+        report = try XCTUnwrap(store.reports().first)
+        XCTAssertNil(report.keepUntil)
+        XCTAssertEqual(report.verdict, .accepted)
+    }
+
+    func testDatabaseFromBuild5KeepsItsDecisions() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            let store = try Store(url: url)
+            try add(store, packet: 1)
+            try store.decide(XCTUnwrap(store.reports().first), .verified, note: "saw it")
+        }
+        // Build 5's database had no such column.
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "ALTER TABLE decisions DROP COLUMN keep_until; PRAGMA user_version = 5;", nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        for _ in 1...2 {
+            let upgraded = try Store(url: url)
+            let report = try XCTUnwrap(upgraded.reports().first)
+            XCTAssertEqual(report.verdict, .verified)
+            XCTAssertEqual(report.note, "saw it")
+            try upgraded.keep(report, until: now)
+            XCTAssertEqual(try upgraded.reports().first?.keepUntil, now)
+        }
     }
 }

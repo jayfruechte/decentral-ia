@@ -26,7 +26,7 @@ struct ReportDetail: View {
             reviewSection(report)
             Section {
                 LabeledContent("Status", value: report.status)
-                if !report.note.isEmpty, report.verdict == .verified { LabeledContent("Your note", value: report.note) }
+                if !report.note.isEmpty, report.verdict == .verified || report.verdict == .accepted { LabeledContent("Your note", value: report.note) }
                 if let delivery = report.delivery { LabeledContent("Delivery", value: delivery.label) }
                 LabeledContent("Source", value: report.sourceLabel)
                 if let signature = model.signature(of: report), signature.state != .sent,
@@ -60,6 +60,7 @@ struct ReportDetail: View {
             } footer: {
                 Text(footer(report))
             }
+            if report.category != .sos, !report.isDeclined { expirySection(report) }
         }
         .sheet(isPresented: $picking) {
             PointPicker(start: report.coordinate) { model.pin(report, at: $0) }
@@ -72,6 +73,11 @@ struct ReportDetail: View {
             case nil:
                 TextField("Note (optional)", text: $note)
                 Button("Verify", systemImage: "checkmark.seal") { model.decide(report, .verified, note: note) }
+                Button("Accept without verifying", systemImage: "hand.thumbsup") { model.decide(report, .accepted, note: note) }
+                Button("Decline", systemImage: "archivebox", role: .destructive) { model.decide(report, .declined) }
+            case .accepted:
+                Button("Verify", systemImage: "checkmark.seal") { model.decide(report, .verified, note: report.note) }
+                Button("Back to pending", systemImage: "arrow.uturn.backward") { model.decide(report, nil) }
                 Button("Decline", systemImage: "archivebox", role: .destructive) { model.decide(report, .declined) }
             case .verified:
                 Button("Remove my verification", systemImage: "arrow.uturn.backward") { model.decide(report, nil) }
@@ -84,8 +90,31 @@ struct ReportDetail: View {
         }
     }
 
+    private func expirySection(_ report: Report) -> some View {
+        let end = model.lifetimes.end(of: report)
+        return Section {
+            LabeledContent(end.map { $0 < model.now } == true ? "Left the map" : "Leaves the map",
+                           value: end?.formatted(date: .abbreviated, time: .shortened) ?? "When you decline it")
+            Menu("Change", systemImage: "clock") {
+                ForEach([1, 6, 24, 72], id: \.self) { hours in
+                    Button("\(Lifetimes.label(hours)) from now") { model.keep(report, until: Date().addingTimeInterval(Double(hours) * 3600)) }
+                }
+                Button("Keep until I decline it") { model.keep(report, until: .distantFuture) }
+                Button("Take off the map now") { model.keep(report, until: Date()) }
+            }
+            if report.keepUntil != nil {
+                Button("Use the usual time", systemImage: "arrow.uturn.backward") { model.keep(report, until: nil) }
+            }
+        } header: {
+            Text("Time on the map")
+        } footer: {
+            Text("Only on this phone. Expired reports are kept under History in Reports.")
+        }
+    }
+
     private func footer(_ report: Report) -> String {
         switch report.verdict {
+        case .accepted: "You're going by this report, but nobody has checked it on this phone. Your decision stays on this phone."
         case .verified: "You checked this yourself. Your decision stays on this phone and doesn't change the source."
         case .declined: "Kept in your archive. Repeat copies stay hidden. Other people's maps don't change."
         case nil: report.signerKey == nil
@@ -114,6 +143,7 @@ extension Report {
 
     var status: String {
         switch verdict {
+        case .accepted: "Accepted · Unverified"
         case .verified: "Verified by you"
         case .declined: "Declined by you"
         case nil: "Pending · Unverified"

@@ -28,6 +28,8 @@ struct Report: Identifiable, Equatable {
     var note = ""
     /// A pin the owner placed or moved. It wins over the received location.
     var movedTo: Coordinate?
+    /// When this one report leaves the map, whatever its category does. `.distantFuture` means never.
+    var keepUntil: Date?
     /// Set when this phone sent the report.
     var delivery: OutgoingState?
 
@@ -86,7 +88,8 @@ struct MapLine: Identifiable, Equatable {
     }
 }
 
-enum Verdict: String { case verified, declined }
+/// Accepted means worth acting on, though the owner hasn't checked it. It must never look verified.
+enum Verdict: String { case accepted, verified, declined }
 
 /// A message as heard, for the chat screen.
 struct HeardMessage: Equatable {
@@ -175,6 +178,12 @@ final class Store {
                 try run("PRAGMA user_version = 5")
             }
         }
+        if version < 6 {
+            try transaction {
+                try run("ALTER TABLE decisions ADD COLUMN keep_until REAL")
+                try run("PRAGMA user_version = 6")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -208,7 +217,7 @@ final class Store {
         let all = try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
             r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state, \
-            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id \
+            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until \
             FROM reports r JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
             LEFT JOIN nodes n ON n.number = r.from_node \
             LEFT JOIN decisions d ON d.from_node = r.from_node AND d.packet = r.packet \
@@ -241,6 +250,7 @@ final class Store {
                           saidHere: row.int(8) == 1, placeNote: row.string(13),
                           senderName: name.isEmpty ? String(format: "!%08x", from) : name,
                           verdict: row.string(14).flatMap(Verdict.init), note: row.string(15) ?? "", movedTo: moved,
+                          keepUntil: row.double(24).map { Date(timeIntervalSince1970: $0) },
                           delivery: row.string(18).flatMap(OutgoingState.init),
                           signerKey: key, signedAt: row.double(20).map { Date(timeIntervalSince1970: $0) }, signer: signer)
         }
@@ -267,7 +277,7 @@ final class Store {
 
     // MARK: Decisions
 
-    /// Verifies or declines a report, or with nil takes that back. A moved pin stays.
+    /// Accepts, verifies or declines a report, or with nil takes that back. A moved pin stays.
     func decide(_ report: Report, _ verdict: Verdict?, note: String = "", at date: Date = Date()) throws {
         try decisionRow(for: report)
         try run("UPDATE decisions SET verdict = ?, note = ?, decided_at = ? WHERE from_node = ? AND packet = ?",
@@ -279,6 +289,13 @@ final class Store {
         try decisionRow(for: report)
         try run("UPDATE decisions SET latitude = ?, longitude = ?, decided_at = ? WHERE from_node = ? AND packet = ?",
                 [place?.latitude, place?.longitude, date.timeIntervalSince1970, Int64(report.from), Int64(report.packet)])
+    }
+
+    /// Sets when this report leaves the map. Nil goes back to its category's time.
+    func keep(_ report: Report, until date: Date?) throws {
+        try decisionRow(for: report)
+        try run("UPDATE decisions SET keep_until = ? WHERE from_node = ? AND packet = ?",
+                [date?.timeIntervalSince1970, Int64(report.from), Int64(report.packet)])
     }
 
     private func decisionRow(for report: Report) throws {

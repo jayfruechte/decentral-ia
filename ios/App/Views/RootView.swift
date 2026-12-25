@@ -173,6 +173,7 @@ struct ReportsScreen: View {
         }
     }
 
+    private var history: [Report] { model.expired + model.filteredOut }
     private var toReview: [Report] { model.toReview.filter { $0.matches(query) } }
     private var onMap: [Report] { model.onMap.filter { $0.matches(query) } }
 
@@ -229,10 +230,10 @@ struct ReportsScreen: View {
                         }
                     }
                 }
-                if !model.history.isEmpty || !model.archived.isEmpty {
+                if !history.isEmpty || !model.archived.isEmpty {
                     Section {
-                        if !model.history.isEmpty {
-                            NavigationLink("History (\(model.history.count) filtered out)") { HistoryScreen() }
+                        if !history.isEmpty {
+                            NavigationLink("History (\(history.count) not on the map)") { HistoryScreen() }
                         }
                         if !model.archived.isEmpty {
                             NavigationLink("Archive (\(model.archived.count) declined)") { ArchiveScreen() }
@@ -290,12 +291,24 @@ struct HistoryScreen: View {
     @State private var opened: Report?
 
     var body: some View {
-        List(model.history) { report in
-            Button { opened = report } label: { ReportRow(report: report) }
+        List {
+            if !model.expired.isEmpty { Section("Expired") { rows(model.expired) } }
+            if !model.filteredOut.isEmpty { Section("Left out by your filters") { rows(model.filteredOut) } }
+        }
+        .overlay {
+            if model.expired.isEmpty, model.filteredOut.isEmpty { ContentUnavailableView("Nothing here", systemImage: "clock") }
         }
         .buttonStyle(.plain)
         .navigationTitle("History")
         .sheet(item: $opened) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
+    }
+}
+
+extension HistoryScreen {
+    private func rows(_ reports: [Report]) -> some View {
+        ForEach(reports) { report in
+            Button { opened = report } label: { ReportRow(report: report) }
+        }
     }
 }
 

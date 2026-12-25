@@ -31,6 +31,7 @@ final class AppModel {
     /// Reports whose pins are on top of one another, to pick from.
     var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
+    var lifetimes = Lifetimes.load() { didSet { lifetimes.save() } }
     var hereLimits = HereLimits.load() {
         didSet {
             hereLimits.save()
@@ -40,11 +41,13 @@ final class AppModel {
     /// Brought up to date now and then, so old reports leave the map while it's open.
     private(set) var now = Date()
 
-    private var current: [Report] { reports.filter { !$0.isDeclined && filter.shows($0, at: now) } }
+    private var active: [Report] { reports.filter { !$0.isDeclined && !lifetimes.isExpired($0, at: now) } }
+    private var current: [Report] { active.filter(filter.shows) }
     var toReview: [Report] { current.filter { $0.coordinate == nil } }
     var onMap: [Report] { current.filter { $0.coordinate != nil } }
     /// Left out by the filters.
-    var history: [Report] { reports.filter { !$0.isDeclined && !filter.shows($0, at: now) } }
+    var filteredOut: [Report] { active.filter { !filter.shows($0) } }
+    var expired: [Report] { reports.filter { !$0.isDeclined && lifetimes.isExpired($0, at: now) } }
     func tick() { now = Date() }
     var archived: [Report] { reports.filter(\.isDeclined) }
     /// Other people's reports still waiting for a location.
@@ -173,6 +176,10 @@ final class AppModel {
 
     func decide(_ report: Report, _ verdict: Verdict?, note: String = "") {
         perform("Your decision couldn't be saved") { try store?.decide(report, verdict, note: note) }
+    }
+
+    func keep(_ report: Report, until date: Date?) {
+        perform("That couldn't be saved") { try store?.keep(report, until: date) }
     }
 
     func pin(_ report: Report, at place: Coordinate?) {
