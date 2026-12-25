@@ -1,6 +1,12 @@
 import MapLibre
 import SwiftUI
 
+/// Somewhere to move the map to, once.
+struct MapFocus: Equatable {
+    var id = UUID()
+    var place: Coordinate
+}
+
 struct OfflineMap: UIViewRepresentable {
     var reports: [Report]
     @Binding var selected: Report?
@@ -12,6 +18,9 @@ struct OfflineMap: UIViewRepresentable {
     /// While not nil, taps add to the path and don't open pins.
     var measuring: [Coordinate]?
     var measured: (Coordinate) -> Void = { _ in }
+    var places: [UsefulPlace] = []
+    var openPlace: (UsefulPlace) -> Void = { _ in }
+    var focus: MapFocus?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -45,6 +54,8 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.show(reports, on: map)
         context.coordinator.show(notes, on: map)
         context.coordinator.draw(lines, measuring, on: map)
+        context.coordinator.show(places, on: map)
+        context.coordinator.move(to: focus, on: map)
     }
 
     final class Pin: MLNPointAnnotation {
@@ -81,9 +92,103 @@ struct OfflineMap: UIViewRepresentable {
         func gestureRecognizer(_ first: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
-            guard let points = parent.measuring, !MapLine.isArea(points), let map = tap.view as? MLNMapView else { return }
+            guard let map = tap.view as? MLNMapView else { return }
+            guard let points = parent.measuring else { return openPlace(at: tap.location(in: map), on: map) }
+            guard !MapLine.isArea(points) else { return }
             let point = map.convert(tap.location(in: map), toCoordinateFrom: map)
             parent.measured(Coordinate(latitude: point.latitude, longitude: point.longitude))
+        }
+
+        // Useful places are drawn into the map itself, under every pin, so they can never cover a report.
+        private static let placeLayer = "useful-places"
+        private var shownPlaces: [UsefulPlace] = []
+        private var movedTo: UUID?
+
+        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+            shownPlaces = []
+            show(parent.places, on: mapView)
+        }
+
+        func show(_ places: [UsefulPlace], on map: MLNMapView) {
+            guard places != shownPlaces, let style = map.style else { return }
+            shownPlaces = places
+            let shape = MLNShapeCollectionFeature(shapes: places.enumerated().map { i, place in
+                let feature = MLNPointFeature()
+                feature.coordinate = CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon)
+                feature.attributes = ["index": i, "icon": Self.icon(place.kind), "name": place.name ?? ""]
+                return feature
+            })
+            // The map's own hospital and fire station names would double up.
+            style.layer(withIdentifier: "poi")?.isVisible = places.isEmpty
+            if let source = style.source(withIdentifier: Self.placeLayer) as? MLNShapeSource {
+                source.shape = shape
+                return
+            }
+            for kind in UsefulPlace.Kind.allCases { style.setImage(Self.image(kind), forName: Self.icon(kind)) }
+            let source = MLNShapeSource(identifier: Self.placeLayer, shape: shape)
+            style.addSource(source)
+            let icons = MLNSymbolStyleLayer(identifier: Self.placeLayer, source: source)
+            icons.iconImageName = NSExpression(forKeyPath: "icon")
+            icons.iconAllowsOverlap = NSExpression(forConstantValue: true)
+            style.addLayer(icons)
+            let names = MLNSymbolStyleLayer(identifier: Self.placeLayer + "-names", source: source)
+            names.text = NSExpression(forKeyPath: "name")
+            names.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular"])
+            names.textFontSize = NSExpression(forConstantValue: 12)
+            names.textAnchor = NSExpression(forConstantValue: "top")
+            names.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.1)))
+            names.textColor = NSExpression(forConstantValue: Self.placeColor)
+            names.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            names.textHaloWidth = NSExpression(forConstantValue: 1.5)
+            names.minimumZoomLevel = 13
+            style.addLayer(names)
+        }
+
+        func move(to focus: MapFocus?, on map: MLNMapView) {
+            guard let focus, focus.id != movedTo else { return }
+            movedTo = focus.id
+            map.setCenter(CLLocationCoordinate2D(latitude: focus.place.latitude, longitude: focus.place.longitude),
+                          zoomLevel: max(map.zoomLevel, 15), animated: true)
+        }
+
+        private func openPlace(at point: CGPoint, on map: MLNMapView) {
+            // A report or note under the finger wins.
+            let covered = (Array(pins.values) as [MLNPointAnnotation] + Array(notePins.values)).contains {
+                let spot = map.convert($0.coordinate, toPointTo: map)
+                return abs(spot.x - point.x) <= 22 && abs(spot.y - point.y) <= 22
+            }
+            guard !covered else { return }
+            let near = map.visibleFeatures(in: CGRect(x: point.x - 18, y: point.y - 18, width: 36, height: 36),
+                                           styleLayerIdentifiers: [Self.placeLayer])
+            let closest = near.compactMap { feature -> (UsefulPlace, CGFloat)? in
+                guard let i = (feature.attribute(forKey: "index") as? NSNumber)?.intValue, shownPlaces.indices.contains(i) else { return nil }
+                let spot = map.convert(feature.coordinate, toPointTo: map)
+                return (shownPlaces[i], hypot(spot.x - point.x, spot.y - point.y))
+            }.min { $0.1 < $1.1 }
+            if let closest { parent.openPlace(closest.0) }
+        }
+
+        private static let placeColor = UIColor(red: 0.10, green: 0.30, blue: 0.45, alpha: 1)
+        private static func icon(_ kind: UsefulPlace.Kind) -> String { "useful-" + kind.rawValue }
+
+        /// White and square, unlike a report's round colored pin.
+        private static func image(_ kind: UsefulPlace.Kind) -> UIImage {
+            let size = CGSize(width: 24, height: 24)
+            return UIGraphicsImageRenderer(size: size).image { _ in
+                let box = UIBezierPath(roundedRect: CGRect(x: 1, y: 1, width: 22, height: 22), cornerRadius: 5)
+                UIColor.white.setFill()
+                box.fill()
+                placeColor.setStroke()
+                box.lineWidth = 1.5
+                box.stroke()
+                let symbol = UIImage(systemName: kind.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))?
+                    .withTintColor(placeColor, renderingMode: .alwaysOriginal)
+                if let symbol {
+                    let scale = min(1, 16 / max(symbol.size.width, symbol.size.height))
+                    let fit = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
+                    symbol.draw(in: CGRect(x: 12 - fit.width / 2, y: 12 - fit.height / 2, width: fit.width, height: fit.height))
+                }
+            }
         }
 
         func draw(_ lines: [MapLine], _ measuring: [Coordinate]?, on map: MLNMapView) {

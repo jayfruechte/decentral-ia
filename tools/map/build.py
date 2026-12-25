@@ -4,6 +4,7 @@
 Writes to ios/App/Resources/Map:
   desmoines.mbtiles  vector tiles
   streets.json       street names and where they cross
+  useful.json        hospitals, fire stations, libraries, pharmacies and drinking water
   package.json       what the package covers and when the data was current
 """
 import glob, gzip, json, math, os, sqlite3, struct, sys, time
@@ -304,6 +305,31 @@ def street_index(roads):
     return {"streets": list(names), "crossings": crossings}
 
 
+def useful(elements):
+    """Places people look for in an emergency. The map data says they exist, not that they're open."""
+    def meters(a, b):
+        return math.hypot((a["lat"] - b["lat"]) * 111320, (a["lon"] - b["lon"]) * 111320 * math.cos(math.radians(a["lat"])))
+    found = []
+    for e in elements:
+        t, c = e["tags"], e.get("center", e)
+        kind = "hospital" if t.get("healthcare") == "hospital" else t.get("amenity", "drinking_water")
+        if "lat" not in c or t.get("drinking_water") == "no" or (kind != "hospital" and t.get("access") in ("private", "no")):
+            continue
+        street = " ".join(t[k] for k in ("addr:housenumber", "addr:street") if k in t) if "addr:street" in t else ""
+        place = {"kind": kind, "name": t.get("name", ""), "lat": round(c["lat"], 5), "lon": round(c["lon"], 5),
+                 "address": ", ".join(x for x in (street, t.get("addr:city", "")) if x), "phone": t.get("phone", "").split(";")[0].strip()}
+        found.append({k: v for k, v in place.items() if v != ""})
+    kept = []
+    # Named ones first: a nameless building on a hospital's grounds, or the same place drawn twice, isn't another place.
+    for p in sorted(found, key=lambda p: (p["kind"], "name" not in p, p.get("name", ""), p["lat"], p["lon"])):
+        near = 400 if p["kind"] == "hospital" and "name" not in p else 150
+        if p["kind"] != "drinking_water" and any(
+                k["kind"] == p["kind"] and p.get("name", k.get("name")) == k.get("name") and meters(k, p) < near for k in kept):
+            continue
+        kept.append(p)
+    return kept
+
+
 def main():
     started = time.time()
     roads, stamp = load("roads-*.json")
@@ -383,6 +409,9 @@ def main():
     index = street_index(roads)
     with open(os.path.join(OUT, "streets.json"), "w") as f:
         json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
+    elements, checked = load("useful.json")
+    with open(os.path.join(OUT, "useful.json"), "w") as f:
+        json.dump({"dataDate": checked, "places": useful(elements)}, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT, "package.json"), "w") as f:
         json.dump({"name": "Des Moines area", "bounds": BOUNDS, "dataDate": stamp, "minZoom": MINZOOM, "maxZoom": MAXZOOM,
                    "attribution": "© OpenStreetMap contributors", "license": "ODbL-1.0"}, f, ensure_ascii=False, indent=2)

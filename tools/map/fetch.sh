@@ -26,5 +26,6 @@ B="$S,$W,$N,$E"
 get places.json "(node[place~'^(city|town|village|suburb|neighbourhood)\$']($B);nwr[amenity~'^(hospital|fire_station)\$']($B););out tags center qt;" & a=$!
 get areas.json "(way[natural=water]($B);relation[natural=water]($B);way[waterway~'^(river|stream|canal)\$']($B);way[leisure~'^(park|nature_reserve|golf_course)\$']($B);relation[leisure~'^(park|nature_reserve)\$']($B);way[landuse=cemetery]($B);way[aeroway=runway]($B);way[railway=rail]($B););out body geom qt;" & b=$!
 wait $a; rc=$?; wait $b; rd=$?
+get useful.json "(nwr[amenity~'^(hospital|fire_station|library|pharmacy|drinking_water)\$']($B);nwr[healthcare=hospital]($B);nwr[man_made=water_tap][drinking_water=yes]($B););out tags center qt;"; re=$?
 rm -f roads.json; ls -la
-exit $((ra + rb + rc + rd))
+exit $((ra + rb + rc + rd + re))
