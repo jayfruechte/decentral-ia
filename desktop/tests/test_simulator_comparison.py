@@ -40,5 +40,15 @@ def test_require_phone_proof():
     ):
         with pytest.raises(SystemExit, match="Missing"):
             check_signed(phone, [row | change])
-    with pytest.raises(SystemExit, match="Send"):
-        check_signed(phone, [row | dict(delivery="Queued")])
+    for status in ("Queued", "Sending", "Refused", "Stale", "Uncertain", "Approved"):
+        pending = row | {"id": 2, "delivery": status}
+        for rows in ([pending], [row, pending], [pending, row]):
+            with pytest.raises(
+                SystemExit, match=f"incomplete: desktop entry 2 .*{status}"
+            ):
+                check_signed(phone, rows)
+    for status in ("", "Canceled"):
+        skipped = row | {"id": 3, "body": "unsent", "delivery": status}
+        check_signed(phone, [row, skipped])
+        with pytest.raises(SystemExit, match="Send"):
+            check_signed(phone, [skipped])

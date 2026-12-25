@@ -14,9 +14,13 @@ def check_signed(phone, rows):
         if (
             entry["origin"] != "You"
             or entry["source"] != "App-signed"
-            or entry["delivery"] != "Simulated"
+            or entry["delivery"] in ("", "Canceled")
         ):
             continue
+        if entry["delivery"] != "Simulated":
+            raise SystemExit(
+                f"Signed send incomplete: desktop entry {entry['id']} ({entry['delivery']})"
+            )
         matches = phone.execute(
             """select r.latitude, r.longitude, r.details, s.public_key, s.observed_at
                from messages m join reports r using(from_node,packet)
@@ -47,7 +51,7 @@ def main():
     parser.add_argument(
         "--require-signed",
         action="store_true",
-        help="Also require a signed desktop send and compare its proof",
+        help="Require at least one signed send and compare every non-canceled signed send",
     )
     args = parser.parse_args()
     state = json.loads(

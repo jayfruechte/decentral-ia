@@ -85,6 +85,7 @@ def test_limit():
     text = "#INFO NOLOC | " + "x" * 113
     assert len(sig.sign(key, text)[0].encode()) == 165
     for invalid in (
+        text + "x",
         text + "é",
         "#FIRE HERE",
         "#SOS NOLOC",
