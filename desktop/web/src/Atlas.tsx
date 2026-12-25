@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { Map as AtlasMap, Marker, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
+  History,
   Plus,
   Minus,
   LocateFixed,
@@ -140,6 +141,8 @@ function Pin({
   );
 }
 export function Atlas({
+  past,
+  lookBack,
   rows,
   selected,
   pick,
@@ -148,6 +151,8 @@ export function Atlas({
   center: moved,
   temporary,
 }: {
+  past: boolean;
+  lookBack: () => void;
   rows: Entry[];
   temporary: boolean;
   selected?: Entry;
@@ -371,6 +376,15 @@ export function Atlas({
       )}
       {error && <div className="warning maperror">{error}</div>}
       <div className="tools">
+        <button
+          aria-label={past ? "Stop looking back" : "Look back"}
+          title="Look back"
+          disabled={placing}
+          onClick={lookBack}
+          aria-pressed={past}
+        >
+          <History />
+        </button>
         <button aria-label="Zoom in" onClick={() => map?.zoomIn()}>
           <Plus />
         </button>
