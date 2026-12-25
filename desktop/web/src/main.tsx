@@ -1,3 +1,4 @@
+import { ExpirySettings, ReportExpiry, verdict } from "./Incidents";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -60,15 +61,21 @@ function App() {
   const reviewNote = useRef<HTMLInputElement>(null);
   const [filters, filterBy] = useFilters();
   const middle = useRef<[number, number]>([-93.626, 41.592]);
-  const current = entries.filter(
+  const available = entries.filter(
     (e) => e.kind !== "CHAT" && e.status !== "Declined",
   );
+  const expired = available.filter((e) => e.expired);
+  const current = available.filter((e) => !e.expired);
   const reports = current.filter((e) => shows(e, filters));
   const history = current.filter((e) => !shows(e, filters));
   // With nothing left in History its button goes away, so don't stay on it.
   useEffect(() => {
-    if (filter === "History" && !history.length) narrow("All");
-  }, [filter, history.length]);
+    if (
+      (filter === "Expired" && !expired.length) ||
+      (filter === "History" && !history.length)
+    )
+      narrow("All");
+  }, [filter, history.length, expired.length]);
   const queue = reports.filter((e) => e.lon === null);
   const outbox = entries.filter(
     (e) =>
@@ -84,14 +91,17 @@ function App() {
           ? outbox
           : tab === "Review"
             ? queue
-            : filter === "History"
-              ? history
-              : reports
+            : filter === "Expired"
+              ? expired
+              : filter === "History"
+                ? history
+                : reports
   )
     .filter(
       (e) =>
         tab !== "Reports" ||
         filter === "All" ||
+        filter === "Expired" ||
         filter === "History" ||
         e.status === filter,
     )
@@ -350,7 +360,7 @@ function App() {
                 Back to {tab.toLowerCase()}
               </button>
               <h2>{category(selected.kind).label}</h2>
-              <span className="badge">{selected.status}</span>{" "}
+              <span className="badge">{verdict(selected)}</span>{" "}
               <span className="badge">{selected.source}</span>
               {selected.signer && (
                 <>
@@ -389,6 +399,12 @@ function App() {
                   Put back where it was received
                 </button>
               )}
+              {selected.kind !== "SOS" && selected.status !== "Declined" && (
+                <ReportExpiry
+                  entry={selected}
+                  save={(payload) => request("expiry", payload, () => {})}
+                />
+              )}
               {selected.kind === "SOS" ? (
                 <div className="warning">
                   Unverified message. This app cannot summon help.
@@ -412,7 +428,7 @@ function App() {
                       ? "Click map to save · Cancel"
                       : "Set location on map"}
                   </button>
-                  {selected.status !== "Verified" && (
+                  {selected.status === "Pending" && (
                     <input
                       key={selected.id}
                       ref={reviewNote}
@@ -421,13 +437,34 @@ function App() {
                       placeholder="Verification note (optional)"
                     />
                   )}
+                  {selected.status === "Pending" && (
+                    <button
+                      className="wide outline"
+                      onClick={() =>
+                        update(selected, "Accepted", {
+                          note: reviewNote.current?.value ?? "",
+                        })
+                      }
+                    >
+                      Accept without verifying
+                    </button>
+                  )}
+                  {selected.status === "Accepted" && (
+                    <button
+                      className="outline wide"
+                      onClick={() => update(selected, "Pending")}
+                    >
+                      Back to pending
+                    </button>
+                  )}
                   <div className="actions">
                     <button
                       className="primary"
                       disabled={!selected.lon || selected.status === "Verified"}
                       onClick={() =>
                         update(selected, "Verified", {
-                          note: reviewNote.current?.value ?? "",
+                          note:
+                            reviewNote.current?.value ?? selected.review ?? "",
                         })
                       }
                     >
@@ -483,7 +520,9 @@ function App() {
                       {[
                         "All",
                         "Pending",
+                        "Accepted",
                         "Verified",
+                        ...(expired.length ? ["Expired"] : []),
                         ...(history.length ? ["History"] : []),
                       ].map((f) => (
                         <button
@@ -491,7 +530,13 @@ function App() {
                           className={filter === f ? "selected" : ""}
                           onClick={() => narrow(f)}
                         >
-                          {f === "History" ? `History (${history.length})` : f}
+                          {f === "Expired"
+                            ? `Expired (${expired.length})`
+                            : f === "Accepted"
+                              ? "Accepted · Unverified"
+                              : f === "History"
+                                ? `History (${history.length})`
+                                : f}
                         </button>
                       ))}
                     </div>
@@ -570,7 +615,7 @@ function App() {
                         </div>
                         <div className="meta">
                           <span className={"badge " + r.status}>
-                            {r.status}
+                            {verdict(r)}
                           </span>
                           {r.source}
                           {r.lon == null && " · Needs location"}
@@ -620,7 +665,11 @@ function App() {
         </aside>
         <Atlas
           rows={[
-            ...(tab === "Reports" && !selected ? list : reports),
+            ...(tab === "Reports" &&
+            !selected &&
+            !["Expired", "History"].includes(filter)
+              ? list
+              : reports),
             // A distress pin stays on the map whatever the list is narrowed to.
             ...reports.filter(
               (r) =>
@@ -630,7 +679,7 @@ function App() {
                 !list.includes(r),
             ),
           ]}
-          selected={selected}
+          selected={selected?.expired ? undefined : selected}
           pick={pick}
           onPoint={point}
           placing={placing || compose}
@@ -643,6 +692,10 @@ function App() {
               Close
             </button>
             <h2>Station details</h2>
+            <ExpirySettings
+              policy={data.lifetimes ?? {}}
+              save={(payload) => request("expiry", payload, () => {})}
+            />
             <strong>New HERE reports</strong>
             {[
               [30, 60, 120, 300],

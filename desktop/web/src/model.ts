@@ -15,6 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 export type Entry = {
+  keep_until?: number | null;
+  expires?: number | null;
+  expired?: boolean;
   trusted?: boolean;
   review?: string;
   moved?: number;
@@ -38,6 +41,7 @@ export type Entry = {
   note: string;
 };
 export type State = {
+  lifetimes?: Record<string, number>;
   limits?: [number, number];
   entries: Entry[];
   status: string;

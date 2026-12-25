@@ -1,3 +1,4 @@
+from . import incidents
 import hashlib
 import sqlite3
 import threading
@@ -18,6 +19,9 @@ class Store:
                 id integer primary key, created real, body text, kind text, location text,
                 detail text, lon real, lat real, origin text, status text,
                 packet text, delivery text)""")
+            self.db.execute(
+                "create table if not exists lifetimes (category text primary key,hours integer)"
+            )
             self.contacts = Contacts(self.db)
             self.db.execute(
                 "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
@@ -34,6 +38,7 @@ class Store:
                 ("signer", "text"),
                 ("observed", "integer"),
                 ("frame", "blob"),
+                ("keep_until", "real"),
                 ("phase", "integer default 0"),
             ]:
                 if col not in columns:
@@ -184,9 +189,17 @@ class Store:
             self.db.execute(
                 """update entries set lon=?,lat=?,note='Recent radio position'
                 where location='HERE' and lon is null and origin='Mesh'
-                and status='Pending' and packet like ? and abs(created-?)<=?""",
+                and status in ('Pending','Accepted') and packet like ? and abs(created-?)<=?""",
                 (lon, lat, f"{sender}/%", measured, seconds),
             )
+
+    def lifetimes(self):
+        with self.lock:
+            return dict(self.db.execute("select category,hours from lifetimes"))
+
+    def expiry(self, hours, category=None, rid=None):
+        with self.lock, self.db:
+            incidents.set_expiry(self.db, hours, category, rid)
 
     def entries(self):
         with self.lock:
@@ -195,7 +208,7 @@ class Store:
             rows = [
                 dict(r)
                 for r in self.db.execute(
-                    "select e.id,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
+                    "select e.id,keep_until,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
                 )
             ]
             for r in rows:
@@ -207,6 +220,7 @@ class Store:
                         or (r["callsign"] is not None and not r["revoked"])
                     )
                 )
+            incidents.annotate(rows, self.lifetimes(), time.time())
             return rows
 
     def update(self, rid, action, lon=None, lat=None, note=""):
@@ -251,12 +265,13 @@ class Store:
                     (rid,),
                 )
             elif (
-                action in ("Verified", "Declined", "Pending")
+                action in ("Verified", "Declined", "Pending", "Accepted")
+                and (action != "Accepted" or r["status"] == "Pending")
                 and r["kind"] not in ("CHAT", "SOS")
                 and (action != "Verified" or r["lat"] is not None)
             ):
                 self.db.execute("update entries set status=? where id=?", (action, rid))
-                if action == "Verified":
+                if action in ("Verified", "Accepted"):
                     self.db.execute(
                         "update entries set review=? where id=?",
                         (note.strip()[:200], rid),
