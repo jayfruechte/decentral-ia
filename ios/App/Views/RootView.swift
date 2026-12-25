@@ -371,7 +371,7 @@ struct ReportRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 heading {
-                    Text(report.title).font(.headline)
+                    Text(report.title).font(.headline).fixedSize(horizontal: false, vertical: large)
                     if !large { Spacer() }
                     Text(report.observedAt, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
                 }

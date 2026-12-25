@@ -7,6 +7,7 @@ struct ReportDetail: View {
     @State private var picking = false
     @State private var grouping = false
     @State private var opened: Report?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// The sheet was opened with a copy; show what's saved now.
     private var current: Report { model.reports.first { $0.id == report.id } ?? report }
@@ -16,8 +17,13 @@ struct ReportDetail: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(report.title, systemImage: report.category.symbol).font(.title2.bold())
-                        .foregroundStyle(report.category.color)
+                    // Beside the icon, the largest text sizes leave no room for a word like "Distress".
+                    let heading = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+                    heading {
+                        Image(systemName: report.category.symbol).accessibilityHidden(true)
+                        Text(report.title).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.title2.bold()).foregroundStyle(report.category.color)
                     Text(report.displayText).font(.body).textSelection(.enabled)
                 }
                 .padding(.vertical, 4)
@@ -37,7 +43,7 @@ struct ReportDetail: View {
                 }
                 if let signer = report.signerLabel { LabeledContent("Signed by", value: signer) }
                 if let key = report.signerKey {
-                    Text("Key \(DIA1.hex(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text("Key \(DIA1.readable(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let signed = report.signedAt {
                     LabeledContent("Signer's time", value: signed.formatted(date: .abbreviated, time: .shortened))

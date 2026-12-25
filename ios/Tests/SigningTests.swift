@@ -69,6 +69,10 @@ final class DIA1Tests: XCTestCase {
         }
     }
 
+    func testReadableKey() {
+        XCTAssertEqual(DIA1.readable(Data([0xd7, 0x5a, 0x98, 0x01, 0x82])), "d75a 9801 82")
+    }
+
     func testContacts() throws {
         let code = try DIA1.card(key, callsign: "Drill-1")
         XCTAssertEqual(DIA1.contact(from: code), DIA1.Contact(publicKey: key.publicKey.rawRepresentation, callsign: "Drill-1"))

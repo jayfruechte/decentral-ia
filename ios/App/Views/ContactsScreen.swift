@@ -28,7 +28,7 @@ struct ContactsScreen: View {
                     ForEach(model.contacts) { contact in
                         VStack(alignment: .leading, spacing: 3) {
                             Text(contact.callsign).font(.headline)
-                            Text(DIA1.hex(contact.publicKey)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            Text(DIA1.readable(contact.publicKey)).font(.caption.monospaced()).foregroundStyle(.secondary)
                             if contact.revoked {
                                 Text("Revoked").font(.caption).foregroundStyle(.red)
                             } else {
@@ -74,7 +74,7 @@ struct ContactsScreen: View {
                     Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(maxWidth: 260)
                         .frame(maxWidth: .infinity).accessibilityLabel("Your contact code as a QR code")
                 }
-                Text(DIA1.hex(identity.key.publicKey.rawRepresentation)).font(.caption.monospaced()).textSelection(.enabled)
+                Text(DIA1.readable(identity.key.publicKey.rawRepresentation)).font(.caption.monospaced()).textSelection(.enabled)
                 ShareLink("Share code as text", item: code)
                 Button("Replace my key…", role: .destructive) { replacing = true }
             } else {
@@ -177,7 +177,7 @@ private struct ConfirmContact: View {
             List {
                 Section {
                     LabeledContent("Callsign", value: contact.callsign)
-                    Text(DIA1.hex(contact.publicKey)).font(.body.monospaced()).textSelection(.enabled)
+                    Text(DIA1.readable(contact.publicKey)).font(.body.monospaced()).textSelection(.enabled)
                 } footer: {
                     Text("Compare the whole key with the one on their screen, in person. A callsign alone proves nothing.")
                 }

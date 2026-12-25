@@ -129,6 +129,11 @@ enum DIA1 {
 
     static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
 
+    /// A key to compare by eye. Unbroken, it wraps with a hyphen that looks like part of the key.
+    static func readable(_ key: Data) -> String {
+        stride(from: 0, to: key.count, by: 2).map { hex(key.dropFirst($0).prefix(2)) }.joined(separator: " ")
+    }
+
     private static func base64URL(_ data: Data) -> String {
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
