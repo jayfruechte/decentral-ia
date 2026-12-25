@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { Map as AtlasMap, Marker, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
+  Crosshair,
   History,
   Plus,
   Minus,
@@ -147,6 +148,7 @@ function Pin({
   );
 }
 export function Atlas({
+  reviewing,
   past,
   lookBack,
   rows,
@@ -157,6 +159,7 @@ export function Atlas({
   center: moved,
   temporary,
 }: {
+  reviewing: boolean;
   past: boolean;
   lookBack: () => void;
   rows: Entry[];
@@ -201,27 +204,41 @@ export function Atlas({
       m.once("idle", () => {
         m.getCanvas().dataset.ready = "true";
       });
-      m.on("click", (e) => {
-        if (mode.current.placing)
-          return click.current(e.lngLat.lng, e.lngLat.lat);
+      const choose = (lng: number, lat: number) => {
+        if (mode.current.placing) return click.current(lng, lat);
         if (mode.current.draft) return;
         if (mode.current.adding) {
           add(false);
           edit({
             kind: "note",
             title: "",
-            points: [[e.lngLat.wrap().lng, e.lngLat.lat]],
+            points: [[lng, lat]],
           });
           return;
         }
         if (tracing.current)
           trace((p) =>
-            !p || closed(p) || p.length >= 500
-              ? p
-              : [...p, [e.lngLat.wrap().lng, e.lngLat.lat]],
+            !p || closed(p) || p.length >= 500 ? p : [...p, [lng, lat]],
           );
-        else click.current(e.lngLat.lng, e.lngLat.lat);
-      });
+        else click.current(lng, lat);
+      };
+      m.on("click", ({ lngLat }) => choose(lngLat.wrap().lng, lngLat.lat));
+      const canvas = m.getCanvas();
+      const placeCenter = (event: KeyboardEvent) => {
+        const { adding, draft, placing } = mode.current;
+        if (
+          event.key !== "Enter" ||
+          event.repeat ||
+          event.isComposing ||
+          (!placing && (draft || (!adding && !tracing.current)))
+        )
+          return;
+        event.preventDefault();
+        m.stop();
+        const point = m.getCenter().wrap();
+        choose(point.lng, point.lat);
+      };
+      canvas.addEventListener("keydown", placeCenter);
       m.on("moveend", () => {
         const at = m.getCenter();
         moved.current = [at.lng, at.lat];
@@ -232,6 +249,7 @@ export function Atlas({
       });
       set(m);
       return () => {
+        canvas.removeEventListener("keydown", placeCenter);
         m.remove();
       };
     } catch (e) {
@@ -295,6 +313,41 @@ export function Atlas({
       map.off("idle", show);
     };
   }, [map, path]);
+  const picking =
+    placing ||
+    (!draft && (adding || (!!path && !closed(path) && path.length < 500)));
+  const [position, reportPosition] = useState("");
+  const [focused, focus] = useState(false);
+  useEffect(() => {
+    if (!map || !picking) return;
+    const canvas = map.getCanvas();
+    const describe = () => {
+      const point = map.getCenter().wrap();
+      reportPosition(point.lat.toFixed(5) + ", " + point.lng.toFixed(5));
+    };
+    const show = () => {
+      focus(true);
+      describe();
+    };
+    const hide = () => focus(false);
+    canvas.setAttribute("aria-describedby", "map-keyboard");
+    canvas.addEventListener("focus", show);
+    canvas.addEventListener("blur", hide);
+    map.on("moveend", describe);
+    if (document.activeElement === canvas) show();
+    return () => {
+      canvas.removeAttribute("aria-describedby");
+      canvas.removeEventListener("focus", show);
+      canvas.removeEventListener("blur", hide);
+      map.off("moveend", describe);
+      hide();
+    };
+  }, [map, picking]);
+  const measuring = !!path;
+  useEffect(() => {
+    if (reviewing || (!placing && (adding || measuring)))
+      map?.getCanvas().focus({ preventScroll: true });
+  }, [map, reviewing, adding, measuring, placing]);
   const miles = (path ?? []).reduce(
     (total, p, i) => (i ? total + milesBetween(path![i - 1], p) : 0),
     0,
@@ -331,6 +384,24 @@ export function Atlas({
   return (
     <main className={placing || adding || path ? "placing" : ""}>
       <div className="atlas" ref={ref} />
+      {picking && (
+        <>
+          <div className="mapKeyboard" id="map-keyboard" hidden={!focused}>
+            Arrows move · Enter{" "}
+            {reviewing
+              ? "saves location"
+              : placing
+                ? "sets pin"
+                : adding
+                  ? "places note"
+                  : "adds point"}
+            <div aria-live="polite">{position}</div>
+          </div>
+          {focused && (
+            <Crosshair aria-hidden="true" className="mapCross" size={32} />
+          )}
+        </>
+      )}
       {map &&
         // Distress pins are added last so they sit on top of a pile.
         [...placed]

@@ -74,8 +74,9 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Review").click()
     page.get_by_text("Tree across sidewalk", exact=False).click()
     page.get_by_text("Set location on map").click()
+    page.locator("#map-keyboard").filter(has_text="saves location").wait_for()
     with page.expect_response("**/api/entries/*") as placed:
-        page.mouse.click(730, 320)
+        page.keyboard.press("Enter")
     assert placed.value.ok
     page.get_by_role("button", name="New report").click()
     page.get_by_placeholder("6th Ave & University Ave").fill("6th & University")
@@ -179,13 +180,25 @@ with sync_playwright() as p:
     done.click()
     page.get_by_role("button", name="Private map", exact=True).click()
     page.get_by_text("Add note", exact=True).click()
-    page.mouse.click(800, 500)
+    # Keyboard placement uses the focused map, never an unrelated form field.
+    canvas = page.locator("canvas.maplibregl-canvas")
+    assert canvas.evaluate("el => el === document.activeElement")
+    page.locator(".mapCross").wait_for()
+    page.keyboard.press("Enter")
     page.get_by_placeholder("Private note text").fill("Drill meetup")
     page.get_by_text("Save note", exact=True).click()
     page.locator(".savedItem").filter(has_text="Drill meetup").wait_for()
     page.get_by_text("Draw line", exact=True).click()
-    page.mouse.click(720, 450)
-    page.mouse.click(890, 490)
+    assert canvas.evaluate("el => el === document.activeElement")
+    page.keyboard.press("Enter")
+    center = page.locator("#map-keyboard div").inner_text()
+    page.keyboard.press("ArrowRight")
+    page.wait_for_function(
+        "old => document.querySelector('#map-keyboard div')?.innerText !== old",
+        arg=center,
+    )
+    page.keyboard.press("Enter")
+    page.get_by_text("Save line", exact=True).wait_for()
     page.mouse.click(950, 340)
     # Reporting should pause an in-progress measurement, not destroy it.
     distance = page.locator(".measure b").inner_text()
