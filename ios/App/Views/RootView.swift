@@ -308,7 +308,14 @@ struct ReportsScreen: View {
                             mapRow(report)
                             let others = query.isEmpty ? grouped(under: report) : []
                             if !others.isEmpty {
-                                DisclosureGroup("\(others.count) more grouped with this") { ForEach(others) { mapRow($0) } }
+                                DisclosureGroup {
+                                    ForEach(others) { mapRow($0) }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(others.count) more grouped with this")
+                                        Text(SourceCount([report] + others).label).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
                                     .font(.subheadline)
                             }
                         }
