@@ -7,10 +7,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import backup
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
+from . import backup
 
 # Windows may register JavaScript as text/plain, breaking module loading.
 for suffix in (".js", ".mjs"):
