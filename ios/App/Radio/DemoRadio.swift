@@ -30,10 +30,21 @@ final class DemoRadio: RadioLink {
             Sample.text("Update ROAD @!000000a3-00000068 | One lane open now", from: 0xA2, id: 107, at: now - 4),
             Sample.text("Ended FIRE @!000000a1-00000065 | Fire's out, crews leaving", from: 0xA1, id: 108, at: now - 3),
         ]
+        sendSignals()
         // -storm YES adds a made-up evening of reports, to try looking back.
         let storm = UserDefaults.standard.bool(forKey: "storm") ? Self.storm(before: now) : []
         for (i, message) in (messages + Self.relays(at: now) + storm).enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(i)) { [weak self] in self?.onData?(message) }
+        }
+    }
+
+    /// Heard straight from a neighbor, a few seconds apart, to try recording coverage with a simulated location.
+    private func sendSignals() {
+        for i in 0..<5 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6 + 2 * Double(i)) { [weak self] in
+                let now = UInt32(Date().timeIntervalSince1970)
+                self?.onData?(Sample.packet(port: 67, Data([1]), from: 0xA1, id: 300 + UInt32(i), at: now, snr: -4.5))
+            }
         }
     }
 
@@ -99,7 +110,7 @@ enum Sample {
     }
 
     static func packet(port: UInt64, _ payload: Data, from: UInt32, id: UInt32, at time: UInt32, channel: UInt64 = 1,
-                       to: UInt32 = MeshPacket.broadcast, signed: Bool = false, emoji: UInt32 = 0) -> Data {
+                       to: UInt32 = MeshPacket.broadcast, signed: Bool = false, emoji: UInt32 = 0, snr: Float? = nil) -> Data {
         var body = ProtoWriter()
         body.varint(1, port)
         body.bytes(2, payload)
@@ -111,6 +122,12 @@ enum Sample {
         p.bytes(4, body.data)
         p.fixed32(6, id)
         if time != 0 { p.fixed32(7, time) }
+        if let snr {
+            p.fixed32(8, snr.bitPattern)
+            p.varint(9, 3)
+            p.varint(12, UInt64(bitPattern: -95))
+            p.varint(15, 3)
+        }
         if signed { p.varint(22, 1) }
         return wrap(2, p.data)
     }

@@ -63,8 +63,9 @@ struct MapsScreen: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).foregroundStyle(Color.primary)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(Color.secondary)
             }
+            .multilineTextAlignment(.leading)
         }
         .buttonStyle(.borderless)
         .accessibilityHint("Shows it on the map")
