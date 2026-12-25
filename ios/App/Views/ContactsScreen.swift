@@ -77,7 +77,7 @@ struct ContactsScreen: View {
             Text("You")
         } footer: {
             Text(replacing
-                 ? "Your old key is destroyed. People who have your code must revoke it and scan the new one. Change the channel key too if someone may have your phone."
+                 ? "Your old key is destroyed, and this phone marks it as revoked, including on reports you already signed. People who have your code must revoke it and scan the new one. Change the channel key too if someone may have your phone."
                  : "1 to 24 letters, digits, - or _. The key stays on this phone and isn't backed up. Show the code to people in person.")
         }
     }

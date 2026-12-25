@@ -276,7 +276,9 @@ final class AppModel {
     /// Makes this phone's key, replacing any old one.
     func createIdentity(callsign: String) throws {
         guard !identityUnreadable else { return }
+        let old = identity
         identity = try Identity.create(callsign: callsign)
+        if let old { try store?.retireMyKey(old.key.publicKey.rawRepresentation, callsign: old.callsign) }
         if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
         try refresh()
     }
