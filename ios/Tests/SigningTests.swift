@@ -166,8 +166,73 @@ final class SignedInboxTests: XCTestCase {
         try store.add(contact)
         XCTAssertEqual(try only().signer, .revoked("Neighbor"))
         try store.rememberMyKey(contact.publicKey)
-        try store.rememberMyKey(Curve25519.Signing.PrivateKey().publicKey.rawRepresentation) // replaced since
+        XCTAssertEqual(try only().signer, .revoked("Neighbor"), "Revoked wins")
+    }
+
+    func testAReplacedKeyStopsBeingMine() throws {
+        try text()
+        try companion()
+        let old = key.publicKey.rawRepresentation
+        try store.rememberMyKey(old)
         XCTAssertEqual(try only().signer, .me)
+        for _ in 1...2 { try store.retireMyKey(old, callsign: "Me") }
+        XCTAssertEqual(try only().signer, .revoked("Me"))
+        try store.rememberMyKey(old)
+        try store.add(DIA1.Contact(publicKey: old, callsign: "Me"))
+        XCTAssertEqual(try only().signer, .revoked("Me"), "It can't come back")
+        XCTAssertEqual(try store.contacts().count, 1)
+    }
+
+    func testASwitchCutShortIsFinishedLater() throws {
+        let name = "KeySwitchTests", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+        let old = key.publicKey.rawRepresentation, new = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation
+        try store.rememberMyKey(old)
+        // The new key was never saved: the old one is still good, and stays good.
+        KeySwitch.begin(from: old, callsign: "Me", in: defaults)
+        try KeySwitch.finish(now: old, store: store, in: defaults)
+        try KeySwitch.finish(now: new, store: store, in: defaults)
+        XCTAssertFalse(try store.isRevoked(old))
+        // It was saved, and the app stopped before retiring the old one.
+        KeySwitch.begin(from: old, callsign: "Me", in: defaults)
+        try KeySwitch.finish(now: new, store: store, in: defaults)
+        XCTAssertTrue(try store.isRevoked(old))
+        XCTAssertEqual(try store.contacts().map(\.callsign), ["Me"])
+    }
+
+    func testNothingSignedWithAReplacedKeyGoesOut() throws {
+        let old = key.publicKey.rawRepresentation
+        for state in [OutgoingState.waiting, .failed, .uncertain, .sending, .sent] {
+            try setUpWithError()
+            let outbox = Outbox(store: store)
+            let id = try outbox.add(signed, channel: dsm, packet: 10, companionPacket: 11, now: now)
+            try outbox.add(try DIA1.sign("#ROAD NOLOC | drill", key: .init(), observedAt: now), channel: dsm, packet: 20, companionPacket: 21, now: now)
+            try outbox.add(.chat, "hello", channel: dsm, packet: 30, now: now)
+            if state != .waiting {
+                try outbox.begin(try XCTUnwrap(store.outgoing().first { $0.id == id }), from: 1, now: now)
+                if state != .sending { try outbox.finish(packet: 10, state) }
+            }
+            try store.retireMyKey(old, callsign: "Me")
+            let left = try store.outgoing()
+            XCTAssertFalse(left.contains { $0.packet == 11 }, "\(state)")
+            XCTAssertEqual(left.first { $0.packet == 10 }?.state,
+                           [.uncertain: .dismissed, .sending: .sending, .sent: .sent][state], "\(state)")
+            XCTAssertEqual(left.filter { $0.packet > 11 }.map(\.packet).sorted(), [20, 21, 30], "Others stay")
+        }
+    }
+
+    func testASignatureMidHandoverIsNotSentAgainAfterReplacing() throws {
+        let outbox = Outbox(store: store)
+        let id = try outbox.add(signed, channel: dsm, packet: 10, companionPacket: 11, now: now)
+        for packet: UInt32 in [10, 11] {
+            try outbox.begin(try XCTUnwrap(store.outgoing().first { $0.packet == packet }), from: 1, now: now)
+            if packet == 10 { try outbox.finish(packet: 10, .sent) }
+        }
+        try store.retireMyKey(key.publicKey.rawRepresentation, callsign: "Me")
+        try outbox.finish(packet: 11, .failed)
+        try outbox.retry(try XCTUnwrap(store.outgoing().first { $0.parent == id }).id, channels: [dsm], now: now)
+        XCTAssertNil(try outbox.next(channels: [dsm], now: now))
     }
 
     func testCompanionFollowsItsReport() throws {

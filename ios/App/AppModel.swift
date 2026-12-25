@@ -250,6 +250,7 @@ final class AppModel {
         do {
             identity = try Identity.load()
             identityUnreadable = false
+            if let store { try KeySwitch.finish(now: identity?.key.publicKey.rawRepresentation, store: store) }
             if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
         } catch {
             identityUnreadable = true
@@ -276,8 +277,17 @@ final class AppModel {
     /// Makes this phone's key, replacing any old one.
     func createIdentity(callsign: String) throws {
         guard !identityUnreadable else { return }
-        identity = try Identity.create(callsign: callsign)
-        if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
+        try switchIdentity { try Identity.create(callsign: callsign) }
+    }
+
+    private func switchIdentity(_ make: () throws -> Identity) throws {
+        if let identity { KeySwitch.begin(from: identity.key.publicKey.rawRepresentation, callsign: identity.callsign) }
+        identity = try make()
+        if let identity, let store {
+            let key = identity.key.publicKey.rawRepresentation
+            try KeySwitch.finish(now: key, store: store)
+            try store.rememberMyKey(key)
+        }
         try refresh()
     }
 

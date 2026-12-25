@@ -39,6 +39,9 @@ struct Outgoing: Identifiable, Equatable {
     /// A companion's bytes. Text messages have none.
     var data: Data?
 
+    /// The key that made a companion.
+    var signingKey: Data? { data.flatMap(DIA1.check)?.publicKey }
+
     /// Too old to send without asking again.
     func isStale(at now: Date) -> Bool { state != .sent && state != .sending && state != .dismissed && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
 }
@@ -125,8 +128,10 @@ final class Outbox {
     /// The item that would go next, reports before chat, and the channel to use. Ignores the rate limit.
     func next(channels: [RadioChannel], now: Date) throws -> (item: Outgoing, channel: RadioChannel)? {
         let all = try store.outgoing()
-        let ready = all.filter { item in
+        let ready = try all.filter { item in
             guard item.state == .waiting, Self.hold(item, channels: channels, now: now) == nil else { return false }
+            // One being handed over when its key was replaced can come back here to be sent again.
+            if let key = item.signingKey, try store.isRevoked(key) { return false }
             // A signature never goes ahead of its report.
             guard let parent = item.parent else { return true }
             return all.contains { $0.id == parent && $0.state == .sent }

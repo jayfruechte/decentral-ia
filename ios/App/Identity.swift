@@ -43,3 +43,22 @@ struct Identity {
 
     private static func failure(_ status: OSStatus) -> NSError { NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
 }
+
+/// The new key goes in the Keychain and the old one is retired in the database, so the app can stop between the two.
+/// This remembers the old key until both are done. It holds no secret.
+enum KeySwitch {
+    private static let slot = "keyBeingReplaced"
+
+    static func begin(from publicKey: Data, callsign: String, in defaults: UserDefaults = .standard) {
+        defaults.set(["key": publicKey, "callsign": callsign], forKey: slot)
+    }
+
+    /// Retires the old key if the phone has moved to another. If the new one was never saved, the old one stays.
+    static func finish(now current: Data?, store: Store, in defaults: UserDefaults = .standard) throws {
+        guard let old = defaults.dictionary(forKey: slot) else { return }
+        if let current, let key = old["key"] as? Data, let callsign = old["callsign"] as? String, key != current {
+            try store.retireMyKey(key, callsign: callsign)
+        }
+        defaults.removeObject(forKey: slot)
+    }
+}
