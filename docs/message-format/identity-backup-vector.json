@@ -1,0 +1,9 @@
+{
+  "warning": "TEST ONLY. This private key and passphrase are public (RFC 8032, section 7.1, test 1). Never use them.",
+  "passphrase_typed": "Cafe\u0301 on 6th \u2615 drill only",
+  "passphrase_utf8_nfc_hex": "436166c3a9206f6e2036746820e29895206472696c6c206f6e6c79",
+  "callsign": "Test-Only",
+  "private_key_hex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "public_key_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+  "file_hex": "4449414241434b31000927c0000102030405060708090a0b0c0d0e0f101112131415161718191a1bba3a137c0c81b0090b073b81a4b31578d33fd40224e239901cb2c7c2b97df74be02dc44de4b46da5250e3aabe00311109d8089a687c3bf5a35"
+}
