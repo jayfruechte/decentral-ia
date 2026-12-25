@@ -137,6 +137,7 @@ export function Grouping({
       {members.length > 0 && (
         <>
           <strong>Grouped on this map</strong>
+          {r.sources && <GroupSources counts={r.sources} />}
           {members.map((e) => (
             <button key={e.id} onClick={() => pick(e)}>
               {label(e)} · {e.expired ? "Expired" : verdict(e)}
@@ -186,4 +187,41 @@ export function Grouping({
       )}
     </div>
   );
+}
+
+function GroupSources({ counts }: { counts: NonNullable<Entry["sources"]> }) {
+  const { mine, contacts, other, radios, revoked, unidentified } = counts;
+  const parts = [
+    mine && "you",
+    contacts && contacts + (contacts === 1 ? " contact" : " contacts"),
+    other && other + " other app-signed",
+    radios &&
+      radios +
+        (radios === 1
+          ? " radio without an app key"
+          : " radios without app keys"),
+  ].filter(Boolean);
+  return (
+    <div className="groupSources">
+      <b>{sourceTotal(counts)}</b>
+      {parts.length > 0 && <div>{parts.join(" · ")}</div>}
+      {revoked > 0 && (
+        <div>
+          Excluded {revoked} revoked {revoked === 1 ? "key" : "keys"}
+        </div>
+      )}
+      {unidentified > 0 && (
+        <div>Excluded {unidentified} without sender information</div>
+      )}
+      <small>
+        Counts keys and radios across this group. One person may use several.
+      </small>
+    </div>
+  );
+}
+
+export function sourceTotal(counts: NonNullable<Entry["sources"]>) {
+  const total =
+    Number(counts.mine) + counts.contacts + counts.other + counts.radios;
+  return total + (total === 1 ? " source" : " sources");
 }

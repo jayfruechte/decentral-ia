@@ -74,6 +74,8 @@ Expiry starts off. Open **Station details → Report expiry** to set a duration 
 
 **Same incident?** compares the oldest active, located report in each group. Suggestions require matching categories (or matching unknown tags), at most 250 meters and at most two hours. Choose **Group them** or **Not the same**. You can also group other active pins manually. Groups preserve individual reports, pins, decisions, signatures and expiry. Removing a member prevents suggesting it again with those members. Distress messages never expire or participate in groups.
 
+**Group sources** counts your own reports once, distinct contact and other signing keys, and remaining radios without app signatures. When a signature arrives, the same radio no longer counts separately. Revoked keys and reports with no identifiable sender are listed as excluded. Radio numbers only help deduplicate within this group. A source count cannot tell you how many people witnessed an event. Grouping never verifies a report.
+
 ## Filters, history and chat location
 
 Filters in Reports limit what the map and feed show by age, category, or signatures from you and your contacts. Anything left out is under History, and distress messages are always shown. You can also keep only reports within a distance of the middle of the map, and measure with the ruler button. Filter choices last until the station closes. In Chat you can add an intersection or coordinates to a message.
