@@ -1,3 +1,4 @@
+import { areaLabel, closed, geometry } from "./areas";
 import { PrivateMap, type Sketch } from "./PrivateMap";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { setWorkerUrl } from "maplibre-gl";
@@ -202,7 +203,11 @@ export function Atlas({
           return;
         }
         if (tracing.current)
-          trace((p) => [...(p ?? []), [e.lngLat.wrap().lng, e.lngLat.lat]]);
+          trace((p) =>
+            !p || closed(p) || p.length >= 500
+              ? p
+              : [...p, [e.lngLat.wrap().lng, e.lngLat.lat]],
+          );
         else click.current(e.lngLat.lng, e.lngLat.lat);
       });
       m.on("moveend", () => {
@@ -236,7 +241,7 @@ export function Atlas({
               {
                 type: "Feature" as const,
                 properties: {},
-                geometry: { type: "LineString" as const, coordinates: path },
+                geometry: geometry(path),
               },
             ]
           : []),
@@ -252,6 +257,13 @@ export function Atlas({
       if (source) return source.setData(data);
       map.addSource("measure", { type: "geojson", data });
       map.addLayer({
+        id: "measure-fill",
+        type: "fill",
+        source: "measure",
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "fill-color": "#7450bd", "fill-opacity": 0.16 },
+      });
+      map.addLayer({
         id: "measure-line",
         type: "line",
         source: "measure",
@@ -265,8 +277,11 @@ export function Atlas({
         paint: { "circle-radius": 5, "circle-color": "#111111" },
       });
     };
-    if (map.isStyleLoaded()) show();
+    if (map.isStyleLoaded() || map.getSource("measure")) show();
     else map.once("idle", show);
+    return () => {
+      map.off("idle", show);
+    };
   }, [map, path]);
   const miles = (path ?? []).reduce(
     (total, p, i) => (i ? total + milesBetween(path![i - 1], p) : 0),
@@ -282,7 +297,8 @@ export function Atlas({
       edit({ kind: "note", title: "", points: [[r.lon!, r.lat!]] });
       return;
     }
-    if (path) return trace([...path, [r.lon!, r.lat!]]);
+    if (path && !closed(path))
+      return path.length < 500 && trace([...path, [r.lon!, r.lat!]]);
     const at = map!.project([r.lon!, r.lat!]);
     const near = placed.filter((o) => {
       const p = map!.project([o.lon!, o.lat!]);
@@ -342,6 +358,7 @@ export function Atlas({
       {map && (
         <PrivateMap
           map={map}
+          reports={placed}
           draft={draft}
           edit={edit}
           adding={adding}
@@ -398,13 +415,27 @@ export function Atlas({
                 ? `${Math.round(miles * 5280)} ft`
                 : `${miles.toFixed(2)} mi`}
           </b>
-          <button onClick={() => trace(path.slice(0, -1))}>Undo</button>
+          {closed(path) && <span>{areaLabel(path, placed)}</span>}
+          {path.length === 500 && !closed(path) && (
+            <span>500 points · undo to close</span>
+          )}
+          <button
+            disabled={!path.length}
+            onClick={() => trace(path.slice(0, -1))}
+          >
+            Undo
+          </button>
+          {path.length >= 3 && path.length < 500 && !closed(path) && (
+            <button onClick={() => trace([...path, path[0]])}>
+              Close shape
+            </button>
+          )}
           {path.length >= 2 && (
             <button
               className="primary"
               onClick={() => edit({ kind: "line", title: "", points: path })}
             >
-              Save line
+              {closed(path) ? "Save area" : "Save line"}
             </button>
           )}
           <button onClick={() => trace(undefined)}>Done</button>

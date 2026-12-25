@@ -1,3 +1,4 @@
+import { areaLabel, closed, geometry } from "./areas";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -76,6 +77,7 @@ function Note({
 }
 
 export function PrivateMap({
+  reports,
   map,
   draft,
   edit,
@@ -86,6 +88,7 @@ export function PrivateMap({
   placing,
   temporary,
 }: {
+  reports: { lon: number | null; lat: number | null }[];
   map: AtlasMap;
   draft?: Sketch;
   edit: (s?: Sketch) => void;
@@ -146,7 +149,7 @@ export function PrivateMap({
           .map((s) => ({
             type: "Feature" as const,
             properties: { id: s.id },
-            geometry: { type: "LineString" as const, coordinates: s.points },
+            geometry: geometry(s.points),
           })),
       };
       const source = map.getSource("saved") as GeoJSONSource | undefined;
@@ -155,6 +158,13 @@ export function PrivateMap({
         return;
       }
       map.addSource("saved", { type: "geojson", data });
+      map.addLayer({
+        id: "saved-fill",
+        type: "fill",
+        source: "saved",
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "fill-color": "#7450bd", "fill-opacity": 0.16 },
+      });
       map.addLayer({
         id: "saved-edge",
         source: "saved",
@@ -255,7 +265,9 @@ export function PrivateMap({
               {draft
                 ? draft.kind === "note"
                   ? "Private note"
-                  : "Saved line"
+                  : closed(draft.points)
+                    ? "Private area"
+                    : "Saved line"
                 : "My map"}
             </strong>
             <button
@@ -291,17 +303,25 @@ export function PrivateMap({
                       .reverse()
                       .map((v) => v.toFixed(5))
                       .join(", ")
-                  : lengthLabel(draft.points) +
-                    " · " +
-                    draft.points.length +
-                    " points"}
+                  : closed(draft.points)
+                    ? lengthLabel(draft.points) +
+                      " around · " +
+                      areaLabel(draft.points, reports)
+                    : lengthLabel(draft.points) +
+                      " · " +
+                      draft.points.length +
+                      " points"}
               </p>
               <textarea
                 autoFocus
                 required
                 maxLength={draft.kind === "note" ? 500 : 100}
                 placeholder={
-                  draft.kind === "note" ? "Private note text" : "Line name"
+                  draft.kind === "note"
+                    ? "Private note text"
+                    : closed(draft.points)
+                      ? "Area name"
+                      : "Line name"
                 }
                 value={draft.title}
                 onChange={(e) => edit({ ...draft, title: e.target.value })}
@@ -322,7 +342,7 @@ export function PrivateMap({
                   className="primary"
                   disabled={!draft.title.trim() || busy}
                 >
-                  Save {draft.kind}
+                  Save {closed(draft.points) ? "area" : draft.kind}
                 </button>
               </div>
             </form>
@@ -384,7 +404,11 @@ export function PrivateMap({
                     <Waypoints size={17} />
                   )}
                   <span>{i.title}</span>
-                  {i.kind === "line" && <small>{lengthLabel(i.points)}</small>}
+                  {i.kind === "line" && (
+                    <small>
+                      {areaLabel(i.points) || lengthLabel(i.points)}
+                    </small>
+                  )}
                 </button>
               ))}
               {!filtered.length && (
