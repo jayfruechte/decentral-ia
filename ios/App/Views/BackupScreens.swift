@@ -134,13 +134,15 @@ struct RestoreScreen: View {
                         }
                         if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
                     } footer: {
-                        Text((model.identity == nil || model.isCurrentKey(publicKey) ? ""
-                              : "The key on this phone now is destroyed. ")
-                             + "If someone else may have this key, make a new one instead. Your contacts aren't in the backup, so confirm them again.")
+                        if !model.isCurrentKey(publicKey), !model.isRevoked(publicKey) {
+                            Text((model.identity == nil ? "" : "The key on this phone now is destroyed. ")
+                                 + "If someone else may have this key, make a new one instead. Your contacts aren't in the backup, so confirm them again.")
+                        }
                     }
                 } else {
                     Section {
                         SecureField("Passphrase", text: $passphrase).textContentType(.password).onSubmit(open)
+                            .onChange(of: passphrase) { if !passphrase.isEmpty { problem = nil } } // it was about the last try
                         Button(action: open) {
                             HStack {
                                 Text("Open the backup")
