@@ -166,8 +166,21 @@ final class SignedInboxTests: XCTestCase {
         try store.add(contact)
         XCTAssertEqual(try only().signer, .revoked("Neighbor"))
         try store.rememberMyKey(contact.publicKey)
-        try store.rememberMyKey(Curve25519.Signing.PrivateKey().publicKey.rawRepresentation) // replaced since
+        XCTAssertEqual(try only().signer, .revoked("Neighbor"), "Revoked wins")
+    }
+
+    func testAReplacedKeyStopsBeingMine() throws {
+        try text()
+        try companion()
+        let old = key.publicKey.rawRepresentation
+        try store.rememberMyKey(old)
         XCTAssertEqual(try only().signer, .me)
+        for _ in 1...2 { try store.retireMyKey(old, callsign: "Me") }
+        XCTAssertEqual(try only().signer, .revoked("Me"))
+        try store.rememberMyKey(old)
+        try store.add(DIA1.Contact(publicKey: old, callsign: "Me"))
+        XCTAssertEqual(try only().signer, .revoked("Me"), "It can't come back")
+        XCTAssertEqual(try store.contacts().count, 1)
     }
 
     func testCompanionFollowsItsReport() throws {

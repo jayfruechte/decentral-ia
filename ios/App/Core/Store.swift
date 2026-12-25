@@ -252,8 +252,10 @@ final class Store {
             let key = row.data(19)
             var signer: Signer?
             if let key {
-                if mine.contains(key) { signer = .me }
-                else if let callsign = row.string(21) { signer = row.int(22) == 1 ? .revoked(callsign) : .contact(callsign) }
+                // Revoked comes first: a key you replaced may be in someone else's hands.
+                if let callsign = row.string(21), row.int(22) == 1 { signer = .revoked(callsign) }
+                else if mine.contains(key) { signer = .me }
+                else if let callsign = row.string(21) { signer = .contact(callsign) }
                 else { signer = .unknown }
             }
             if let id = row.string(23) { reportIDs[row.int(0)] = id }
@@ -540,6 +542,11 @@ final class Store {
 
     func revoke(_ publicKey: Data) throws {
         try run("UPDATE contacts SET revoked = 1 WHERE public_key = ?", [publicKey])
+    }
+
+    /// Stops counting a key you replaced as yours. Like any revoked key, it can't come back.
+    func retireMyKey(_ publicKey: Data, callsign: String) throws {
+        try run("INSERT INTO contacts VALUES(?,?,1) ON CONFLICT(public_key) DO UPDATE SET revoked = 1", [publicKey, callsign])
     }
 
     func rename(_ node: UInt32, long: String, short: String) throws {
