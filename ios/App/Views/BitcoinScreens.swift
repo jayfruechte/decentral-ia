@@ -22,7 +22,7 @@ struct BitcoinScreen: View {
                             Text("From \(partial.senderName)")
                             ProgressView(value: Double(partial.have.count), total: Double(partial.count))
                                 .accessibilityLabel("\(partial.have.count) of \(partial.count) parts")
-                            Text("\(partial.have.count) of \(partial.count) parts. Missing \(partial.missing.map(String.init).joined(separator: ", ")).")
+                            Text("\(partial.have.count) of \(partial.count) parts are here. Missing part\(partial.missing.count == 1 ? "" : "s") \(partial.missing.map(String.init).joined(separator: ", ")).")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -146,9 +146,11 @@ struct RelayComposer: View {
                     scanning = false
                 }
             }
-            .confirmationDialog("Once it's out, anyone on the channel can submit it, and you can't take it back.",
-                                isPresented: $confirming, titleVisibility: .visible) {
+            .alert("Send this transaction?", isPresented: $confirming) {
                 Button("Send by radio") { if let transaction { send(transaction) } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Once it's out, anyone on the channel can submit it, and you can't take it back.")
             }
         }
     }
@@ -195,7 +197,7 @@ struct RelayDetail: View {
         } header: {
             Text("Submit it for them")
         } footer: {
-            Text("When you have internet, paste this into a wallet or node that can broadcast a raw transaction. This app doesn't do it for you. Then tell the sender in chat, because their app can't know.")
+            Text("Nothing is paid until someone submits this to the Bitcoin network. When you have internet, paste this into a wallet or node that can broadcast a raw transaction. This app doesn't do it for you. Then tell the sender in chat, because their app can't know.")
         }
     }
 

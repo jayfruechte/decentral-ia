@@ -22,7 +22,7 @@ struct UsefulPlacesScreen: View {
                 } footer: {
                     Text("From OpenStreetMap. This doesn't mean a place is open, and some may be missing. They aren't reports.")
                 }
-                Section("Closest to the middle of the map") {
+                Section(model.shownPlaces.isEmpty ? "Closest to the middle of the map, all kinds" : "Closest to the middle of the map") {
                     ForEach(model.places.nearest(to: center ?? model.mapCenter, kinds).prefix(25), id: \.place) { place, miles in
                         NavigationLink {
                             UsefulPlaceDetail(place: place) { dismiss() }

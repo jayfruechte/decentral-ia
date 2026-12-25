@@ -1,4 +1,4 @@
-Build 7 of Decentral IA can replay the map from an earlier time, draw areas, and back up your identity. Steps 18 to 22 are new. No radio needed for this test.
+Build 8 of Decentral IA adds updates to reports, catching up from someone nearby, useful places, maps of other counties, a radio coverage map, and passing along signed Bitcoin transactions. Steps 23 to 28 are new. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -22,5 +22,11 @@ Build 7 of Decentral IA can replay the map from an earlier time, draw areas, and
 20. Open a grouped report: it says how many sources are behind it. Two reports from one radio count as one.
 21. Signing and contacts: back up your identity to Files with a test passphrase, then try restoring it with the wrong one.
 22. Stop the test mesh, send a signed report, then replace your key. The waiting report should be removed. Your old backup should now be refused.
+23. Open a report and tap Add an update. Send "It's over", then use "Take it off the map" on the report.
+24. Radio tab, Share and catch up: AirDrop a reports file to another iPhone with the app and open it there. Unsigned reports should say "Unsigned, from a file".
+25. Building button on the map: show hospitals and fire stations, open the closest one, then "Show on the map".
+26. AirDrop a .diamap file to the iPhone and open it. The new county should appear on the map. See Radio tab, Maps.
+27. Radio tab, Radio coverage: read what it keeps, then delete it. Recording needs a real radio over Bluetooth.
+28. Radio tab, Bitcoin transactions: this only carries a transaction your wallet already signed. Use a test network transaction, never real money. Nothing is paid until someone submits it.
 
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.

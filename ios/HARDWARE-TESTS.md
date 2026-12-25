@@ -16,6 +16,9 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 - [ ] After an iPhone restart, before the first unlock and after it: the identity is still there.
 - [ ] Queue a signed report with the radio off, replace your key, then turn the radio on. The report must not go out.
 
+## Two iPhones, no radio
+- [ ] AirDrop a reports file and a `.diamap` file. Each opens Decentral IA directly.
+
 ## Two or more radios
 - [ ] A report typed in the standard client appears on the map; `#FIRE 6th & University` pins with its note.
 - [ ] `HERE` from a radio with and without a recent position.
@@ -26,9 +29,14 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 - [ ] Desktop app with a busy or slow radio: an answer after eight seconds still settles the report, and a full queue shows "Radio busy" and later clears.
 - [ ] A long text with emoji from the standard client, near the size limit: it arrives whole, or shows a damaged character at the end. It must not vanish.
 - [ ] Remove a member: change the channel key on the retained radios and confirm the old one reads nothing.
+- [ ] Coverage: messages saved while the phone was away must not color the square you're in now. Test a radio that doesn't know the time as well.
+- [ ] Coverage: a message passed on by a third radio shows as "Only through another radio".
+- [ ] A signed testnet or signet transaction arrives whole over three parts. Lose one part on purpose, then resend just that one. Copy it out and compare every character. Note the airtime.
+- [ ] An update that arrives before its report attaches once the report is resent.
 - [ ] Firmware 2.8 alpha, separately: the radio-signed label, and node number changes.
 
 ## Before any public release
 - [ ] Decide whether GPL-3.0 and Apple's distribution terms are compatible. Still unresolved.
 - [ ] Check `THIRD_PARTY_NOTICES.md` against what ships.
+- [ ] Check Apple's rules for apps that handle cryptocurrency against the Bitcoin relay.
 - [ ] Check the name, icon and store text for other people's marks.

@@ -2,7 +2,7 @@
 
 Puts short reports from a mesh radio onto an offline map of the Des Moines, Iowa area. No account, no server, no internet needed.
 
-**Status: early development.** It receives reports and puts clear ones on the map. You can verify or decline them and place pins (those decisions stay on your phone), send reports and chat, and see what's still waiting to go. Reports can be signed with a key on your phone, and contacts exchanged by QR code (camera scanning is untested). You can also search and filter reports, press and hold the map to keep private notes, and measure a path or area, see how many reports are inside it, and keep it as a private drawing. Chat is never signed, and "Sent to radio" doesn't mean anyone received them. Bluetooth hasn't been tested with a real radio.
+**Status: early development.** It receives reports and puts clear ones on the map. You can verify or decline them and place pins (those decisions stay on your phone), send reports and chat, and see what's still waiting to go. Reports can be signed with a key on your phone, and contacts exchanged by QR code (camera scanning is untested). People can add updates to a report, hand over missed reports by AirDrop, and carry a Bitcoin transaction that a wallet has already signed to someone with internet. You can also find hospitals, fire stations and other useful places offline, add maps of other counties, map where your radio hears others, search and filter reports, press and hold the map to keep private notes, and measure a path or area, see how many reports are inside it, and keep it as a private drawing. Chat is never signed, and "Sent to radio" doesn't mean anyone received them. Bluetooth hasn't been tested with a real radio.
 
 > Decentral IA is not an emergency service and does not contact 911 or dispatch. In an emergency, call 911.
 
@@ -24,7 +24,7 @@ You need Xcode 27 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
 No radio? Use the [test mesh](../tools/testmesh/README.md) to connect the iPhone and desktop apps over Wi-Fi. The simulator has no Bluetooth, but it can use the test mesh, or run with `-demo YES` for a scripted radio.
 
-The map is already in the repository. To rebuild it from current OpenStreetMap data, run `tools/map/fetch.sh`, then `python3 tools/map/build.py`, both from the top of the repository. To cover another area, change the bounds in both files and the home area in `ios/App/Core/Coordinate.swift`.
+The map is already in the repository. To rebuild it from current OpenStreetMap data, run `tools/map/fetch.sh`, then `python3 tools/map/build.py`, both from the top of the repository. To make a map of another county, see [tools/map](../tools/map/README.md).
 
 ## License
 - The app is under the [GNU GPL, version 3](../LICENSE). You can use, change and share it. If you share a changed version, share its source under the same license.
