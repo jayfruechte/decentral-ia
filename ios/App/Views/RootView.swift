@@ -151,7 +151,6 @@ struct LookBackBar: View {
     private static let seconds = 15.0
 
     var body: some View {
-        @Bindable var model = model
         if let back = model.lookingBack {
             VStack(spacing: 8) {
                 VStack(spacing: 2) {
@@ -166,16 +165,13 @@ struct LookBackBar: View {
                        in: 0...back.end.timeIntervalSince(back.start))
                     .accessibilityLabel("Moment on the map")
                     .accessibilityValue(back.moment.formatted(date: .abbreviated, time: .shortened))
-                HStack {
-                    Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") {
-                        if !playing, back.moment >= back.end { model.lookingBack?.moment = back.start }
-                        playing.toggle()
+                // Large text gets two rows, so no label is squeezed.
+                ViewThatFits(in: .horizontal) {
+                    HStack { playButton(back); spanPicker(back); doneButton }
+                    VStack {
+                        HStack { playButton(back); doneButton }
+                        spanPicker(back)
                     }
-                    Picker("How far back", selection: Binding(get: { back.hours }, set: { model.lookingBack?.hours = $0 })) {
-                        ForEach(LookBack.choices, id: \.self) { Text(Lifetimes.label($0)).tag($0) }
-                    }
-                    .fixedSize()
-                    Button("Done") { model.lookingBack = nil }
                 }
                 .buttonStyle(.bordered)
             }
@@ -193,6 +189,23 @@ struct LookBackBar: View {
             }
         }
     }
+
+    private func playButton(_ back: LookBack) -> some View {
+        Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") {
+            if !playing, back.moment >= back.end { model.lookingBack?.moment = back.start }
+            playing.toggle()
+        }
+        .fixedSize()
+    }
+
+    private func spanPicker(_ back: LookBack) -> some View {
+        Picker("How far back", selection: Binding(get: { back.hours }, set: { model.lookingBack?.hours = $0 })) {
+            ForEach(LookBack.choices, id: \.self) { Text(Lifetimes.label($0)).tag($0) }
+        }
+        .fixedSize()
+    }
+
+    private var doneButton: some View { Button("Done") { model.lookingBack = nil }.fixedSize() }
 }
 
 struct MapCredit: View {
