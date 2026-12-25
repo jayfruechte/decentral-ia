@@ -91,3 +91,99 @@ export function ReportExpiry({ entry, save }: { entry: Entry; save: Save }) {
     </details>
   );
 }
+
+import { milesBetween } from "./filters";
+import { category } from "./model";
+
+export function Grouping({
+  entry: r,
+  entries,
+  pick,
+  save,
+}: {
+  entry: Entry;
+  entries: Entry[];
+  pick: (e: Entry) => void;
+  save: Save;
+}) {
+  const active = (e: Entry) =>
+    e.lat != null &&
+    !e.expired &&
+    e.status !== "Declined" &&
+    e.kind !== "SOS" &&
+    e.kind !== "CHAT";
+  const members = entries.filter(
+    (e) => r.incident && r.incident === e.incident && e.id !== r.id,
+  );
+  const distance = (e: Entry) =>
+    milesBetween([r.lon!, r.lat!], [e.lon!, e.lat!]);
+  const options = active(r)
+    ? entries
+        .filter((e) => active(e) && e.id !== r.id && !members.includes(e))
+        .sort((a, b) => distance(a) - distance(b))
+    : [];
+  const candidates = options.filter((e) => r.suggestions?.includes(e.id));
+  const label = (e: Entry) =>
+    category(e.kind).label +
+    " · " +
+    (e.detail || e.location) +
+    " · " +
+    new Date(e.created * 1000).toLocaleString();
+  const act = (action: string, other?: number) =>
+    save({ rid: r.id, action, other });
+  if (!members.length && !options.length) return null;
+  return (
+    <div className="related">
+      {members.length > 0 && (
+        <>
+          <strong>Grouped on this map</strong>
+          {members.map((e) => (
+            <button key={e.id} onClick={() => pick(e)}>
+              {label(e)} · {e.expired ? "Expired" : verdict(e)}
+            </button>
+          ))}
+          <button className="outline" onClick={() => act("remove")}>
+            Remove from group
+          </button>
+        </>
+      )}
+      {candidates.map((e) => (
+        <div key={e.id}>
+          <strong>Same incident?</strong>
+          <button onClick={() => pick(e)}>
+            {label(e)}
+            {e.incident ? " (group)" : ""}
+          </button>
+          <div className="actions">
+            <button className="outline" onClick={() => act("group", e.id)}>
+              Group them
+            </button>
+            <button className="outline" onClick={() => act("apart", e.id)}>
+              Not the same
+            </button>
+          </div>
+        </div>
+      ))}
+      {options.length > 0 && (
+        <details>
+          <summary>Group with another report</summary>
+          <p>
+            Only on this map. Each report keeps its pin, review, source and
+            expiry.
+          </p>
+          {options.map((e) => (
+            <button
+              key={e.id}
+              onClick={() => {
+                if (confirm("Group these reports and any linked reports?"))
+                  act("group", e.id);
+              }}
+            >
+              {label(e)} · {distance(e).toFixed(2)} mi
+            </button>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}

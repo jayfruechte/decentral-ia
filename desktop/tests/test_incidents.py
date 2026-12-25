@@ -42,3 +42,50 @@ def test_review():
         s.expiry(1, rid=sos)
     with pytest.raises(ValueError):
         s.update(sos, "Accepted")
+
+
+def suggestions(s, rid):
+    return next(r for r in s.entries(rid) if r["id"] == rid)["suggestions"]
+
+
+def test_group_boundaries_and_exclusions():
+    s = Store(":memory:")
+
+    def add(tag, latitude, dt):
+        return s.add(f"#{tag} {latitude},-93.625 | Drill", now=100000 + dt)
+
+    a = add("BLOCK", 41.60 + 0.00001, 0)
+    b = add("block", 41.602, 7200)
+    add("BLOCK", 41.601, 7201)
+    add("BLOCK", 41.603, 1)
+    add("OTHER", 41.601, 1)
+    sos = add("SOS", 41.601, 1)
+    assert suggestions(s, a) == [b]
+    assert not suggestions(s, sos)
+    with pytest.raises(ValueError):
+        s.group(a, "group", sos)
+    s.expiry(1, "OTHER")
+    assert not suggestions(s, a)
+    with pytest.raises(ValueError):
+        s.group(a, "group", b)
+
+
+def test_group_anchor_and_memory(tmp_path):
+    path = tmp_path / "map"
+    s = Store(path)
+    a, b, c, d = [
+        s.add(f"#FIRE 41.60{i},-93.625 | Drill", now=100000 + i) for i in (0, 2, 4, 1)
+    ]
+    s.update(b, "Verified")
+    s.group(a, "group", b)
+    assert c not in suggestions(s, b)
+    assert d in suggestions(s, b)
+    s.group(b, "apart", d)
+    s.db.close()
+    s = Store(path)
+    assert d not in suggestions(s, a)
+    s.group(b, "remove")
+    assert c in suggestions(s, b) and a not in suggestions(s, b)
+    assert not suggestions(s, d)
+    assert not any(r["incident"] for r in s.entries())
+    assert next(r for r in s.entries() if r["id"] == b)["status"] == "Verified"

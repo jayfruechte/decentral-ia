@@ -22,6 +22,9 @@ class Store:
             self.db.execute(
                 "create table if not exists lifetimes (category text primary key,hours integer)"
             )
+            self.db.execute(
+                "create table if not exists apart (a integer,b integer,primary key(a,b))"
+            )
             self.contacts = Contacts(self.db)
             self.db.execute(
                 "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
@@ -38,6 +41,7 @@ class Store:
                 ("signer", "text"),
                 ("observed", "integer"),
                 ("frame", "blob"),
+                ("incident", "integer"),
                 ("keep_until", "real"),
                 ("phase", "integer default 0"),
             ]:
@@ -201,14 +205,18 @@ class Store:
         with self.lock, self.db:
             incidents.set_expiry(self.db, hours, category, rid)
 
-    def entries(self):
+    def group(self, rid, action, other=None):
+        with self.lock, self.db:
+            incidents.link(self.db, self.entries(), rid, action, other)
+
+    def entries(self, selected=None):
         with self.lock:
             own = self.db.execute("select card from identity").fetchone()
             own = own and sig.read_card(own[0])[0].hex()
             rows = [
                 dict(r)
                 for r in self.db.execute(
-                    "select e.id,keep_until,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
+                    "select e.id,incident,keep_until,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
                 )
             ]
             for r in rows:
@@ -221,6 +229,13 @@ class Store:
                     )
                 )
             incidents.annotate(rows, self.lifetimes(), time.time())
+            if selected is not None:
+                for row in rows:
+                    if row["id"] == selected:
+                        row["suggestions"] = incidents.candidates(
+                            self.db, rows, selected
+                        )
+                        break
             return rows
 
     def update(self, rid, action, lon=None, lat=None, note=""):

@@ -1,4 +1,4 @@
-import { ExpirySettings, ReportExpiry, verdict } from "./Incidents";
+import { Grouping, ExpirySettings, ReportExpiry, verdict } from "./Incidents";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -49,13 +49,21 @@ function App() {
     [busy, hold] = useState(false),
     [placing, mark] = useState(false),
     [transmit, send] = useState(false);
-  const refresh = () => api("state").then(set);
+  const selectedId = useRef(id);
+  selectedId.current = id;
+  const sequence = useRef(0);
+  const refresh = async () => {
+    const token = ++sequence.current;
+    const target = selectedId.current;
+    const result = await api(target ? "state?selected=" + target : "state");
+    if (token === sequence.current) set(result);
+  };
   useEffect(() => {
     const poll = () => refresh().catch(() => warn("Station disconnected."));
     poll();
     const t = setInterval(poll, 2500);
     return () => clearInterval(t);
-  }, []);
+  }, [id]);
   const entries = data.entries,
     selected = entries.find((e) => e.id === id);
   const reviewNote = useRef<HTMLInputElement>(null);
@@ -399,6 +407,14 @@ function App() {
                   Put back where it was received
                 </button>
               )}
+              {selected.kind !== "SOS" && (
+                <Grouping
+                  entry={selected}
+                  entries={entries}
+                  pick={pick}
+                  save={(payload) => request("group", payload, () => {})}
+                />
+              )}
               {selected.kind !== "SOS" && selected.status !== "Declined" && (
                 <ReportExpiry
                   entry={selected}
@@ -617,6 +633,7 @@ function App() {
                           <span className={"badge " + r.status}>
                             {verdict(r)}
                           </span>
+                          {r.incident ? "Grouped · " : ""}
                           {r.source}
                           {r.lon == null && " · Needs location"}
                           {r.delivery && " · " + r.delivery}

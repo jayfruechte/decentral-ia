@@ -58,6 +58,14 @@ If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv
 
 In New report choose Info, click a map point, enter “Wi-Fi drill only”, check Queue for radio and send. Check the phone for the same point. Older iPhone builds can read the text but may show the trailing ID and label it Unsigned. Disconnect the phone and exit the desktop station to stop hosting. The desktop drill database disappears on exit. The phone may retain received messages.
 
+## Local incident decisions
+
+Open a report to **Accept without verifying**. The status reads **Accepted · Unverified**. Only Verify adds a check mark. Back to pending clears the acceptance. None of these decisions changes the source signature or sends a packet.
+
+Expiry starts off. Open **Station details → Report expiry** to set a duration for all ordinary reports or for one category. A category can explicitly stay until declined. Defaults count from receipt. Open the expiry line on an individual report to override both defaults with a duration from now. Expired reports leave the map and appear in **Expired**. To bring one back, change its deadline. Filtered reports have their own **History** list.
+
+**Same incident?** compares the oldest active, located report in each group. Suggestions require matching categories (or matching unknown tags), at most 250 meters and at most two hours. Choose **Group them** or **Not the same**. You can also group other active pins manually. Groups preserve individual reports, pins, decisions, signatures and expiry. Removing a member prevents suggesting it again with those members. Distress messages never expire or participate in groups.
+
 ## Filters, history and chat location
 
 Filters in Reports limit what the map and feed show by age, category, or signatures from you and your contacts. Anything left out is under History, and distress messages are always shown. You can also keep only reports within a distance of the middle of the map, and measure with the ruler button. Filter choices last until the station closes. In Chat you can add an intersection or coordinates to a message.

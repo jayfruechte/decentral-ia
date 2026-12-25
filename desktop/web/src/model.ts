@@ -15,6 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 export type Entry = {
+  incident?: number;
+  suggestions?: number[];
   keep_until?: number | null;
   expires?: number | null;
   expired?: boolean;
