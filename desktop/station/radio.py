@@ -34,15 +34,35 @@ class QueueObserver:
     """Observe the pinned Python library's queue callback, including inline replies."""
 
     def __init__(self, *args, **kwargs):
+        self.full_since = None
         self.answers = deque(maxlen=64)
         self.answer_lock = RLock()
         super().__init__(*args, **kwargs)
 
     def _handleQueueStatusFromRadio(self, status):
-        super()._handleQueueStatusFromRadio(status)
-        if status.mesh_packet_id:
-            with self.answer_lock:
+        with self.answer_lock:
+            super()._handleQueueStatusFromRadio(status)
+            self.full_since = None if status.free else time.monotonic()
+            if status.mesh_packet_id:
                 self.answers.append((status.mesh_packet_id, status.res))
+
+    def _queueHasFreeSpace(self):
+        # The library polls this inside sendData too. A stale zero otherwise
+        # blocks forever when firmware sends no unsolicited queue updates.
+        with self.answer_lock:
+            if super()._queueHasFreeSpace():
+                self.full_since = None
+                return True
+            now = time.monotonic()
+            if self.full_since is None:
+                self.full_since = now
+            if now - self.full_since < 30:
+                return False
+            # Unknown capacity, just like startup. A send still requires a
+            # matching reply. Never retransmit an uncertain packet here.
+            self.queueStatus = None
+            self.full_since = None
+            return True
 
 
 def connect(uri):
@@ -176,10 +196,17 @@ class Radio:
         if self.device is interface:
             self.lost.set()
 
-    def handoff(self, payload, timeout=8):
+    def settle(self):
         device = self.device
         with device.answer_lock:
+            answers = list(device.answers)
             device.answers.clear()
+        for pid, result in answers:
+            self.store.settle(pid, result)
+
+    def handoff(self, payload, timeout=8):
+        device = self.device
+        self.settle()
         packet = (
             device.sendData(payload, portNum=PORT, channelIndex=self.channel)
             if isinstance(payload, bytes)
@@ -196,7 +223,7 @@ class Radio:
                     if pid == packet.id:
                         return "Refused" if result else "Handed to radio"
             if self.lost.is_set() or self.stop.is_set() or time.monotonic() >= deadline:
-                return "Uncertain"
+                return ("Uncertain", packet.id)
             self.lost.wait(0.05)
 
     def run(self):
@@ -231,13 +258,21 @@ class Radio:
                 self._activate(device)
                 self.status = "Connected"
                 while not self.stop.wait(0.5) and not self.lost.is_set():
-                    if time.monotonic() >= next_send and device._queueHasFreeSpace():
+                    self.settle()
+                    if not device._queueHasFreeSpace():
+                        self.status = "Radio busy"
+                        continue
+                    self.status = "Connected"
+                    if time.monotonic() >= next_send:
                         started = time.monotonic()
                         if self.store.dispatch(self.handoff):
                             next_send = started + 10
             except (Exception, SystemExit) as exc:
                 self.status = "Retrying · " + type(exc).__name__
             finally:
+                if self.device is not None:
+                    self.settle()
+                    self.store.end_session()
                 with self._lock:
                     self.device = None
                     self._early.clear()
@@ -246,7 +281,7 @@ class Radio:
                         device.close()
                     except Exception:
                         pass
-            if self.status == "Connected":
+            if self.status in ("Connected", "Radio busy"):
                 self.status = "Reconnecting"
             self.stop.wait(5)
 

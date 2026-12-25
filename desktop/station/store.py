@@ -68,6 +68,10 @@ class Store:
             self.db.execute(
                 "update entries set delivery='Uncertain' where delivery='Sending'"
             )
+            # Packet IDs correlate replies on this connection only.
+            self.db.execute(
+                "create temp table awaiting (pid integer primary key, rid integer unique)"
+            )
 
     def bind(self, channel):
         digest = hashlib.sha256(
@@ -296,6 +300,31 @@ class Store:
             else:
                 raise ValueError("Action unavailable")
 
+    def end_session(self):
+        with self.lock, self.db:
+            self.db.execute("delete from awaiting")
+
+    def settle(self, pid, result):
+        with self.lock, self.db:
+            r = self.db.execute(
+                "select id,delivery,frame,phase from entries join awaiting on rid=id where pid=?",
+                (pid,),
+            ).fetchone()
+            if not r:
+                return
+            self.db.execute("delete from awaiting where pid=?", (pid,))
+            # Approved means a retry was requested but has not left yet.
+            if r["delivery"] not in ("Uncertain", "Approved"):
+                return
+            companion = not result and r["frame"] is not None and not r["phase"]
+            state = (
+                "Refused" if result else ("Queued" if companion else "Handed to radio")
+            )
+            self.db.execute(
+                "update entries set delivery=?,phase=? where id=?",
+                (state, 1 if companion else r["phase"], r["id"]),
+            )
+
     def dispatch(self, send):
         with self.lock, self.db:
             self.db.execute(
@@ -307,18 +336,27 @@ class Store:
             ).fetchone()
             if not r:
                 return False
+            self.db.execute("delete from awaiting where rid=?", (r["id"],))
             self.db.execute(
                 "update entries set delivery='Sending' where id=?", (r["id"],)
             )
         state = "Uncertain"
+        pending = None
         try:
             result = send(r["frame"] if r["phase"] else r["body"])
-            if result in ("Handed to radio", "Simulated"):
+            if isinstance(result, tuple):
+                state, pending = result
+            elif result in ("Handed to radio", "Simulated"):
                 state = "Queued" if r["frame"] and not r["phase"] else result
             elif result == "Refused":
                 state = "Refused"
         finally:
             with self.lock, self.db:
+                if pending:
+                    self.db.execute(
+                        "insert or replace into awaiting values(?,?)",
+                        (pending, r["id"]),
+                    )
                 self.db.execute(
                     "update entries set delivery=?,phase=? where id=?",
                     (state, 1 if state == "Queued" else r["phase"], r["id"]),

@@ -597,10 +597,14 @@ function App() {
                         ? "Signature · "
                         : ""}
                       {r.delivery}
-                      {r.delivery === "Queued" &&
-                        (data.status === "Connected"
-                          ? " · waiting its turn, one message every 10 seconds"
-                          : " · waiting for the radio")}
+                      {r.delivery === "Uncertain" &&
+                        " · A late answer may still arrive. Retrying could send a duplicate."}
+                      {["Queued", "Approved"].includes(r.delivery) &&
+                        (data.status === "Radio busy"
+                          ? " · radio queue full, waiting for space"
+                          : data.status === "Connected"
+                            ? " · waiting its turn, one message every 10 seconds"
+                            : " · waiting for the radio")}
                       {tab === "Outbox" && (
                         <div className="actions">
                           {["Stale", "Uncertain", "Refused"].includes(

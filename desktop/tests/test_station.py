@@ -114,7 +114,7 @@ def test_queue_answer(answer, expected):
             for number, result in [(42, 0), (17, answer)]:
                 if result is not None:
                     self._handleQueueStatusFromRadio(
-                        SimpleNamespace(mesh_packet_id=number, res=result)
+                        SimpleNamespace(mesh_packet_id=number, res=result, free=3)
                     )
             return SimpleNamespace(id=17)
 
