@@ -18,10 +18,6 @@ class Store:
                 id integer primary key, created real, body text, kind text, location text,
                 detail text, lon real, lat real, origin text, status text,
                 packet text, delivery text)""")
-            # Packet IDs correlate replies on this connection only.
-            self.db.execute(
-                "create temp table awaiting (pid integer primary key, rid integer unique)"
-            )
             self.contacts = Contacts(self.db)
             self.db.execute(
                 "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
@@ -62,6 +58,10 @@ class Store:
             )
             self.db.execute(
                 "update entries set delivery='Uncertain' where delivery='Sending'"
+            )
+            # Packet IDs correlate replies on this connection only.
+            self.db.execute(
+                "create temp table awaiting (pid integer primary key, rid integer unique)"
             )
 
     def bind(self, channel):
