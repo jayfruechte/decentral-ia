@@ -64,6 +64,8 @@ In New report choose Info, click a map point, enter “Wi-Fi drill only”, chec
 
 Open **Private map → Add note**, click a point, enter the text and save. Open a gold note marker to edit it. Use **Draw line** or the ruler to trace a path, undo points and save a named line. Saved lines appear as purple dashes. After three points, choose **Close shape** to shade an area and see its approximate size, perimeter and count of mapped reports inside. Undo reopens the line. Crossed sides give no size or count. **Save area** keeps a closed line in the same private workspace. Select a saved item in Private map to find, rename or delete it. The eye button hides notes, lines and areas for the current view.
 
+Starting or placing a report pauses your private draft. Return to the map to resume editing or measuring. Unsaved work stays in memory only and disappears on reload or exit. Save it before closing the station.
+
 These items stay in a separate table in the local workspace. They never become reports or enter the radio queue. Private means local to this station. Anyone with access to the workspace database can read them. Demo and drill modes clear them on exit. Distances are approximate measurements between points, not driving directions.
 
 ## Local incident decisions
