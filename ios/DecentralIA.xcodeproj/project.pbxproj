@@ -22,6 +22,7 @@
 		23DFC42E60D5E33586E85733 /* AddedMapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 167ADFFE79EFD0C84E21BBE2 /* AddedMapTests.swift */; };
 		24062E8CD5AC22D054ABC75B /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04454B2C619B1F797CB6CB8 /* Outbox.swift */; };
 		255A100C6C80E6E28246283C /* SigningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7B1DE5ED41272E5D783E8D /* SigningTests.swift */; };
+		2C955127F76ED3BED6DEB025 /* CoverageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4BBF6929D0056F277B0643E /* CoverageTests.swift */; };
 		2F1F6127EE04130AF95A2C83 /* BitcoinRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDBD22F153F49A6903A9B75 /* BitcoinRelay.swift */; };
 		3083486945B9EE6C3C0F7506 /* ComposeReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063769EC98B1EE86AD0588D3 /* ComposeReport.swift */; };
 		39E0BE6B9CB26E820005E1D0 /* DemoRadio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34D49A23C960B01580A25C0E /* DemoRadio.swift */; };
@@ -54,10 +55,12 @@
 		A29D3362BE176FD1D01A934B /* DecentralIAApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B11185728D174FB23F56FB0 /* DecentralIAApp.swift */; };
 		A3DE6656B10DBD9797FCBFCB /* dia1-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = B86F035E98D625F4A82AD53E /* dia1-vectors.json */; };
 		A42828BE6D30713940674FD1 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3875C04BD6D212EB6BE491A /* RootView.swift */; };
+		AB08B98B641C1DF024927190 /* Coverage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF537CB5A6B7013C4D33203B /* Coverage.swift */; };
 		AB6AFB50936E22B2496859ED /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = D902A3D5C93971689C256BC1 /* Store.swift */; };
 		AC5CFD83FC7CBD071616182B /* UsefulPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB79C88FCFF0C2D67DE51826 /* UsefulPlace.swift */; };
 		AE720C76FF633655AFE15C97 /* FollowUp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79AD9C765694A8309E386D99 /* FollowUp.swift */; };
 		B0121515ED5F6DE78EC59799 /* DIA1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82942C36C42C8D32481C836F /* DIA1.swift */; };
+		B5B4FA4019D856232D672293 /* CoverageScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B07AC9F6ACFE292D2CDE870 /* CoverageScreens.swift */; };
 		B66CAC7C0B35FD1B1097DB11 /* Grouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC463C1BC9CADB8E7BCE71D /* Grouping.swift */; };
 		BE9F6A723994B54910B69D84 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 50D6F110821207C60E47B714 /* PrivacyInfo.xcprivacy */; };
 		C83166014409371D4B45188E /* IdentityBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BD33B2E54C9EB193107BA0 /* IdentityBackup.swift */; };
@@ -112,6 +115,7 @@
 		763CFD9148053C1021293DF7 /* bitcoin-relay-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "bitcoin-relay-vectors.json"; sourceTree = "<group>"; };
 		79AD9C765694A8309E386D99 /* FollowUp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowUp.swift; sourceTree = "<group>"; };
 		82942C36C42C8D32481C836F /* DIA1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DIA1.swift; sourceTree = "<group>"; };
+		8B07AC9F6ACFE292D2CDE870 /* CoverageScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageScreens.swift; sourceTree = "<group>"; };
 		954943CFA48D2B72DFCC12F2 /* CatchUpScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatchUpScreens.swift; sourceTree = "<group>"; };
 		9603638226EB99601FC8E5FD /* RadioLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioLink.swift; sourceTree = "<group>"; };
 		963576D298A9FA23972F3814 /* ContactsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsScreen.swift; sourceTree = "<group>"; };
@@ -138,6 +142,7 @@
 		DFD91100DC3DF76D3D298E16 /* DecentralIA.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DecentralIA.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E1F61BE82A7DC34B2F383A80 /* StreetIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreetIndex.swift; sourceTree = "<group>"; };
 		E2C327DC923860DA9113593E /* FollowUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FollowUpTests.swift; sourceTree = "<group>"; };
+		E4BBF6929D0056F277B0643E /* CoverageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageTests.swift; sourceTree = "<group>"; };
 		EC5E6498660E7D0D4E89EFE7 /* LocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationProvider.swift; sourceTree = "<group>"; };
 		F5C9E221A1C3B0B30760836A /* ReportDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportDetail.swift; sourceTree = "<group>"; };
 		F63606E22BDEFD94596830C8 /* Compose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Compose.swift; sourceTree = "<group>"; };
@@ -145,6 +150,7 @@
 		F7B190D8146E785B711B7891 /* examples.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = examples.json; sourceTree = "<group>"; };
 		F8A0BE0F8A7A8742153F6253 /* ReportsFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsFile.swift; sourceTree = "<group>"; };
 		FB790254986D1F01000D3BF6 /* Map */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Map; path = App/Resources/Map; sourceTree = SOURCE_ROOT; };
+		FF537CB5A6B7013C4D33203B /* Coverage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coverage.swift; sourceTree = "<group>"; };
 		FFC463C1BC9CADB8E7BCE71D /* Grouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Grouping.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -184,6 +190,7 @@
 			children = (
 				167ADFFE79EFD0C84E21BBE2 /* AddedMapTests.swift */,
 				9B64E7B0CD54070746F0CD55 /* BitcoinRelayTests.swift */,
+				E4BBF6929D0056F277B0643E /* CoverageTests.swift */,
 				E2C327DC923860DA9113593E /* FollowUpTests.swift */,
 				BF2930D9F4DE2E90D65143DD /* GroupingTests.swift */,
 				5244F89506C8DFCF49AD925E /* ReportsFileTests.swift */,
@@ -270,6 +277,7 @@
 				5772612F0DCD09120E26D118 /* Category.swift */,
 				F63606E22BDEFD94596830C8 /* Compose.swift */,
 				D308229A38A9CF6BFEC15A81 /* Coordinate.swift */,
+				FF537CB5A6B7013C4D33203B /* Coverage.swift */,
 				82942C36C42C8D32481C836F /* DIA1.swift */,
 				79AD9C765694A8309E386D99 /* FollowUp.swift */,
 				FFC463C1BC9CADB8E7BCE71D /* Grouping.swift */,
@@ -297,6 +305,7 @@
 				4308D8333FB7BFCDF9219E8F /* ChatScreen.swift */,
 				063769EC98B1EE86AD0588D3 /* ComposeReport.swift */,
 				963576D298A9FA23972F3814 /* ContactsScreen.swift */,
+				8B07AC9F6ACFE292D2CDE870 /* CoverageScreens.swift */,
 				C6F15A9514265B7214682188 /* FollowUpScreens.swift */,
 				3CB1FB3373B0926D103919EF /* MapPackage.swift */,
 				3BC4D659A6C6B8CCEB146482 /* MapsScreen.swift */,
@@ -429,6 +438,7 @@
 			files = (
 				23DFC42E60D5E33586E85733 /* AddedMapTests.swift in Sources */,
 				7B643E299DE4F6B3FE2832F1 /* BitcoinRelayTests.swift in Sources */,
+				2C955127F76ED3BED6DEB025 /* CoverageTests.swift in Sources */,
 				47D5AD12F1F6F4DF6641C394 /* FollowUpTests.swift in Sources */,
 				EFD3A9302FDD04A61F6A566C /* GroupingTests.swift in Sources */,
 				4967EEDDDD19922B1BD97083 /* ReportTests.swift in Sources */,
@@ -455,6 +465,8 @@
 				3083486945B9EE6C3C0F7506 /* ComposeReport.swift in Sources */,
 				9202313AC7D1263807C8E6DE /* ContactsScreen.swift in Sources */,
 				D27D3AC2D0A7AD81240CB67D /* Coordinate.swift in Sources */,
+				AB08B98B641C1DF024927190 /* Coverage.swift in Sources */,
+				B5B4FA4019D856232D672293 /* CoverageScreens.swift in Sources */,
 				B0121515ED5F6DE78EC59799 /* DIA1.swift in Sources */,
 				A29D3362BE176FD1D01A934B /* DecentralIAApp.swift in Sources */,
 				39E0BE6B9CB26E820005E1D0 /* DemoRadio.swift in Sources */,

@@ -15,7 +15,11 @@ struct DecentralIAApp: App {
         WindowGroup {
             RootView().environment(model)
         }
-        .onChange(of: phase) { _, now in if now == .active { model.returned() } }
+        .onChange(of: phase) { _, now in
+            if now == .active { model.returned() }
+            // A glance at a notification isn't leaving, but the background is.
+            if now != .inactive { model.followLocation(onScreen: now == .active) }
+        }
     }
 
     private static func makeModel() -> AppModel {
@@ -30,6 +34,7 @@ struct DecentralIAApp: App {
                 for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database.path + suffix) }
             }
             let model = AppModel(bluetooth: DemoRadio(), database: database, streets: streets)
+            if UserDefaults.standard.bool(forKey: "demoReset") { model.addDemoCoverage() }
             model.start()
             return model
         }

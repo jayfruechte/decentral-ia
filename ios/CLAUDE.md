@@ -12,7 +12,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.
 
 ## Structure
-- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 10), `FollowUp` (news about a report already sent), `ReportsFile` (reports handed over as a file), `BitcoinRelay` (signed transactions passing through), `Grouping` (suggests reports that may be one incident), `ReportFilter` (what the map shows, and `Lifetimes` for how long).
+- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 11), `FollowUp` (news about a report already sent), `ReportsFile` (reports handed over as a file), `BitcoinRelay` (signed transactions passing through), `Grouping` (suggests reports that may be one incident), `ReportFilter` (what the map shows, and `Lifetimes` for how long).
 - `App/Radio/`: `RadioLink` protocol, `BluetoothRadio`, `NetworkRadio` (Wi-Fi radios and the test mesh; only while the app is open), `DemoRadio` (Debug only; `Sample` also builds test packets).
 - `App/Views/`: SwiftUI, and MapLibre in `OfflineMap`.
 - `App/Resources/Map/`: copied into the app as a folder. `MapPackage.style()` fills in file paths at launch.
@@ -36,6 +36,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - A follow-up changes nothing but the report's Updates list: not the pin, the review or the time on the map, even when it says it's over. Without exactly one matching report it stays in the chat. None on distress messages.
 - A reports file proves only what's signed. Unsigned reports from one say so, count as no source, and aren't handed on again. What the radio hears replaces the file's copy, never the reverse. Reports from a file never go out by radio.
 - Maps: `AddedMap` checks a `.diamap` and copies it into a new file; the map library never opens the original. A corner found only on a map that isn't home goes to review.
+- Coverage: off by default, Bluetooth only, coarse squares, never sent or shared. Blank means no information, never "dead spot".
 - Bitcoin: carry transactions a wallet already signed, on private channels, after everything else. No keys, seeds, signing or submitting, ever. Say nothing is paid until someone submits it.
 - Source counts are keys and radios, each counted once. Never call them people or confirmations.
 - No TAK integration.
