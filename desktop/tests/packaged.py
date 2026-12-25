@@ -183,6 +183,9 @@ def main():
         if windows:
             windows_window(exe)
         mesh_drill([exe], Path(sys.argv[1]).resolve())
+        subprocess.run(
+            [sys.executable, "tests/identity_ui.py", exe], check=True, timeout=150
+        )
 
 
 if __name__ == "__main__":
