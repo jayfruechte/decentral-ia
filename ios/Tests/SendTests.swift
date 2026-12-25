@@ -505,6 +505,32 @@ final class LifetimeTests: XCTestCase {
         XCTAssertFalse(times.isExpired(report("SOS", hoursAgo: 500, keepUntil: now.addingTimeInterval(-1)), at: now))
     }
 
+    func testLookingBack() {
+        let old = report("FIRE", hoursAgo: 5), new = report("ROAD", hoursAgo: 1), times = Lifetimes(hours: 0, byCategory: [.fire: 3])
+        var back = LookBack([old, new], now: now)
+        XCTAssertEqual(back.hours, 6, "The shortest span that reaches the oldest")
+        XCTAssertEqual(back.moment, now)
+        func seen(_ hoursAgo: Double) -> [Bool] {
+            back.moment = now.addingTimeInterval(-hoursAgo * 3600)
+            return [old, new].map { back.shows($0, lifetimes: times) }
+        }
+        XCTAssertEqual(seen(5.5), [false, false])
+        XCTAssertEqual(seen(5), [true, false])
+        XCTAssertEqual(seen(1.5), [false, false], "It had expired by then")
+        XCTAssertEqual(seen(0), [false, true])
+        back.moment = back.start
+        XCTAssertTrue(back.shows(report("SOS", hoursAgo: 0), lifetimes: times), "Looking back can't hide a distress message")
+        back.step(0.5)
+        XCTAssertEqual(back.moment, now.addingTimeInterval(-3 * 3600))
+        back.step(2)
+        XCTAssertEqual(back.moment, now)
+        back.moment = back.start
+        back.hours = 1
+        XCTAssertEqual(back.moment, now.addingTimeInterval(-3600))
+        XCTAssertEqual(LookBack([], now: now).hours, 1)
+        XCTAssertEqual(LookBack([report("FIRE", hoursAgo: 900)], now: now).hours, 168)
+    }
+
     func testTimesAreSaved() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "lifetimes"))
         defer { defaults.removePersistentDomain(forName: "lifetimes") }

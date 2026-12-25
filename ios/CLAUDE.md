@@ -26,6 +26,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Never use the node number as a person's identity: it changes when a radio moves to 2.8.
 - Reports sent from the app carry coordinates or `NOLOC`, never `HERE`.
 - Accepted is not verified: no green mark, and it always says Unverified. Nothing expires unless the owner sets a time, and distress messages never do.
+- Looking back changes only the map, never the lists. It always shows distress messages, says how many later reports it leaves out, and ends when the map is left.
 - Grouping needs the owner's yes, and changes nothing about the reports in it: each keeps its pin, review and source. Distress messages are never grouped. Suggestions: same category, within 250 m and 2 hours.
 - "Sent to radio" never reads as delivered or seen. No SOS sending.
 - One send per 10 seconds, six a minute. Anything older than 15 minutes is only sent if the person says so.

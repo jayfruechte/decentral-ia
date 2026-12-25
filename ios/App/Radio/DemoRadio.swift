@@ -28,8 +28,28 @@ final class DemoRadio: RadioLink {
             Sample.text("#POWER HERE lines down across the alley", from: 0xA2, id: 105, at: now - 10),
             Sample.text("#POWER HERE", from: 0xA3, id: 106, at: now - 5),
         ]
-        for (i, message) in messages.enumerated() {
+        // -storm YES adds a made-up evening of reports, to try looking back.
+        let storm = UserDefaults.standard.bool(forKey: "storm") ? Self.storm(before: now) : []
+        for (i, message) in (messages + storm).enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(i)) { [weak self] in self?.onData?(message) }
+        }
+    }
+
+    private static func storm(before now: UInt32) -> [Data] {
+        let reports: [(minutesAgo: UInt32, text: String)] = [
+            (350, "#WEATHER 41.5720,-93.7900 | DRILL hail starting"), (335, "#WEATHER 41.5850,-93.7300 | DRILL hail, strong wind"),
+            (322, "#ROAD 41.5790,-93.7120 | DRILL tree down, one lane"), (310, "#POWER 41.5905,-93.6990 | DRILL out for six blocks"),
+            (296, "#WEATHER 41.6010,-93.6650 | DRILL wind damage to roofs"), (288, "#POWER 41.6055,-93.6600 | DRILL lines down"),
+            (270, "#FIRE 41.6105,-93.6480 | DRILL garage"), (262, "#ROAD 41.6000,-93.6410 | DRILL blocked by a pole"),
+            (240, "#FLOOD 41.5840,-93.6300 | DRILL water over the road"), (231, "#FLOOD 41.5800,-93.6180 | DRILL underpass closed"),
+            (215, "#MEDICAL 41.5930,-93.6220 | DRILL first aid at the corner"), (198, "#SHELTER 41.5905,-93.6100 | DRILL open, 40 beds"),
+            (180, "#ROAD 41.5960,-93.6000 | DRILL signals out"), (171, "#POWER 41.6120,-93.5900 | DRILL out east of here"),
+            (150, "#FLOOD 41.5700,-93.5850 | DRILL creek rising"), (128, "#HAZARD 41.6200,-93.5700 | DRILL gas smell"),
+            (105, "#SUPPLIES 41.5880,-93.6340 | DRILL water and batteries"), (84, "#WATER 41.6250,-93.6150 | DRILL main broken"),
+            (62, "#ROAD 41.5790,-93.7100 | DRILL tree cleared"), (35, "#COMMS 41.6330,-93.6800 | DRILL relay back up"),
+        ]
+        return reports.enumerated().map { i, report in
+            Sample.text(report.text, from: 0xB0 + UInt32(i % 6), id: 900 + UInt32(i), at: now - report.minutesAgo * 60)
         }
     }
 

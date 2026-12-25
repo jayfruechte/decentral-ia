@@ -82,6 +82,35 @@ struct Lifetimes: Equatable {
     }
 }
 
+/// The map as it was at an earlier moment. It uses today's reviews, pins and filters.
+struct LookBack: Equatable {
+    static let choices = [1, 6, 24, 168]
+
+    /// How far back the slider reaches.
+    var hours: Int { didSet { moment = max(moment, start) } }
+    /// Fixed when looking back begins, so the slider doesn't creep.
+    let end: Date
+    var moment: Date
+    var start: Date { end.addingTimeInterval(-Double(hours) * 3600) }
+
+    /// Starts at the shortest span that reaches the oldest report, or the longest there is.
+    init(_ reports: [Report], now: Date) {
+        end = now
+        let oldest = reports.map(\.observedAt).min() ?? now
+        hours = Self.choices.first { now.addingTimeInterval(-Double($0) * 3600) <= oldest } ?? Self.choices.last!
+        moment = now
+    }
+
+    /// Heard by then, and not yet expired. A distress message is always shown, so looking back can't hide one.
+    func shows(_ report: Report, lifetimes: Lifetimes) -> Bool {
+        report.category == .sos || (report.observedAt <= moment && !lifetimes.isExpired(report, at: moment))
+    }
+
+    mutating func step(_ part: Double) {
+        moment = min(end, moment.addingTimeInterval(end.timeIntervalSince(start) * part))
+    }
+}
+
 /// How good a sender's position has to be before it answers their "HERE".
 struct HereLimits: Equatable {
     static let ages = [30, 60, 120, 300]
