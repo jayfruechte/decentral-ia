@@ -168,17 +168,16 @@ export function Atlas({
     [error, fail] = useState(""),
     [legend, toggle] = useState(false),
     // The path being measured; undefined when not measuring. It isn't saved or sent.
-    [path, trace] = useState<[number, number][]>();
+    [measurement, trace] = useState<[number, number][]>();
+  // Report placement temporarily owns map clicks. Keep private work in memory.
+  const path = placing ? undefined : measurement;
+  const stopMeasuring = () => {
+    if (!path?.length || confirm("Discard this measurement?")) trace(undefined);
+  };
   const [draft, edit] = useState<Sketch>(),
     [adding, add] = useState(false);
-  const mode = useRef({ adding, draft });
-  mode.current = { adding, draft };
-  useEffect(() => {
-    if (placing) {
-      add(false);
-      trace(undefined);
-    }
-  }, [placing]);
+  const mode = useRef({ adding, draft, placing });
+  mode.current = { adding, draft, placing };
   const tracing = useRef(false);
   tracing.current = !!path;
   useEffect(() => {
@@ -197,6 +196,8 @@ export function Atlas({
         m.getCanvas().dataset.ready = "true";
       });
       m.on("click", (e) => {
+        if (mode.current.placing)
+          return click.current(e.lngLat.lng, e.lngLat.lat);
         if (mode.current.draft) return;
         if (mode.current.adding) {
           add(false);
@@ -296,6 +297,7 @@ export function Atlas({
   const [pile, stack] = useState<number[]>([]);
   const placed = rows.filter((r) => r.lon != null);
   const open = (r: Entry) => {
+    if (placing) return click.current(r.lon!, r.lat!);
     if (draft) return;
     if (adding) {
       add(false);
@@ -368,6 +370,7 @@ export function Atlas({
           edit={edit}
           adding={adding}
           add={add}
+          measuring={!!measurement?.length}
           measure={() => trace([])}
           finish={() => trace(undefined)}
           placing={placing}
@@ -401,7 +404,7 @@ export function Atlas({
           aria-label={path ? "Stop measuring" : "Measure"}
           disabled={!!draft || adding || placing}
           aria-pressed={!!path}
-          onClick={() => trace(path ? undefined : [])}
+          onClick={path ? stopMeasuring : () => trace([])}
         >
           <Ruler />
         </button>
@@ -452,7 +455,7 @@ export function Atlas({
               {closed(path) ? "Save area" : "Save line"}
             </button>
           )}
-          <button onClick={() => trace(undefined)}>Done</button>
+          <button onClick={stopMeasuring}>Done</button>
         </div>
       )}
       {legend && (

@@ -83,6 +83,7 @@ export function PrivateMap({
   edit,
   adding,
   add,
+  measuring,
   measure,
   finish,
   placing,
@@ -94,6 +95,7 @@ export function PrivateMap({
   edit: (s?: Sketch) => void;
   adding: boolean;
   add: (v: boolean) => void;
+  measuring: boolean;
   measure: () => void;
   finish: () => void;
   placing: boolean;
@@ -201,7 +203,7 @@ export function PrivateMap({
         });
       else await api("sketches", draft);
       edit();
-      finish();
+      if (!draft.id && draft.kind === "line") finish();
       see(true);
       show(true);
       search("");
@@ -218,6 +220,7 @@ export function PrivateMap({
   return (
     <>
       {visible &&
+        !placing &&
         items
           .filter((i) => i.kind === "note")
           .map((i) => (
@@ -233,7 +236,8 @@ export function PrivateMap({
       <button
         className="privateToggle"
         aria-label="Private map"
-        aria-expanded={panel || !!draft}
+        disabled={placing}
+        aria-expanded={!placing && (panel || !!draft)}
         onClick={() => {
           if (!draft) {
             show(!panel);
@@ -243,9 +247,15 @@ export function PrivateMap({
         }}
       >
         <LockKeyhole size={15} />
-        Private map <b>{items.length}</b>
+        {placing && (adding || draft || measuring) ? (
+          "Private work paused"
+        ) : (
+          <>
+            Private map <b>{items.length}</b>
+          </>
+        )}
       </button>
-      {adding && (
+      {adding && !placing && (
         <div className="measure">
           <b>Click the map to place a private note</b>
           <button
@@ -258,7 +268,7 @@ export function PrivateMap({
           </button>
         </div>
       )}
-      {(panel || draft) && !adding && (
+      {(panel || draft) && !adding && !placing && (
         <div className="privatePanel">
           <div className="row">
             <strong>
@@ -274,6 +284,13 @@ export function PrivateMap({
               disabled={busy}
               aria-label="Close private map"
               onClick={() => {
+                const saved = items.find((i) => i.id === draft?.id);
+                if (
+                  draft &&
+                  draft.title !== (saved?.title ?? "") &&
+                  !confirm("Discard unsaved private edits?")
+                )
+                  return;
                 show(false);
                 edit();
                 warn("");
@@ -323,6 +340,7 @@ export function PrivateMap({
                       ? "Area name"
                       : "Line name"
                 }
+                disabled={busy}
                 value={draft.title}
                 onChange={(e) => edit({ ...draft, title: e.target.value })}
               />
@@ -351,7 +369,7 @@ export function PrivateMap({
               <div className="actions">
                 <button
                   className="primary"
-                  disabled={placing}
+                  disabled={measuring}
                   onClick={() => {
                     finish();
                     add(true);
@@ -363,7 +381,7 @@ export function PrivateMap({
                 </button>
                 <button
                   className="outline"
-                  disabled={placing}
+                  disabled={measuring}
                   onClick={() => {
                     measure();
                     show(false);
@@ -373,7 +391,12 @@ export function PrivateMap({
                   Draw line
                 </button>
               </div>
-              {placing && <p>Finish placing the report first.</p>}
+              {measuring && (
+                <p>
+                  Save or finish your measurement before starting another
+                  drawing.
+                </p>
+              )}
               <div className="row">
                 <input
                   placeholder="Find on my map"
