@@ -1,5 +1,6 @@
 """Round-trip a disposable identity through the actual browser file controls."""
 
+import json
 import os
 import secrets
 import subprocess
@@ -8,9 +9,57 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+import qrcode
+from qrcode.image.pure import PyPNGImage
 from playwright.sync_api import sync_playwright
 
 from packaged import free_port, wait_ready
+
+
+def check_swift_contact(command, browser, home):
+    """Exercise QR import without creating a local identity or using a camera."""
+    spec = Path(__file__).resolve().parents[2] / "docs/message-format"
+    vector = json.loads((spec / "dia1-vectors-swift.json").read_text(encoding="utf8"))
+    image = home / "swift.png"
+    qrcode.make(vector["contact"], image_factory=PyPNGImage).save(str(image))
+    station = secrets.token_hex(12)
+
+    def check_revoked(page):
+        contact = page.get_by_text("Swift-drill", exact=True).locator("..")
+        contact.filter(has_text="Revoked").wait_for()
+        assert (
+            contact.locator("code").inner_text().replace(" ", "")
+            == vector["public_key"]
+        )
+
+    def scan(page):
+        page.get_by_label("Contact QR image").set_input_files(image)
+        page.get_by_text("Swift-drill · Valid signature", exact=True).wait_for()
+        assert (
+            page.locator("dialog code").first.inner_text().replace(" ", "")
+            == vector["public_key"]
+        )
+
+    with workspace(command, browser, home, station) as page:
+        scan(page)
+        page.get_by_text("Contacts · 0", exact=True).wait_for()
+        page.get_by_role("button", name="Confirm contact").click()
+        page.get_by_text("Contacts · 1", exact=True).wait_for()
+
+    with workspace(command, browser, home, station) as page:
+        page.get_by_text("Swift-drill", exact=True).wait_for()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name="Revoke key").click()
+        check_revoked(page)
+
+    with workspace(command, browser, home, station) as page:
+        check_revoked(page)
+        scan(page)
+        page.get_by_role("button", name="Confirm contact").click()
+        page.get_by_role("alert").filter(has_text="already known or revoked").wait_for()
+        check_revoked(page)
+        page.get_by_text("Contacts · 1", exact=True).wait_for()
+    print("Swift contact QR import, confirmation and persistent revocation passed")
 
 
 @contextmanager
@@ -112,4 +161,5 @@ if __name__ == "__main__":
             args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
         )
         check(command, browser, Path(folder))
+        check_swift_contact(command, browser, Path(folder))
         browser.close()
