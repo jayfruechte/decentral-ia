@@ -45,6 +45,8 @@ struct MapScreen: View {
     var openRadio: () -> Void
     @State private var composing = false
     @State private var filtering = false
+    /// What to do once an unfinished drawing is discarded; nil when not asking.
+    @State private var afterDiscarding: (() -> Void)?
 
     var body: some View {
         @Bindable var model = model
@@ -67,17 +69,24 @@ struct MapScreen: View {
                               model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") { filtering = true }
                     mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
                         model.lookingBack = nil
-                        model.measuring = model.measuring == nil ? [] : nil
+                        if model.measuring == nil { model.measuring = [] } else { stopMeasuring() }
                     }
                     mapButton(model.lookingBack == nil ? "Look back" : "Stop looking back",
                               model.lookingBack == nil ? "clock.arrow.circlepath" : "clock.fill") {
-                        if model.lookingBack == nil { model.measuring = nil; model.lookBack() } else { model.lookingBack = nil }
+                        if model.lookingBack == nil { stopMeasuring { model.lookBack() } } else { model.lookingBack = nil }
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.top, 58).padding(.trailing, 12)
             }
-            .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar() } }
+            .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar(done: { stopMeasuring() }) } }
+            .alert("Discard this drawing?", isPresented: Binding(get: { afterDiscarding != nil }, set: { if !$0 { afterDiscarding = nil } }),
+                   presenting: afterDiscarding) { next in
+                Button("Discard", role: .destructive) { model.measuring = nil; next() }
+                Button("Keep drawing", role: .cancel) {}
+            } message: { _ in
+                Text("It hasn't been saved.")
+            }
             .overlay(alignment: .bottom) { if model.lookingBack != nil { LookBackBar() } }
             // Coming back to an old map without noticing would be worse than starting over.
             .onDisappear { model.lookingBack = nil }
@@ -100,6 +109,11 @@ struct MapScreen: View {
             .sheet(item: $model.selected) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
     }
 
+    /// Asks first if there's a drawing to lose. One line between two points is quick to redo.
+    private func stopMeasuring(then next: @escaping () -> Void = {}) {
+        if let points = model.measuring, points.count > 2 { afterDiscarding = next } else { model.measuring = nil; next() }
+    }
+
     private func mapButton(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.title3).frame(minWidth: 30, minHeight: 30).padding(4).background(.regularMaterial, in: Circle())
@@ -110,6 +124,7 @@ struct MapScreen: View {
 
 struct MeasureBar: View {
     @Environment(AppModel.self) private var model
+    var done: () -> Void
     @State private var naming = false
     @State private var name = ""
 
@@ -159,7 +174,7 @@ struct MeasureBar: View {
 
     @ViewBuilder private func keeping(_ points: [Coordinate]) -> some View {
         Button("Save") { naming = true }.disabled(points.count < 2).fixedSize()
-        Button("Done") { model.measuring = nil }.fixedSize()
+        Button("Done", action: done).fixedSize()
     }
 }
 
