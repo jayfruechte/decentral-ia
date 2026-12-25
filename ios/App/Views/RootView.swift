@@ -120,7 +120,7 @@ struct MeasureBar: View {
             VStack(spacing: 2) {
                 Text(points.count < 2 ? "Tap the map to measure" : isArea ? MapLine.area(points) : MapLine.length(points)).font(.headline)
                 if isArea {
-                    Text("\(MapLine.length(points)) around · \(Self.inside(model.reportsInside(points)))").font(.caption).foregroundStyle(.secondary)
+                    Text(["\(MapLine.length(points)) around", model.reportsInside(points)].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -161,8 +161,6 @@ struct MeasureBar: View {
         Button("Save") { naming = true }.disabled(points.count < 2).fixedSize()
         Button("Done") { model.measuring = nil }.fixedSize()
     }
-
-    static func inside(_ count: Int) -> String { count == 1 ? "1 report inside" : "\(count) reports inside" }
 }
 
 /// Moves the map to an earlier moment, or plays it forward.
@@ -341,8 +339,8 @@ struct ReportsScreen: View {
                         ForEach(model.lines) { line in
                             Label {
                                 Text("\(line.name) · \(line.size)")
-                                if line.isArea {
-                                    Text(MeasureBar.inside(model.reportsInside(line.points))).font(.caption).foregroundStyle(.secondary)
+                                if line.isArea, let inside = model.reportsInside(line.points) {
+                                    Text(inside).font(.caption).foregroundStyle(.secondary)
                                 }
                             } icon: {
                                 Image(systemName: line.isArea ? "skew" : "point.topleft.down.to.point.bottomright.curvepath")
