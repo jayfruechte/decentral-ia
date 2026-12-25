@@ -486,7 +486,8 @@ final class Store {
             AND NOT EXISTS(SELECT 1 FROM signatures s WHERE s.from_node = m.from_node AND s.packet = m.packet)
             """, [Int64(from), channel]) { (packet: $0.int(0), text: $0.string(1) ?? "") }
         var changed = false
-        for message in unsigned {
+        // Damaged characters are saved as "�", so text holding one may not be what was signed.
+        for message in unsigned where !message.text.unicodeScalars.contains("\u{FFFD}") {
             guard let proof = proofs.first(where: { DIA1.matches(message.text, $0) }) else { continue }
             try run("INSERT OR IGNORE INTO signatures VALUES(?,?,?,?,?)",
                     [Int64(from), message.packet, proof.publicKey, proof.reportID, proof.observedAt.timeIntervalSince1970])
@@ -605,7 +606,11 @@ final class Store {
             guard let bytes = sqlite3_column_blob(statement, i) else { return nil }
             return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, i)))
         }
-        func string(_ i: Int32) -> String? { sqlite3_column_text(statement, i).map { String(cString: $0) } }
+        /// By length, because a message can hold a zero byte and the rest of it mustn't be hidden.
+        func string(_ i: Int32) -> String? {
+            guard let text = sqlite3_column_text(statement, i) else { return nil }
+            return String(decoding: UnsafeBufferPointer(start: text, count: Int(sqlite3_column_bytes(statement, i))), as: UTF8.self)
+        }
     }
 
     private var failure: Failure { Failure(description: String(cString: sqlite3_errmsg(db))) }
@@ -621,7 +626,7 @@ final class Store {
             switch value {
             case let v as Int64: sqlite3_bind_int64(statement, n, v)
             case let v as Double: sqlite3_bind_double(statement, n, v)
-            case let v as String: sqlite3_bind_text(statement, n, v, -1, Self.transient)
+            case let v as String: sqlite3_bind_text(statement, n, v, Int32(v.utf8.count), Self.transient)
             case let v as Data: _ = v.withUnsafeBytes { sqlite3_bind_blob(statement, n, $0.baseAddress, Int32($0.count), Self.transient) }
             default: sqlite3_bind_null(statement, n)
             }

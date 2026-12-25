@@ -128,7 +128,8 @@ struct MeshPacket {
     /// The readable text, if this is a text message (or a text alert).
     var text: String? {
         guard port == Port.text || port == Port.alert, emoji == 0 else { return nil }
-        return String(data: payload, encoding: .utf8)
+        // Damaged characters show as “�”. Dropping the whole message could lose an SOS.
+        return String(decoding: payload, as: UTF8.self)
     }
 }
 
