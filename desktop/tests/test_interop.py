@@ -152,3 +152,58 @@ def test_upgrade_previous_database(tmp_path):
         )
     row = Store(path).entries()[0]
     assert row["source"] == "Unsigned" and row["status"] == "Declined"
+
+
+def test_damaged_text_wire_limit_and_embedded_zero():
+    store = Store(":memory:")
+    radio = Radio(store, None, 1)
+    radio.device = SimpleNamespace(localNode=SimpleNamespace(nodeNum=1))
+    payload = b"#SOS NOLOC | " + b"\x00end\xff"
+    payload = payload.ljust(233, b"!")
+    for raw in (payload, payload, payload + b"!", None, "bad"):
+        radio.receive(
+            {
+                "from": 5,
+                "to": 0xFFFFFFFF,
+                "channel": 1,
+                "id": 1,
+                "decoded": {"portnum": "ALERT_APP", "payload": raw},
+            },
+            radio.device,
+        )
+    (entry,) = store.entries()
+    assert entry["body"] == payload.decode("utf-8", "replace")
+    assert entry["kind"] == "SOS" and entry["source"] == "Unsigned"
+    with pytest.raises(ValueError):
+        store.add(entry["body"])
+
+
+@pytest.mark.parametrize("early", [True, False])
+def test_repaired_display_cannot_take_signature_of_literal_replacement(tmp_path, early):
+    from station import signing
+
+    key, _ = signing.create("Demo", "temporary drill phrase")
+    body, frame = signing.sign(key, "#FIRE NOLOC | Drill �")
+    path = tmp_path / "station"
+    store = Store(path)
+    if early:
+        store.companion(5, frame)
+    radio = Radio(store, None, 1)
+    radio.device = SimpleNamespace(localNode=SimpleNamespace(nodeNum=1))
+    radio.receive(
+        {
+            "from": 5,
+            "to": 0xFFFFFFFF,
+            "channel": 1,
+            "id": 1,
+            "decoded": {"payload": body.encode().replace("�".encode(), b"\xff")},
+        },
+        radio.device,
+    )
+    store.db.close()
+    store = Store(path)
+    store.companion(5, frame)
+    (entry,) = store.entries()
+    assert entry["body"] == body and entry["source"] == "Unsigned"
+    store.add(body, "Mesh", "5/2")
+    assert [r["source"] for r in store.entries()] == ["App-signed", "Unsigned"]

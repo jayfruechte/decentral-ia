@@ -156,16 +156,27 @@ class Radio:
         ):
             return
         if "payload" in d:
-            try:
-                text = d["payload"].decode("utf-8")
-            except (AttributeError, UnicodeDecodeError):
+            payload = d["payload"]
+            if not isinstance(payload, (bytes, bytearray)) or len(payload) > 233:
                 return
+            text = payload.decode("utf-8", errors="replace")
+            damaged = bytes(payload) if text.encode() != payload else None
         else:
             text = d.get("text")
-        if not isinstance(text, str) or not text.strip() or len(text.encode()) > 233:
+            if not isinstance(text, str) or len(text.encode()) > 233:
+                return
+            damaged = None
+        if not text.strip():
             return
         ref = f"{sender}/{packet['id']}" if packet.get("id") else None
-        self.store.add(text, "Mesh", ref, now=heard, radio_signed=radio_signed(packet))
+        self.store.add(
+            text,
+            "Mesh",
+            ref,
+            now=heard,
+            radio_signed=radio_signed(packet),
+            damaged=damaged,
+        )
         if (
             sender in self.positions
             and abs(now - self.positions[sender][2]) <= self.store.limits[0]

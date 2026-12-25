@@ -31,6 +31,7 @@ class Store:
             )
             columns = {r["name"] for r in self.db.execute("pragma table_info(entries)")}
             for col, kind in [
+                ("damaged", "blob"),
                 ("signer", "text"),
                 ("observed", "integer"),
                 ("frame", "blob"),
@@ -81,9 +82,23 @@ class Store:
         *,
         radio_signed=False,
         signed=False,
+        damaged=None,
     ):
         now = now or time.time()
-        if not text.strip() or len(text.encode()) > 233:
+        # A replacement glyph can cost three bytes for one damaged byte on air.
+        # Keep the original bytes for deduplication. Never match a companion
+        # against the repaired display string, even if it looks identical.
+        if damaged is not None and (
+            origin != "Mesh"
+            or signed
+            or delivery
+            or damaged.decode("utf-8", "replace") != text
+        ):
+            raise ValueError("Expected received text.")
+        if (
+            not text.strip()
+            or len(damaged if damaged is not None else text.encode()) > 233
+        ):
             raise ValueError("Use between 1 and 233 bytes.")
         with self.lock, self.db:
             frame = None
@@ -97,22 +112,22 @@ class Store:
                 packet
                 and suffix
                 and self.db.execute(
-                    "select 1 from entries where body=? and packet like ?",
-                    (text, packet.split("/")[0] + "/%"),
+                    "select 1 from entries where body=? and packet like ? and damaged is ?",
+                    (text, packet.split("/")[0] + "/%", damaged),
                 ).fetchone()
             ):
                 return
             if (
                 packet
                 and self.db.execute(
-                    "select 1 from entries where packet=? and body=?",
-                    (packet, text),
+                    "select 1 from entries where packet=? and body=? and damaged is ?",
+                    (packet, text, damaged),
                 ).fetchone()
             ):
                 return
             rid = self.db.execute(
-                """insert into entries(created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note)
-                values(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                """insert into entries(created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,damaged)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     now,
                     text,
@@ -123,12 +138,13 @@ class Store:
                     delivery,
                     "Radio-signed" if radio_signed else "Unsigned",
                     parsed.note,
+                    damaged,
                 ),
             ).lastrowid
 
             if frame:
                 self._attach(rid, text, frame)
-            elif suffix and packet:
+            elif suffix and packet and damaged is None:
                 row = self.db.execute(
                     "select frame from proofs where sender=? and digest=?",
                     (packet.split("/")[0], hashlib.sha256(text.encode()).digest()),
@@ -159,7 +175,7 @@ class Store:
                 "delete from proofs where rowid <= (select rowid from proofs order by rowid desc limit 1 offset 256)"
             )
             for row in self.db.execute(
-                "select id,body from entries where packet like ? and signer is null and body like ?",
+                "select id,body from entries where packet like ? and signer is null and damaged is null and body like ?",
                 (f"{sender}/%", f"% [D1:{checked[0]}]"),
             ):
                 if sig.matches(row["body"], checked):
