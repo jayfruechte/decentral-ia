@@ -59,6 +59,13 @@ def check_swift_contact(command, browser, home):
         page.get_by_role("alert").filter(has_text="already known or revoked").wait_for()
         check_revoked(page)
         page.get_by_text("Contacts · 1", exact=True).wait_for()
+        # Reopen the same dialog and select the same file, without restarting.
+        page.get_by_role("button", name="Close contacts").click()
+        page.get_by_role("button", name="Contacts", exact=True).click()
+        scan(page)
+        page.get_by_role("button", name="Confirm contact").click()
+        page.get_by_role("alert").filter(has_text="already known or revoked").wait_for()
+        check_revoked(page)
     print("Swift contact QR import, confirmation and persistent revocation passed")
 
 
