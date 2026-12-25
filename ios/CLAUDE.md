@@ -21,7 +21,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - First release: iPhone only, one private channel, receive/send reports, offline map, verify or decline, chat, QR contacts. Later: Android, desktop station, layers, sync, relay, SOS.
 - Target stable firmware 2.7.26. Firmware 2.8 radio signatures show as "Radio-signed" when present.
 - Reports are readable text. A signed binary companion message is the current plan, not yet final.
-- The signing key stays in the Keychain, this device only. A signature never changes a verdict or a pin.
+- The signing key stays in the Keychain, this device only. The one exception is an encrypted backup file its owner makes (`../docs/message-format/identity-backup.md`). A revoked key can't be restored. A signature never changes a verdict or a pin.
 - A key you replace is marked revoked on this phone too, as on the desktop. It may be in someone else's hands.
 - Never use the node number as a person's identity: it changes when a radio moves to 2.8.
 - Reports sent from the app carry coordinates or `NOLOC`, never `HERE`.

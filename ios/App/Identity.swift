@@ -2,7 +2,8 @@ import CryptoKit
 import Foundation
 import Security
 
-/// This phone's signing key. It's kept in the Keychain, never leaves this phone, and isn't in backups.
+/// This phone's signing key. It's kept in the Keychain and isn't in iCloud or iPhone backups.
+/// It leaves this phone only in an encrypted file its owner makes: see `IdentityBackup`.
 /// It can outlast deleting the app.
 struct Identity {
     var key: Curve25519.Signing.PrivateKey
@@ -26,8 +27,13 @@ struct Identity {
 
     /// Makes a new key, replacing any old one. Contacts have to exchange codes again.
     static func create(callsign: String) throws -> Identity {
+        try save(Identity(key: .init(), callsign: callsign))
+    }
+
+    /// Keeps this key, replacing any old one.
+    static func save(_ identity: Identity) throws -> Identity {
+        let callsign = identity.callsign
         guard DIA1.isCallsign(callsign) else { throw DIA1.Failure.notSignable }
-        let identity = Identity(key: .init(), callsign: callsign)
         var values: [String: Any] = [kSecAttrAccount as String: callsign,
                                      kSecValueData as String: identity.key.rawRepresentation,
                                      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
