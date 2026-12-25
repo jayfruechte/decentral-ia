@@ -61,33 +61,21 @@ struct MapScreen: View {
                     .padding(.top, 8)
             }
             .overlay(alignment: .topTrailing) {
-                Button { filtering = true } label: {
-                    Image(systemName: model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .font(.title2).padding(6).background(.regularMaterial, in: Circle())
+                // In one stack, so they can't overlap when the text is large.
+                VStack(spacing: 10) {
+                    mapButton(model.filter.isOn ? "Filters are on" : "Filters",
+                              model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") { filtering = true }
+                    mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
+                        model.lookingBack = nil
+                        model.measuring = model.measuring == nil ? [] : nil
+                    }
+                    mapButton(model.lookingBack == nil ? "Look back" : "Stop looking back",
+                              model.lookingBack == nil ? "clock.arrow.circlepath" : "clock.fill") {
+                        if model.lookingBack == nil { model.measuring = nil; model.lookBack() } else { model.lookingBack = nil }
+                    }
                 }
-                .accessibilityLabel(model.filter.isOn ? "Filters are on" : "Filters")
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.top, 58).padding(.trailing, 12)
-            }
-            .overlay(alignment: .topTrailing) {
-                Button { model.lookingBack = nil; model.measuring = model.measuring == nil ? [] : nil } label: {
-                    Image(systemName: model.measuring == nil ? "ruler" : "ruler.fill")
-                        .font(.title3).frame(width: 30, height: 30).padding(3).background(.regularMaterial, in: Circle())
-                }
-                .accessibilityLabel(model.measuring == nil ? "Measure" : "Stop measuring")
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .padding(.top, 106).padding(.trailing, 12)
-            }
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    if model.lookingBack == nil { model.measuring = nil; model.lookBack() } else { model.lookingBack = nil }
-                } label: {
-                    Image(systemName: model.lookingBack == nil ? "clock.arrow.circlepath" : "clock.fill")
-                        .font(.title3).frame(width: 30, height: 30).padding(3).background(.regularMaterial, in: Circle())
-                }
-                .accessibilityLabel(model.lookingBack == nil ? "Look back" : "Stop looking back")
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .padding(.top, 154).padding(.trailing, 12)
             }
             .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar() } }
             .overlay(alignment: .bottom) { if model.lookingBack != nil { LookBackBar() } }
@@ -110,6 +98,13 @@ struct MapScreen: View {
                 StackScreen(reports: model.stack).presentationDetents([.medium, .large])
             }
             .sheet(item: $model.selected) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
+    }
+
+    private func mapButton(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.title3).frame(minWidth: 30, minHeight: 30).padding(4).background(.regularMaterial, in: Circle())
+        }
+        .accessibilityLabel(label)
     }
 }
 
@@ -177,8 +172,9 @@ struct LookBackBar: View {
                         playing.toggle()
                     }
                     Picker("How far back", selection: Binding(get: { back.hours }, set: { model.lookingBack?.hours = $0 })) {
-                        ForEach(LookBack.choices, id: \.self) { Text("Last \($0 == 1 ? "hour" : Lifetimes.label($0))").tag($0) }
+                        ForEach(LookBack.choices, id: \.self) { Text(Lifetimes.label($0)).tag($0) }
                     }
+                    .fixedSize()
                     Button("Done") { model.lookingBack = nil }
                 }
                 .buttonStyle(.bordered)
