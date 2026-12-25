@@ -149,15 +149,14 @@ def windows_window(exe):
         wait_ready(proc, endpoint + "/json/version")
         with sync_playwright() as p:
             browser = p.chromium.connect_over_cdp(endpoint, timeout=20000)
-            # The debugging port answers before the window has created its page.
-            for _ in range(100):
-                pages = [pg for context in browser.contexts for pg in context.pages]
-                if pages:
-                    break
-                time.sleep(0.2)
-            else:
-                raise AssertionError("The window never opened a page")
-            page = pages[0]
+            # The debugging port can answer before the window has created its page.
+            # Wait through Playwright: it can't notice a new page during time.sleep.
+            context = browser.contexts[0]
+            page = (
+                context.pages[0]
+                if context.pages
+                else context.wait_for_event("page", timeout=20000)
+            )
             page.locator('canvas[data-ready="true"]').wait_for()
             page.get_by_text("Smoke reported near intersection").click()
             page.get_by_text("Verify", exact=True).click()
