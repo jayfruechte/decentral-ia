@@ -17,6 +17,8 @@ final class AppModel {
     private(set) var outgoing: [Outgoing] = []
     private(set) var contacts: [ContactEntry] = []
     private(set) var notes: [MapNote] = []
+    private(set) var relays: [Relay] = []
+    private(set) var partialRelays: [PartialRelay] = []
     private(set) var lines: [MapLine] = []
     /// The path being measured on the map; nil when not measuring.
     var measuring: [Coordinate]?
@@ -281,6 +283,30 @@ final class AppModel {
     }
 
     func hasChannel(of report: Report) -> Bool { channels.contains { $0.title == report.channel } }
+
+    // MARK: Bitcoin
+
+    /// Queues a signed transaction, or only some of its parts, on the current channel.
+    func send(_ transaction: BitcoinTransaction, network: BitcoinNetwork, parts: Set<Int>? = nil, channel name: String? = nil) throws {
+        guard let outbox, let channel = name == nil ? channel : channels.first(where: { $0.title == name }) else { throw NoChannel() }
+        try outbox.add(transaction, network: network, parts: parts, channel: channel)
+        try refresh()
+        pump()
+    }
+
+    /// The parts of one this phone sent, as they stand in the queue.
+    func parts(of relay: Relay) -> [Int: Outgoing] {
+        guard relay.from == nil else { return [:] }
+        return outgoing.reduce(into: [:]) { result, item in
+            guard item.kind == .relay, item.channel == relay.channel, let frame = item.data.flatMap(RelayFrame.init),
+                  frame.transfer == relay.transfer, frame.network == relay.network else { return }
+            result[frame.part] = item
+        }
+    }
+
+    func delete(_ relay: Relay) {
+        perform("It couldn't be removed") { try store?.delete(relay) }
+    }
 
     // MARK: Reports files
 
@@ -566,6 +592,8 @@ final class AppModel {
         suggest()
         contacts = try store.contacts()
         notes = try store.notes()
+        relays = try store.relays()
+        partialRelays = try store.partialRelays()
         lines = try store.lines()
         let attached = Set(reports.flatMap(\.followUps).flatMap { [$0.key] + $0.repeats })
         chat = try channel.map { try store.chat(channel: $0.title) }?.filter {

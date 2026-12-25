@@ -32,9 +32,25 @@ final class DemoRadio: RadioLink {
         ]
         // -storm YES adds a made-up evening of reports, to try looking back.
         let storm = UserDefaults.standard.bool(forKey: "storm") ? Self.storm(before: now) : []
-        for (i, message) in (messages + storm).enumerated() {
+        for (i, message) in (messages + Self.relays(at: now) + storm).enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05 * Double(i)) { [weak self] in self?.onData?(message) }
         }
+    }
+
+    /// The published example from BIP 143: one whole copy, and one with a part missing.
+    private static let transaction =
+        "01000000000102fff7f7881a8099afa6940d42d1e7f6362bec38171ea3edf433541db4e4ad969f0000000049483045022100" +
+        "8b9d1dc26ba6a9cb62127b02742fa9d754cd3bebf337f7a55d114c8e5cdd30be022040529b194ba3f9281a99f2b1c0a19c04" +
+        "89bc22ede944ccf4ecbab4cc618ef3ed01eeffffffef51e1b804cc89d182d279655c3aa89e815b1b309fe287d9b2b55d57b9" +
+        "0ec68a0100000000ffffffff02202cb206000000001976a9148280b37df378db99f66f85c95a783a76ac7a6d5988ac909351" +
+        "0d000000001976a9143bde42dbee7e4dbe6a21b2d50ce2f0167faa815988ac000247304402203609e17b84f6a7d30c80bfa6" +
+        "10b5b4542f32a8a0d5447a12fb1366d7f01cc44a0220573a954c4518331561406f90300e8f3358f51928d43c212a8caed02d" +
+        "e67eebee0121025476c2e83188368da1ff3e292e7acafcdb3566bb0ad253f62fc70f07aeee635711000000"
+    private static func relays(at now: UInt32) -> [Data] {
+        guard let transaction = try? BitcoinTransaction(hex: transaction) else { return [] }
+        let frames = RelayFrame.split(transaction, network: .main).map(\.encoded)
+        return frames.enumerated().map { Sample.packet(port: 256, $1, from: 0xA3, id: 200 + UInt32($0), at: now) }
+            + [0, 2].map { Sample.packet(port: 256, frames[$0], from: 0xA2, id: 210 + UInt32($0), at: now) }
     }
 
     private static func storm(before now: UInt32) -> [Data] {

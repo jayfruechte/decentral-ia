@@ -12,6 +12,13 @@ final class FollowUpTests: XCTestCase {
     private struct Vectors: Decodable {
         struct Original: Decodable { var from, packet: UInt32; var text, companion, reportID: String }
         struct Valid: Decodable { var text, word, tag, reference, details: String; var companion, signer: String?; var observed: Double? }
+        struct Step: Decodable { var from, packet: UInt32; var text, companion: String? }
+        struct Case: Decodable { var name: String; var steps: [Step]; var attachedTo: UInt32?; var attachedPackets: [UInt32]? }
+        struct Sizes: Decodable { var fits, tooLong: String }
+        struct Mismatch: Decodable { var text, companion: String }
+        var cases: [Case]
+        var sizes: Sizes
+        var wrongCompanion: Mismatch
         var report: Original
         var valid: [Valid]
         var chat: [String]
@@ -69,6 +76,27 @@ final class FollowUpTests: XCTestCase {
             XCTAssertNil(FollowUp(text), text)
             XCTAssertNil(ReportParser().parse(text), text)
         }
+    }
+
+    func testSharedCases() throws {
+        for example in vectors.cases {
+            store = try Store(url: nil)
+            inbox = Inbox(store: store, streets: nil)
+            for step in example.steps {
+                if let text = step.text { try hear(text, from: step.from, packet: step.packet) }
+                if let companion = step.companion { try hear(companion: companion, from: step.from, packet: step.packet) }
+            }
+            let attached = try store.reports().filter { !$0.followUps.isEmpty }
+            XCTAssertEqual(attached.map(\.packet), example.attachedTo.map { [$0] } ?? [], example.name)
+            if let packets = example.attachedPackets { XCTAssertEqual(attached.flatMap(\.followUps).map(\.key.packet), packets, example.name) }
+            XCTAssertTrue(attached.allSatisfy { $0.category == .road }, example.name)
+        }
+        for (text, fits) in [(vectors.sizes.fits, true), (vectors.sizes.tooLong, false)] {
+            let followUp = try XCTUnwrap(FollowUp(text))
+            if fits { XCTAssertEqual(try Compose.checkedFollowUp(followUp), text) } else { XCTAssertThrowsError(try Compose.checkedFollowUp(followUp)) }
+        }
+        let proof = try XCTUnwrap(DIA1.check(bytes(vectors.wrongCompanion.companion)))
+        XCTAssertFalse(DIA1.matches(vectors.wrongCompanion.text, proof))
     }
 
     func testAttachesAndSaysWhoSaidIt() throws {
@@ -207,7 +235,7 @@ final class FollowUpTests: XCTestCase {
         store = nil
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; PRAGMA user_version = 7;", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; DROP TABLE relays; DROP TABLE relay_parts; PRAGMA user_version = 7;", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
         store = try Store(url: url)
         XCTAssertEqual(try store.reports().first?.followUps.map(\.followUp.details), [vectors.valid[0].details])
