@@ -98,9 +98,13 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
 
     @asynccontextmanager
     async def lifespan(app):
-        radio.start()
-        yield
-        radio.stop.set()
+        try:
+            radio.start()
+            yield
+        finally:
+            radio.stop.set()
+            if drill is not None:
+                drill.close()
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 

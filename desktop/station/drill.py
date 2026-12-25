@@ -1,5 +1,6 @@
 """Explicit, temporary Wi-Fi simulation for a phone without a radio."""
 
+from contextlib import suppress
 import ipaddress
 import socket
 import sys
@@ -16,6 +17,9 @@ NETWORKS = [
 
 
 class PhoneDrill:
+    PORT = 4403
+    MAX_PEERS = 8
+
     def __init__(self, address):
         ip = ipaddress.IPv4Address(
             testmesh.own_address() if address == "auto" else address
@@ -24,22 +28,73 @@ class PhoneDrill:
             raise ValueError("Choose this computer's private Wi-Fi IPv4 address.")
         self.host = str(ip)
         self.mesh = testmesh.Mesh()
+        self._lock = threading.Lock()
+        self._connections = {}
+        self._closed = False
         self.listener = socket.socket()
-        self.listener.bind((self.host, 4403))
-        self.listener.listen(4)
-        threading.Thread(target=self.listen, daemon=True).start()
+        try:
+            self.listener.bind((self.host, self.PORT))
+            self.listener.listen(4)
+            self.listener.settimeout(0.5)
+            self._thread = threading.Thread(target=self.listen, daemon=True)
+            self._thread.start()
+        except Exception:
+            self.listener.close()
+            raise
+
+    def _reserve(self, conn, address):
+        # Limit connections before the handshake. Keep a separate slot for the
+        # station so it can reconnect even when all remote places are taken.
+        if not any(ipaddress.ip_address(address) in n for n in NETWORKS):
+            return False
+        local = address == self.host
+        with self._lock:
+            limit = 1 if local else self.MAX_PEERS
+            if (
+                self._closed
+                or sum(v == local for v in self._connections.values()) >= limit
+            ):
+                return False
+            self._connections[conn] = local
+            return True
+
+    def _serve(self, conn, address):
+        try:
+            testmesh.serve(self.mesh, conn, address)
+        except OSError:
+            # Closing the station can interrupt connection setup.
+            pass
+        finally:
+            conn.close()
+            with self._lock:
+                self._connections.pop(conn, None)
 
     def listen(self):
         while True:
-            conn, (address, _) = self.listener.accept()
-            if self.count() >= 8 or not any(
-                ipaddress.ip_address(address) in n for n in NETWORKS
-            ):
+            try:
+                conn, (address, _) = self.listener.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            if not self._reserve(conn, address):
                 conn.close()
                 continue
             threading.Thread(
-                target=testmesh.serve, args=(self.mesh, conn, address), daemon=True
+                target=self._serve, args=(conn, address), daemon=True
             ).start()
+
+    def close(self):
+        # No mesh lock here: a connected client may be waiting on socket I/O.
+        with self._lock:
+            self._closed = True
+            connections = list(self._connections)
+        self.listener.close()
+        for conn in connections:
+            with suppress(OSError):
+                conn.shutdown(socket.SHUT_RDWR)
+            conn.close()
+        self._thread.join(timeout=2)
 
     def count(self):
         with self.mesh.lock:
