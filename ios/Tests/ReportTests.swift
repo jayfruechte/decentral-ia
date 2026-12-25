@@ -271,3 +271,118 @@ final class MapPackageTests: XCTestCase {
         XCTAssertFalse(style.contains("{fonts}"))
     }
 }
+
+/// Anyone on the channel can send anything, and radio links damage messages. Neither may crash the app,
+/// hide a message or put something on the map that wasn't sent.
+final class DamagedMessageTests: XCTestCase {
+    /// Same sequence every run, so a failure can be repeated.
+    private struct Dice: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let t: UInt32 = 1_800_000_000
+    private let channel = RadioChannel(index: 1, name: "DSM", isPrimary: false, isPrivate: true)
+    private var store: Store!
+    private var inbox: Inbox!
+
+    override func setUpWithError() throws {
+        store = try Store(url: nil)
+        inbox = Inbox(store: store, streets: ReportTests.streets)
+    }
+
+    private func hear(_ data: Data) throws {
+        switch try FromRadio(data) {
+        case .packet(let packet): _ = try inbox.receive(packet, channel: channel, now: now)
+        case .node(let node): try inbox.receive(node, now: now)
+        default: break
+        }
+    }
+
+    func testTextAfterAZeroByteIsKept() throws {
+        try hear(Sample.text("#FIRE 41.60000,-93.62500 | Drill\0 more words", from: 5, id: 1, at: t))
+        XCTAssertEqual(try store.reports().first?.text, "#FIRE 41.60000,-93.62500 | Drill\0 more words")
+    }
+
+    func testOneDamagedCharacterDoesNotLoseTheMessage() throws {
+        try hear(Sample.packet(port: 1, Data("#SOS NOLOC | Drill ".utf8) + [0xF0, 0x9F], from: 5, id: 1, at: t))
+        let report = try XCTUnwrap(store.reports().first)
+        XCTAssertEqual(report.tag, "SOS")
+        XCTAssertEqual(report.source, .unsigned)
+    }
+
+    func testDamagedMessagesNeverCrashOrFailToSave() throws {
+        var dice = Dice(state: 20_261_225)
+        let signed = try DIA1.sign("#ROAD 41.60000,-93.62500 | Drill", key: .init(), observedAt: now)
+        let good = [
+            Sample.text("#FIRE 6th & University drill", from: 5, id: 1, at: t),
+            Sample.text("#FIRE HERE drill", from: 5, id: 2, at: t),
+            Sample.position(5, 41.6, -93.625, at: t),
+            Sample.node(5, "Drill radio"),
+            Sample.text(signed.text, from: 6, id: 3, at: t),
+            Sample.packet(port: 256, signed.companion, from: 6, id: 4, at: t),
+        ]
+        var decoded = 0
+        for _ in 0..<6_000 {
+            var bytes = [UInt8](good.randomElement(using: &dice)!)
+            for _ in 0..<Int.random(in: 1...3, using: &dice) {
+                bytes[Int.random(in: 0..<bytes.count, using: &dice)] = UInt8.random(in: 0...255, using: &dice)
+            }
+            // Damage that can't be read is refused; anything past that must be handled.
+            do { try hear(Data(bytes)); decoded += 1 } catch is ProtoReader.Failure {}
+        }
+        XCTAssertGreaterThan(decoded, 1_000)
+        for report in try store.reports() {
+            if let place = report.coordinate {
+                XCTAssertNotNil(Coordinate(checking: place.latitude, place.longitude), report.text)
+            }
+        }
+    }
+
+    func testDamagedCompanionsNeverPass() throws {
+        var dice = Dice(state: 7)
+        let good = try DIA1.sign("#ROAD NOLOC | Drill", key: .init(), observedAt: now).companion
+        XCTAssertNotNil(DIA1.check(good))
+        for at in 0..<good.count {
+            var bad = [UInt8](good)
+            bad[at] ^= UInt8.random(in: 1...255, using: &dice)
+            XCTAssertNil(DIA1.check(Data(bad)), "byte \(at)")
+        }
+    }
+
+    /// The parser runs on the main thread, so one message can't be allowed to stall the app.
+    func testAwkwardTextIsReadQuickly() {
+        let parser = ReportParser(streets: ReportTests.streets)
+        let pieces = ["6th & ", "a and ", "41.60,", "-", " ", "#", "[D1:", "\u{202E}", "e\u{301}", "👩‍👩‍👧 ", "\n", "| "]
+        for piece in pieces {
+            let text = "#FIRE " + String(repeating: piece, count: 240 / piece.utf8.count)
+            let start = Date()
+            _ = parser.parse(text)
+            XCTAssertLessThan(Date().timeIntervalSince(start), 0.5, piece)
+        }
+    }
+
+    func testStreamsWithNoiseStillYieldLaterMessages() {
+        var dice = Dice(state: 99)
+        for _ in 0..<300 {
+            // Noise without the start byte, so it can't imitate a message.
+            let noise = Data((0..<Int.random(in: 0...80, using: &dice)).map { _ in UInt8.random(in: 0...0x93, using: &dice) })
+            let message = Data((0..<Int.random(in: 0...512, using: &dice)).map { _ in UInt8.random(in: 0...255, using: &dice) })
+            let stream = noise + FrameReader.frame(message)
+            var reader = FrameReader(), heard: [Data] = [], rest = stream[...]
+            while !rest.isEmpty {
+                let count = min(rest.count, Int.random(in: 1...60, using: &dice))
+                heard += reader.add(Data(rest.prefix(count)))
+                rest = rest.dropFirst(count)
+            }
+            XCTAssertEqual(heard, [message])
+        }
+    }
+}
