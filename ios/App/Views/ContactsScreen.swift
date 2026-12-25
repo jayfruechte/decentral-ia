@@ -13,10 +13,15 @@ struct ContactsScreen: View {
     @State private var revoking: ContactEntry?
     @State private var problem: String?
     @State private var scanned: String?
+    @State private var backingUp = false
+    @State private var choosingBackup = false
+    @State private var picked: PickedBackup?
+    @State private var backupProblem: String?
 
     var body: some View {
         List {
             identitySection
+            backupSection
             addSection
             if !model.contacts.isEmpty {
                 Section("Contacts") {
@@ -45,6 +50,11 @@ struct ContactsScreen: View {
                 scanned = code
                 scanning = false
             }
+        }
+        .sheet(isPresented: $backingUp) { BackupScreen() }
+        .sheet(item: $picked) { RestoreScreen(picked: $0) }
+        .fileImporter(isPresented: $choosingBackup, allowedContentTypes: [.data]) { result in
+            do { picked = try PickedBackup(url: try result.get()) } catch { backupProblem = error.localizedDescription }
         }
         .sheet(item: $checking) { contact in ConfirmContact(contact: contact) }
         .confirmationDialog("Revoke \(revoking?.callsign ?? "")? Their signatures will be marked as revoked, and this can't be undone. It doesn't remove them from the radio channel.",
@@ -78,7 +88,24 @@ struct ContactsScreen: View {
         } footer: {
             Text(replacing
                  ? "Your old key is destroyed, and this phone marks it as revoked, including on reports you already signed. Signed reports that haven't gone out are removed. People who have your code must revoke it and scan the new one. Change the channel key too if someone may have your phone."
-                 : "1 to 24 letters, digits, - or _. The key stays on this phone and isn't backed up. Show the code to people in person.")
+                 : "1 to 24 letters, digits, - or _. The key stays on this phone unless you back it up. Show the code to people in person.")
+        }
+    }
+
+    @ViewBuilder private var backupSection: some View {
+        if !model.identityUnreadable, !replacing {
+            Section {
+                if model.identity != nil { Button("Back up my identity…", systemImage: "lock.doc") { backingUp = true } }
+                Button("Restore from a backup…", systemImage: "arrow.down.doc") {
+                    backupProblem = nil
+                    choosingBackup = true
+                }
+                if let backupProblem { Text(backupProblem).font(.callout).foregroundStyle(.red) }
+            } header: {
+                Text("Backup")
+            } footer: {
+                Text("An encrypted file you save where you like. It lets you keep the same identity on a new phone.")
+            }
         }
     }
 

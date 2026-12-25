@@ -280,6 +280,23 @@ final class AppModel {
         try switchIdentity { try Identity.create(callsign: callsign) }
     }
 
+    /// An encrypted copy of this phone's key. It takes a moment on purpose, to slow down guessing.
+    func backUpIdentity(passphrase: String) async throws -> Data {
+        guard let identity else { throw IdentityBackup.Failure.cannotMake }
+        let contents = IdentityBackup.Contents(key: identity.key, callsign: identity.callsign)
+        return try await Task.detached { try IdentityBackup.seal(contents, passphrase: passphrase) }.value
+    }
+
+    /// Uses the key from a backup, replacing any other. A revoked key can't come back.
+    func restoreIdentity(_ contents: IdentityBackup.Contents) throws {
+        let publicKey = contents.key.publicKey.rawRepresentation
+        guard !identityUnreadable, !isRevoked(publicKey), !isCurrentKey(publicKey) else { return }
+        try switchIdentity { try Identity.save(Identity(key: contents.key, callsign: contents.callsign)) }
+    }
+
+    func isCurrentKey(_ publicKey: Data) -> Bool { identity?.key.publicKey.rawRepresentation == publicKey }
+    func isRevoked(_ publicKey: Data) -> Bool { contacts.contains { $0.publicKey == publicKey && $0.revoked } }
+
     private func switchIdentity(_ make: () throws -> Identity) throws {
         if let identity { KeySwitch.begin(from: identity.key.publicKey.rawRepresentation, callsign: identity.callsign) }
         identity = try make()

@@ -326,3 +326,58 @@ final class SignedInboxTests: XCTestCase {
         XCTAssertNil(try upgraded.outgoing().first?.data)
     }
 }
+
+final class IdentityBackupTests: XCTestCase {
+    private struct Vector: Decodable { var passphrase_typed, callsign, private_key_hex, public_key_hex, file_hex: String }
+
+    private func vector() throws -> Vector {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "identity-backup-vector", withExtension: "json"))
+        return try JSONDecoder().decode(Vector.self, from: Data(contentsOf: url))
+    }
+    private func fails(_ file: Data, _ phrase: String, as wanted: IdentityBackup.Failure, line: UInt = #line) {
+        XCTAssertThrowsError(try IdentityBackup.open(file, passphrase: phrase), line: line) {
+            XCTAssertEqual("\($0)", "\(wanted)", line: line)
+        }
+    }
+
+    func testOpensTheSharedFile() throws {
+        let vector = try vector(), file = data(hex: vector.file_hex)
+        // Typed with a combining accent or a single character, it's the same passphrase.
+        for phrase in [vector.passphrase_typed, vector.passphrase_typed.precomposedStringWithCanonicalMapping] {
+            let contents = try IdentityBackup.open(file, passphrase: phrase)
+            XCTAssertEqual(contents.callsign, vector.callsign)
+            XCTAssertEqual(contents.key.rawRepresentation, data(hex: vector.private_key_hex))
+            XCTAssertEqual(contents.key.publicKey.rawRepresentation, data(hex: vector.public_key_hex))
+        }
+    }
+
+    func testRoundTripIsFreshEachTime() throws {
+        let contents = IdentityBackup.Contents(key: key, callsign: "A")
+        let first = try IdentityBackup.seal(contents, passphrase: "twelve chars"), second = try IdentityBackup.seal(contents, passphrase: "twelve chars")
+        XCTAssertEqual(first.count, 89)
+        XCTAssertNotEqual(first[12..<40], second[12..<40])
+        XCTAssertNil(first.range(of: key.rawRepresentation))
+        XCTAssertEqual(try IdentityBackup.open(second, passphrase: "twelve chars").key.rawRepresentation, key.rawRepresentation)
+        let long = try IdentityBackup.seal(.init(key: key, callsign: String(repeating: "z", count: 24)), passphrase: "twelve chars")
+        XCTAssertEqual(long.count, 112)
+        XCTAssertEqual(try IdentityBackup.open(long, passphrase: "twelve chars").callsign.count, 24)
+    }
+
+    func testRefusesDamageAndWrongPassphrases() throws {
+        let vector = try vector(), file = data(hex: vector.file_hex), phrase = vector.passphrase_typed
+        fails(file, "not the passphrase", as: .cannotOpen)
+        fails(file, phrase + " ", as: .cannotOpen)
+        for place in [12, 28, 40, file.count - 1] { // salt, nonce, contents, tag
+            var bad = file
+            bad[place] ^= 1
+            fails(bad, phrase, as: .cannotOpen)
+        }
+        var weak = file, slow = file
+        weak.replaceSubrange(8..<12, with: [0, 0, 0, 1])
+        slow.replaceSubrange(8..<12, with: [255, 255, 255, 255])
+        for bad in [Data(), file.prefix(88), file + Data(count: 16), Data("DIABACK2".utf8) + file.dropFirst(8), weak, slow] {
+            fails(bad, phrase, as: .notABackup)
+        }
+        XCTAssertThrowsError(try IdentityBackup.seal(.init(key: key, callsign: "Me"), passphrase: "eleven char"))
+    }
+}
