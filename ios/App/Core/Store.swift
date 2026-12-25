@@ -433,14 +433,19 @@ final class Store {
             // The row on screen may be out of date: once it may have left the phone, removing it takes nothing back.
             guard let saved = try outgoing().first(where: { $0.id == item.id }),
                   saved.state == .waiting || saved.state == .failed else { return }
-            if let from = saved.from {
-                for table in ["reports", "decisions", "signatures", "incidents", "apart", "messages"] {
-                    try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
-                }
-                try run("DELETE FROM apart WHERE other_from = ? AND other_packet = ?", [Int64(from), Int64(item.packet)])
-            }
-            try run("DELETE FROM outgoing WHERE id = ? OR parent = ?", [item.id, item.id])
+            try erase(saved)
         }
+    }
+
+    /// Call it inside a transaction.
+    private func erase(_ item: Outgoing) throws {
+        if let from = item.from {
+            for table in ["reports", "decisions", "signatures", "incidents", "apart", "messages"] {
+                try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
+            }
+            try run("DELETE FROM apart WHERE other_from = ? AND other_packet = ?", [Int64(from), Int64(item.packet)])
+        }
+        try run("DELETE FROM outgoing WHERE id = ? OR parent = ?", [item.id, item.id])
     }
 
     func removeCompanions(of parent: Int64) throws {
@@ -545,8 +550,28 @@ final class Store {
     }
 
     /// Stops counting a key you replaced as yours. Like any revoked key, it can't come back.
+    /// Nothing it signed goes out any more: unsent reports are removed, and sent ones lose a signature still waiting.
     func retireMyKey(_ publicKey: Data, callsign: String) throws {
-        try run("INSERT INTO contacts VALUES(?,?,1) ON CONFLICT(public_key) DO UPDATE SET revoked = 1", [publicKey, callsign])
+        try transaction {
+            try run("INSERT INTO contacts VALUES(?,?,1) ON CONFLICT(public_key) DO UPDATE SET revoked = 1", [publicKey, callsign])
+            let queue = try outgoing()
+            for companion in queue where companion.signingKey == publicKey && companion.state != .sent {
+                guard var report = queue.first(where: { $0.id == companion.parent }) else { continue }
+                switch report.state {
+                case .waiting, .failed: try erase(report)
+                case .uncertain:
+                    // It may have gone, so its record stays, but it isn't offered again.
+                    report.state = .dismissed
+                    try update(report)
+                    try removeCompanions(of: report.id)
+                case .sending, .sent, .dismissed: try removeCompanions(of: report.id)
+                }
+            }
+        }
+    }
+
+    func isRevoked(_ publicKey: Data) throws -> Bool {
+        try !rows("SELECT 1 FROM contacts WHERE public_key = ? AND revoked = 1", [publicKey]) { $0.int(0) }.isEmpty
     }
 
     func rename(_ node: UInt32, long: String, short: String) throws {
