@@ -276,6 +276,50 @@ footer button {
   border-radius: 50%;
   background: #199779;
 }
+.mapColumn {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.timeline {
+  padding: 12px 16px;
+  background: #fff5db;
+  border-top: 3px solid #b77b13;
+  color: #533810;
+  font-size: 12px;
+}
+.timeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.timeRow strong {
+  font-size: 14px;
+}
+.timeRow button {
+  background: #583c14;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.timeRow select {
+  width: auto;
+  padding: 6px;
+}
+.timeRow input[type="range"] {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  accent-color: #835411;
+}
+.tools button[aria-pressed="true"] {
+  background: #fff0c9;
+  color: #704306;
+}
 main {
   container-type: inline-size;
   flex: 1;

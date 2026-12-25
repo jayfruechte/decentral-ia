@@ -27,7 +27,7 @@ import {
 import "@fontsource-variable/inter/index.css";
 import { api, category, clock, types, type Entry, type State } from "./model";
 import { Contacts, displayKey } from "./Contacts";
-import { Atlas } from "./Atlas";
+import { MapHistory } from "./MapHistory";
 import { shows, useFilters } from "./filters";
 import { FilterPanel } from "./FilterPanel";
 import "./style.css";
@@ -704,23 +704,24 @@ function App() {
             </button>
           </footer>
         </aside>
-        <Atlas
+        <MapHistory
+          tab={tab}
           temporary={data.demo || data.testMesh}
-          rows={[
-            ...(tab === "Reports" &&
-            !selected &&
-            !["Expired", "History"].includes(filter)
-              ? list
-              : reports),
-            // A distress pin stays on the map whatever the list is narrowed to.
-            ...reports.filter(
-              (r) =>
-                r.kind === "SOS" &&
-                tab === "Reports" &&
-                !selected &&
-                !list.includes(r),
-            ),
-          ]}
+          rows={available.filter((r) => {
+            if (r.lon == null) return false;
+            if (r.kind === "SOS") return true;
+            if (!shows(r, filters)) return false;
+            if (
+              tab !== "Reports" ||
+              selected ||
+              ["Expired", "History"].includes(filter)
+            )
+              return true;
+            return (
+              (filter === "All" || filter === r.status) &&
+              r.body.toLowerCase().includes(search.toLowerCase())
+            );
+          })}
           selected={selected?.expired ? undefined : selected}
           pick={pick}
           onPoint={point}
