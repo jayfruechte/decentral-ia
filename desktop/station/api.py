@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import backup
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -36,6 +37,16 @@ class Message(BaseModel):
     text: str
     transmit: bool = False
     signed: bool = False
+
+
+class BackupAction(BaseModel):
+    action: str
+    password: str = ""
+    backup_password: str
+    current: str = ""
+    expected: str = ""
+    confirmation: str = ""
+    file: str = ""
 
 
 class ContactAction(BaseModel):
@@ -127,6 +138,29 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         return store.limits
+
+    @app.post("/api/identity-file")
+    def identity_file(m: BackupAction):
+        if demo or test_mesh:
+            raise HTTPException(400, "Identity files are disabled in drills.")
+        with store.lock, store.db:
+            try:
+                if m.action == "export":
+                    return backup.export_file(
+                        store.contacts, m.current, m.password, m.backup_password
+                    )
+                return backup.restore(
+                    store.contacts,
+                    m.action,
+                    m.file,
+                    m.backup_password,
+                    m.current,
+                    m.expected,
+                    m.password,
+                    m.confirmation,
+                )
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/contacts")
     def contacts(m: ContactAction):

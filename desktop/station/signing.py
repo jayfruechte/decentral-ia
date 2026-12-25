@@ -72,15 +72,18 @@ def qr(code):
 
 def create(name, password):
     check_name(name)
+    key = Ed25519PrivateKey.generate()
+    return key, encrypt_local(key, password)
+
+
+def encrypt_local(key, password):
     if not 12 <= len(password) <= 256:
         raise ValueError("Use a passphrase of 12–256 characters.")
-    key = Ed25519PrivateKey.generate()
-    encrypted = key.private_bytes(
+    return key.private_bytes(
         ser.Encoding.DER,
         ser.PrivateFormat.PKCS8,
         ser.BestAvailableEncryption(password.encode()),
     )
-    return key, encrypted
 
 
 def unlock(data, password):

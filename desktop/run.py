@@ -105,6 +105,7 @@ def main():
 
     import webview
 
+    webview.settings["ALLOW_DOWNLOADS"] = True
     webview.create_window(
         "Decentral IA", url, width=1400, height=890, min_size=(960, 650)
     )

@@ -582,3 +582,25 @@ textarea {
   font-size: 12px;
   line-height: 16px;
 }
+.identityFile {
+  max-width: 420px;
+  line-height: 1.5;
+}
+.identityFile fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.identityFile .outline {
+  margin-top: 16px;
+}
+.identityFile [role="alert"] {
+  color: #a13023;
+}
+.contacts code,
+.form code {
+  hyphens: none;
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: normal;
+}

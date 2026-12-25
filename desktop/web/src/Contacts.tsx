@@ -9,7 +9,8 @@ type Identity = Partial<Person> & {
   code?: string;
   unlocked: boolean;
 };
-export const displayKey = (key: string) => key.match(/.{1,8}/g)?.join(" ");
+import { displayKey, IdentityFile } from "./IdentityFile";
+export { displayKey };
 async function scan(file: File) {
   if (file.size > 8000000) throw Error("Choose a smaller QR image.");
   const url = URL.createObjectURL(file);
@@ -43,6 +44,7 @@ export function Contacts({
   temporary: boolean;
   onChange: (active: boolean) => void;
 }) {
+  const [mode, fileMode] = useState<"export" | "restore">();
   const ref = useRef<HTMLDialogElement>(null);
   const [info, set] = useState<Identity>({ contacts: [], unlocked: false });
   const [error, warn] = useState(""),
@@ -92,6 +94,7 @@ export function Contacts({
         className="contacts"
         ref={ref}
         onClose={() => {
+          fileMode(undefined);
           replace(false);
           confirmText("");
           pass("");
@@ -115,193 +118,235 @@ export function Contacts({
             Drill only. Keys and contacts disappear when this station closes.
           </p>
         )}
-        <div className="contactGrid">
-          <div>
-            <h3>{info.name || "Create a signing identity"}</h3>
-            {info.pk && (
-              <>
-                <img
-                  width="220"
-                  alt="Your signed contact QR"
-                  src={info.image}
-                />
-                <code>{displayKey(info.pk)}</code>
-                <details>
-                  <summary>Copy contact text</summary>
-                  <textarea
-                    readOnly
-                    onFocus={(e) => e.target.select()}
-                    value={info.code}
-                  />
-                </details>
-              </>
-            )}
-            {info.unlocked ? (
-              <button className="outline" onClick={() => act("lock")}>
-                <LockKeyhole size={15} />
-                Lock signing
-              </button>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (replacing)
-                    void act("replace", {
-                      name,
-                      password,
-                      pk: info.pk,
-                      code: confirmation,
-                    });
-                  else
-                    void act(info.pk ? "unlock" : "create", { name, password });
-                }}
-              >
-                {replacing && (
-                  <>
-                    <p className="warning">
-                      This permanently replaces your signing key, revokes it
-                      locally and cancels unsent reports signed with it. Ask
-                      peers to revoke the old key and scan your new QR. Rotate
-                      any exposed channel key.
-                    </p>
-                    <input
-                      required
-                      pattern="REPLACE"
-                      placeholder="Type REPLACE to confirm"
-                      value={confirmation}
-                      onChange={(e) => confirmText(e.target.value)}
-                    />
-                  </>
-                )}
-                {(!info.pk || replacing) && (
-                  <>
-                    <p>
-                      Use a separate passphrase. There is no recovery if you
-                      forget it.
-                    </p>
-                    <input
-                      required
-                      placeholder="Callsign"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </>
-                )}
-                <input
-                  required
-                  type="password"
-                  autoComplete="off"
-                  placeholder="Passphrase · 12+ characters"
-                  minLength={12}
-                  value={password}
-                  onChange={(e) => pass(e.target.value)}
-                />
-                <button className="primary">
-                  {replacing
-                    ? "Replace permanently"
-                    : info.pk
-                      ? "Unlock signing"
-                      : "Create identity"}
-                </button>
+        {mode ? (
+          <IdentityFile
+            mode={mode}
+            current={info.pk}
+            back={() => {
+              fileMode(undefined);
+              void act("list");
+            }}
+          />
+        ) : (
+          <>
+            {!temporary && (
+              <div className="actions">
                 {info.pk && (
                   <button
-                    type="button"
                     className="outline"
                     onClick={() => {
                       pass("");
-                      setName(info.name || "");
-                      confirmText("");
-                      replace(!replacing);
+                      fileMode("export");
                     }}
                   >
-                    {replacing ? "Cancel replacement" : "Replace lost key"}
+                    Back up identity
                   </button>
                 )}
-              </form>
-            )}
-          </div>
-          <div>
-            <h3>Add a signed contact</h3>
-            <p>
-              Choose a QR photo or paste contact text. Compare the entire public
-              key with its owner before confirming.
-            </p>
-            <input
-              type="file"
-              aria-label="Contact QR image"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                show(undefined);
-                edit("");
-                try {
-                  const value = await scan(f);
-                  edit(value);
-                  await act("preview", { code: value });
-                } catch (err) {
-                  warn(String(err));
-                }
-              }}
-            />
-            <textarea
-              placeholder="DIA1:…"
-              value={code}
-              onChange={(e) => {
-                edit(e.target.value.trim());
-                show(undefined);
-              }}
-            />
-            {preview ? (
-              <>
-                <b>{preview.name} · Valid signature</b>
-                <code>{displayKey(preview.pk)}</code>
-                <button
-                  className="primary"
-                  onClick={() => act("confirm", { pk: preview.pk, code })}
-                >
-                  Confirm contact
-                </button>
-              </>
-            ) : (
-              <button
-                className="outline"
-                disabled={!code}
-                onClick={() => act("preview", { code })}
-              >
-                Check signature
-              </button>
-            )}
-            <h3>Contacts · {info.contacts.length}</h3>
-            {info.contacts.map((c) => (
-              <div key={c.pk}>
-                <strong>{c.name}</strong>
-                <code>{displayKey(c.pk)}</code>
-                {c.revoked ? (
-                  "Revoked"
-                ) : (
+                {!info.unlocked && (
                   <button
                     className="outline"
                     onClick={() => {
-                      if (
-                        confirm(
-                          "Permanently revoke this key in this workspace?",
-                        )
-                      )
-                        void act("revoke", { pk: c.pk });
+                      pass("");
+                      fileMode("restore");
                     }}
                   >
-                    Revoke key
+                    Restore from file
                   </button>
                 )}
               </div>
-            ))}
-          </div>
-        </div>
-        {error && (
-          <p role="alert" className="warning">
-            {error}
-          </p>
+            )}
+            <div className="contactGrid">
+              <div>
+                <h3>{info.name || "Create a signing identity"}</h3>
+                {info.pk && (
+                  <>
+                    <img
+                      width="220"
+                      alt="Your signed contact QR"
+                      src={info.image}
+                    />
+                    <code>{displayKey(info.pk)}</code>
+                    <details>
+                      <summary>Copy contact text</summary>
+                      <textarea
+                        readOnly
+                        onFocus={(e) => e.target.select()}
+                        value={info.code}
+                      />
+                    </details>
+                  </>
+                )}
+                {info.unlocked ? (
+                  <button className="outline" onClick={() => act("lock")}>
+                    <LockKeyhole size={15} />
+                    Lock signing
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (replacing)
+                        void act("replace", {
+                          name,
+                          password,
+                          pk: info.pk,
+                          code: confirmation,
+                        });
+                      else
+                        void act(info.pk ? "unlock" : "create", {
+                          name,
+                          password,
+                        });
+                    }}
+                  >
+                    {replacing && (
+                      <>
+                        <p className="warning">
+                          This permanently replaces your signing key, revokes it
+                          locally and cancels unsent reports signed with it. Ask
+                          peers to revoke the old key and scan your new QR.
+                          Rotate any exposed channel key.
+                        </p>
+                        <input
+                          required
+                          pattern="REPLACE"
+                          placeholder="Type REPLACE to confirm"
+                          value={confirmation}
+                          onChange={(e) => confirmText(e.target.value)}
+                        />
+                      </>
+                    )}
+                    {(!info.pk || replacing) && (
+                      <>
+                        <p>
+                          Use a separate passphrase. There is no recovery if you
+                          forget it.
+                        </p>
+                        <input
+                          required
+                          placeholder="Callsign"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                      </>
+                    )}
+                    <input
+                      required
+                      type="password"
+                      autoComplete="off"
+                      placeholder="Passphrase · 12+ characters"
+                      minLength={12}
+                      value={password}
+                      onChange={(e) => pass(e.target.value)}
+                    />
+                    <button className="primary">
+                      {replacing
+                        ? "Replace permanently"
+                        : info.pk
+                          ? "Unlock signing"
+                          : "Create identity"}
+                    </button>
+                    {info.pk && (
+                      <button
+                        type="button"
+                        className="outline"
+                        onClick={() => {
+                          pass("");
+                          setName(info.name || "");
+                          confirmText("");
+                          replace(!replacing);
+                        }}
+                      >
+                        {replacing ? "Cancel replacement" : "Replace lost key"}
+                      </button>
+                    )}
+                  </form>
+                )}
+              </div>
+              <div>
+                <h3>Add a signed contact</h3>
+                <p>
+                  Choose a QR photo or paste contact text. Compare the entire
+                  public key with its owner before confirming.
+                </p>
+                <input
+                  type="file"
+                  aria-label="Contact QR image"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    show(undefined);
+                    edit("");
+                    try {
+                      const value = await scan(f);
+                      edit(value);
+                      await act("preview", { code: value });
+                    } catch (err) {
+                      warn(String(err));
+                    }
+                  }}
+                />
+                <textarea
+                  placeholder="DIA1:…"
+                  value={code}
+                  onChange={(e) => {
+                    edit(e.target.value.trim());
+                    show(undefined);
+                  }}
+                />
+                {preview ? (
+                  <>
+                    <b>{preview.name} · Valid signature</b>
+                    <code>{displayKey(preview.pk)}</code>
+                    <button
+                      className="primary"
+                      onClick={() => act("confirm", { pk: preview.pk, code })}
+                    >
+                      Confirm contact
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="outline"
+                    disabled={!code}
+                    onClick={() => act("preview", { code })}
+                  >
+                    Check signature
+                  </button>
+                )}
+                <h3>Contacts · {info.contacts.length}</h3>
+                {info.contacts.map((c) => (
+                  <div key={c.pk}>
+                    <strong>{c.name}</strong>
+                    <code>{displayKey(c.pk)}</code>
+                    {c.revoked ? (
+                      "Revoked"
+                    ) : (
+                      <button
+                        className="outline"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Permanently revoke this key in this workspace?",
+                            )
+                          )
+                            void act("revoke", { pk: c.pk });
+                        }}
+                      >
+                        Revoke key
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="warning">
+                {error}
+              </p>
+            )}
+          </>
         )}
       </dialog>
     </>
