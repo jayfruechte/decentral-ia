@@ -51,6 +51,8 @@ struct UsefulPlace: Decodable, Hashable, Identifiable {
     var lon: Double
     var address: String?
     var phone: String?
+    /// When the map data was current. Filled in from the file it came in.
+    var date: String?
 
     var id: Self { self }
     var title: String { name ?? kind.title }
@@ -62,13 +64,33 @@ struct UsefulPlace: Decodable, Hashable, Identifiable {
     }
 }
 
-struct UsefulPlaces: Decodable {
-    var dataDate = ""
+struct UsefulPlaces: Equatable {
     var places: [UsefulPlace] = []
 
-    /// "Dec 25, 2026", or nil if the file doesn't say.
-    var date: String? {
-        (try? Date(dataDate, strategy: .iso8601)).map { $0.formatted(date: .abbreviated, time: .omitted) }
+    private struct File: Decodable {
+        var dataDate: String
+        var places: [UsefulPlace]
+    }
+
+    init() {}
+    init(json: Data) throws {
+        let file = try JSONDecoder().decode(File.self, from: json)
+        let date = (try? Date(file.dataDate, strategy: .iso8601)).map { $0.formatted(date: .abbreviated, time: .omitted) }
+        places = file.places.map {
+            var place = $0
+            place.date = date
+            return place
+        }
+    }
+
+    /// Several maps together. A place on two of them is listed once.
+    init(_ maps: [UsefulPlaces]) {
+        var seen: Set<UsefulPlace> = []
+        places = maps.flatMap(\.places).filter {
+            var place = $0
+            place.date = nil
+            return seen.insert(place).inserted
+        }
     }
 
     /// Closest first.
@@ -79,7 +101,7 @@ struct UsefulPlaces: Decodable {
 
     static let bundled: UsefulPlaces = {
         guard let url = MapPackage.url("useful.json"), let data = try? Data(contentsOf: url),
-              let places = try? JSONDecoder().decode(UsefulPlaces.self, from: data) else { return UsefulPlaces() }
+              let places = try? UsefulPlaces(json: data) else { return UsefulPlaces() }
         return places
     }()
 }

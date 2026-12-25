@@ -3,6 +3,7 @@
 *.xcodeproj/project.xcworkspace/xcuserdata/
 DerivedData/
 build/
+tools/map/out/
 *.xcarchive
 *.ipa
 

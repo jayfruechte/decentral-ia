@@ -1,11 +1,21 @@
 #!/bin/bash
 # Downloads the OpenStreetMap data the offline map is built from.
 # Two requests at a time (the public server's limit), small areas, with retries.
+# fetch.sh [region from regions.json]
 # Files that already arrived whole are kept; delete build/ to refresh everything.
 set -u
-cd "$(dirname "$0")" && mkdir -p build && cd build
+REGION=${1:-desmoines}
+cd "$(dirname "$0")" || exit 1
+AREA=$(python3 -I - "$REGION" <<'REGION_END'
+import json, sys
+w, s, e, n = json.load(open("regions.json"))[sys.argv[1]]["bounds"]
+print(f"W={w:.5f} S={s:.5f} E={e:.5f} N={n:.5f} MIDLAT={(s + n) / 2:.5f} MIDLON={(w + e) / 2:.5f}")
+REGION_END
+) || { echo "Add $REGION to regions.json first"; exit 1; }
+eval "$AREA"
+if [ "$REGION" = desmoines ]; then DIR=build; else DIR=build/$REGION; fi
+mkdir -p "$DIR" && cd "$DIR" || exit 1
 API=${OVERPASS_API:-https://overpass-api.de/api/interpreter}
-S=41.34 N=41.80 W=-93.95 E=-93.35 MIDLAT=41.57 MIDLON=-93.65
 
 ok() { [ -s "$1" ] && python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get("elements") and "remark" not in d else 1)' "$1" 2>/dev/null; }
 get() { # file, query

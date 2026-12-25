@@ -266,7 +266,7 @@ final class MapPackageTests: XCTestCase {
 
     func testUsefulPlaces() throws {
         let useful = UsefulPlaces.bundled
-        XCTAssertNotNil(useful.date)
+        XCTAssertTrue(useful.places.allSatisfy { $0.date != nil })
         for kind in UsefulPlace.Kind.allCases { XCTAssertGreaterThan(useful.places.filter { $0.kind == kind }.count, 5, kind.title) }
         XCTAssertEqual(Set(useful.places).count, useful.places.count, "The list needs each to be different")
         XCTAssertTrue(useful.places.allSatisfy { HomeArea(center: HomeArea.desMoines.center, radius: 60_000).contains($0.coordinate) })

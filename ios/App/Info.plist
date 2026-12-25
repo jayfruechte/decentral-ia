@@ -20,6 +20,18 @@
 				<string>com.jayfruechte.decentralia.reports</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Decentral IA map</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.jayfruechte.decentralia.map</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
@@ -77,6 +89,23 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>diareports</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Decentral IA map</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.jayfruechte.decentralia.map</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>diamap</string>
 				</array>
 			</dict>
 		</dict>

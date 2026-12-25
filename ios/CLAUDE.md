@@ -35,6 +35,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - "Meshtastic" never goes in the app name, icon, repo name or store title.
 - A follow-up changes nothing but the report's Updates list: not the pin, the review or the time on the map, even when it says it's over. Without exactly one matching report it stays in the chat. None on distress messages.
 - A reports file proves only what's signed. Unsigned reports from one say so, count as no source, and aren't handed on again. What the radio hears replaces the file's copy, never the reverse. Reports from a file never go out by radio.
+- Maps: `AddedMap` checks a `.diamap` and copies it into a new file; the map library never opens the original. A corner found only on a map that isn't home goes to review.
 - Bitcoin: carry transactions a wallet already signed, on private channels, after everything else. No keys, seeds, signing or submitting, ever. Say nothing is paid until someone submits it.
 - Source counts are keys and radios, each counted once. Never call them people or confirmations.
 - No TAK integration.

@@ -7,6 +7,8 @@ struct ParsedReport: Equatable {
         case here
         /// Two streets, and every place they could cross.
         case crossing(String, String, [Coordinate])
+        /// Two streets that only cross on a map the owner added, away from home. The last part is that map's name.
+        case elsewhere(String, String, String)
         case unclear
         /// The sender chose not to share one: `#POWER NOLOC | lines down`.
         case withheld
@@ -26,7 +28,10 @@ struct ParsedReport: Equatable {
 ///   or a bar separates place from details, so "#lunch anyone?" stays in chat.
 /// - A bare hashtag is chat, except #SOS, which must never be missed.
 struct ReportParser {
+    /// The home map's streets.
     var streets: StreetIndex?
+    /// Streets on the other maps. They can make a crossing less certain, never more.
+    var others: [(name: String, streets: StreetIndex)] = []
 
     func parse(_ text: String) -> ParsedReport? {
         // A signed report's ID is for software, not part of what it says.
@@ -58,7 +63,21 @@ struct ReportParser {
 
     /// Finds "street & street" anywhere, taking the longest names the index knows on each side.
     private func crossing(in body: String) -> (ParsedReport.Location, String)? {
-        guard let streets else { return nil }
+        if let streets, let found = crossing(in: body, streets) {
+            guard case .crossing(let first, let second, var places) = found.0 else { return found }
+            for place in others.flatMap({ $0.streets.places(where: first, crosses: second) })
+            where !places.contains(where: { $0.distance(to: place) < 150 }) { places.append(place) }
+            return (.crossing(first, second, places), found.1)
+        }
+        for other in others {
+            if let (place, details) = crossing(in: body, other.streets), case .crossing(let first, let second, _) = place {
+                return (.elsewhere(first, second, other.name), details)
+            }
+        }
+        return nil
+    }
+
+    private func crossing(in body: String, _ streets: StreetIndex) -> (ParsedReport.Location, String)? {
         for joint in body.matches(of: /\s*(?:&|\/|@|\+)\s*|\s+(?i:and|at)\s+/) {
             let left = body[..<joint.range.lowerBound].split(separator: " ")
             let right = body[joint.range.upperBound...].split(separator: " ")

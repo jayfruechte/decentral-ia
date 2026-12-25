@@ -60,6 +60,11 @@ targets:
             LSHandlerRank: Owner
             LSItemContentTypes:
               - com.jayfruechte.decentralia.reports
+          - CFBundleTypeName: Decentral IA map
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.jayfruechte.decentralia.map
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.jayfruechte.decentralia.reports
             UTTypeDescription: Decentral IA reports
@@ -68,6 +73,13 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension:
                 - diareports
+          - UTTypeIdentifier: com.jayfruechte.decentralia.map
+            UTTypeDescription: Decentral IA map
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - diamap
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
