@@ -115,12 +115,21 @@ struct MeasureBar: View {
 
     var body: some View {
         let points = model.measuring ?? []
+        let isArea = MapLine.isArea(points)
         VStack(spacing: 8) {
-            Text(points.count < 2 ? "Tap the map to measure" : MapLine.length(points)).font(.headline)
-            HStack {
-                Button("Undo") { model.measuring?.removeLast() }.disabled(points.isEmpty)
-                Button("Save line") { naming = true }.disabled(points.count < 2)
-                Button("Done") { model.measuring = nil }
+            VStack(spacing: 2) {
+                Text(points.count < 2 ? "Tap the map to measure" : isArea ? MapLine.area(points) : MapLine.length(points)).font(.headline)
+                if isArea {
+                    Text("\(MapLine.length(points)) around · \(Self.inside(model.reportsInside(points)))").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            ViewThatFits(in: .horizontal) {
+                HStack { drawing(points); keeping(points) }
+                VStack {
+                    HStack { drawing(points) }
+                    HStack { keeping(points) }
+                }
             }
             .buttonStyle(.bordered)
         }
@@ -128,11 +137,11 @@ struct MeasureBar: View {
         .padding(12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .padding(.bottom, 30)
-        .alert("Name this line", isPresented: $naming) {
+        .alert(isArea ? "Name this area" : "Name this line", isPresented: $naming) {
             TextField("Name", text: $name)
             Button("Save") {
                 let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                model.save(MapLine(name: trimmed.isEmpty ? "Line" : trimmed, points: points))
+                model.save(MapLine(name: trimmed.isEmpty ? (isArea ? "Area" : "Line") : trimmed, points: points))
                 model.measuring = nil
                 name = ""
             }
@@ -141,6 +150,19 @@ struct MeasureBar: View {
             Text("It stays on this phone and is never sent.")
         }
     }
+
+    @ViewBuilder private func drawing(_ points: [Coordinate]) -> some View {
+        Button("Undo") { model.measuring?.removeLast() }.disabled(points.isEmpty).fixedSize()
+        Button("Close shape") { if let first = points.first { model.measuring?.append(first) } }
+            .disabled(points.count < 3 || MapLine.isArea(points)).fixedSize()
+    }
+
+    @ViewBuilder private func keeping(_ points: [Coordinate]) -> some View {
+        Button("Save") { naming = true }.disabled(points.count < 2).fixedSize()
+        Button("Done") { model.measuring = nil }.fixedSize()
+    }
+
+    static func inside(_ count: Int) -> String { count == 1 ? "1 report inside" : "\(count) reports inside" }
 }
 
 /// Moves the map to an earlier moment, or plays it forward.
@@ -317,11 +339,18 @@ struct ReportsScreen: View {
                 if !model.lines.isEmpty {
                     Section {
                         ForEach(model.lines) { line in
-                            Label("\(line.name) · \(MapLine.length(line.points))", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            Label {
+                                Text("\(line.name) · \(line.size)")
+                                if line.isArea {
+                                    Text(MeasureBar.inside(model.reportsInside(line.points))).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: line.isArea ? "skew" : "point.topleft.down.to.point.bottomright.curvepath")
+                            }
                         }
                         .onDelete { offsets in offsets.map { model.lines[$0] }.forEach(model.delete) }
                     } header: {
-                        Text("Your lines")
+                        Text("Your lines and areas")
                     } footer: {
                         Text("Swipe to delete.")
                     }

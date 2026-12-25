@@ -238,6 +238,11 @@ final class AppModel {
         perform("The note couldn't be deleted") { try store?.delete(note) }
     }
 
+    /// Reports on the map now that fall inside an area.
+    func reportsInside(_ points: [Coordinate]) -> Int {
+        pins.filter { $0.coordinate.map { MapLine.contains(points, $0) } ?? false }.count
+    }
+
     func save(_ line: MapLine) {
         perform("The line couldn't be saved") { try store?.save(line) }
     }
