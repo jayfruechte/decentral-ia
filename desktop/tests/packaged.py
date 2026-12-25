@@ -224,6 +224,35 @@ def windows_window(exe):
         proc.wait(timeout=15)
 
 
+def check_bundle(exe):
+    """Inspect the extracted executable without opening a physical adapter."""
+    from PyInstaller.archive.readers import CArchiveReader
+
+    archive = CArchiveReader(str(exe))
+    modules = archive.open_embedded_archive("PYZ.pyz").toc
+    required = {
+        "meshtastic.serial_interface",
+        "meshtastic.tcp_interface",
+        "meshtastic.ble_interface",
+        "meshtastic.protobuf.mesh_pb2",
+        "bleak",
+        "testmesh",
+    }
+    missing = required.difference(modules)
+    assert not missing, f"Missing station modules: {sorted(missing)}"
+    assert not any(
+        name.startswith(("meshtastic.tests", "pytest", "_pytest")) for name in modules
+    )
+    resources = (
+        exe.parent.parent / "Resources"
+        if sys.platform == "darwin"
+        else exe.parent / "_internal"
+    )
+    assert not (resources / "meshtastic" / "tests").exists()
+    assert any(resources.glob("meshtastic-*.dist-info/licenses/LICENSE.md"))
+    print("Radio adapters present and radio library tests excluded")
+
+
 def main():
     windows = sys.platform == "win32"
     mac = sys.platform == "darwin"
@@ -248,6 +277,7 @@ def main():
                 / "Decentral IA"
                 / ("Decentral IA.exe" if windows else "Decentral IA")
             )
+        check_bundle(exe)
         port = free_port()
         url = f"http://127.0.0.1:{port}"
         args = [exe, "--demo", "--port", str(port)]
