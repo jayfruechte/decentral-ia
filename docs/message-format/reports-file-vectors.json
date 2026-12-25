@@ -1,0 +1,45 @@
+{
+ "about": "Invented data. 'files' hold a whole file as a string, what to keep and how many messages to skip. Refuse every string in 'refuse'.",
+ "files": [
+  {
+   "name": "good",
+   "file": "{\"format\": \"decentral-ia-reports\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000, \"messages\": [{\"from\": 3663335988, \"packet\": 2676915564, \"heard\": 1798190000, \"text\": \"#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]\", \"companion\": \"RElBMTeAU1dkioIkVA/3ox2icRamZiaOM0QL7GxY2sw+Y02C7m0Fm8mL7gNrLjOwAD96AP9xI7yocqGyPdEjbRSSFI5xWLTG6FCRms6wm993NwoyTmcQf+9CHKTYL5ApGPKYsRSWPCi028VoCaCDhN8rf26T7pDz2w1UafvfLyC5zeMjo0vw6DeYtt2rvigNuzuqz7wlLQk=\"}, {\"from\": 3663335988, \"packet\": 7001, \"heard\": 1798190600, \"text\": \"Update ROAD @08197e811ba5cc7c | One lane open [D1:62ddebd7b2d651e092ea2d4b00caa5f7]\", \"companion\": \"RElBMTeAU1dkioIkVA/3ox2icRamZiaOM0QL7GxY2sw+Y02CNPML/ZYb9ctrLjYIgAAAAIAAAABNPbsPG1AplR79sJGkHrnMMBT78s4/ZSHSjYnbP3SJ1+m5vahH1kItc0UWmndu0P8U0wjKnIaKQnIfedK383B8/8hMnsScSFz1/szFxvgGYIY+bbyGr/IFUApelZ6D4Qc=\"}, {\"from\": 287454020, \"packet\": 7002, \"heard\": 1798190900, \"text\": \"#POWER NOLOC | Lines down\"}, {\"from\": 287454020, \"packet\": 7003, \"heard\": 1798190950, \"text\": \"#HAZARD HERE glass\"}]}",
+   "kept": 4,
+   "skipped": 0,
+   "signedPackets": [
+    2676915564,
+    7001
+   ]
+  },
+  {
+   "name": "bad companion stays readable and unsigned",
+   "file": "{\"format\": \"decentral-ia-reports\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000, \"messages\": [{\"from\": 3663335988, \"packet\": 2676915564, \"heard\": 1798190000, \"text\": \"#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]\", \"companion\": \"RElBMTeAU1dkioIkVA/3ox2icRamZiaOM0QL7GxY2sw+Y02C7m0Fm8mL7gNrLjOwAD96AP9xI7yocqGyPdEjbRSSFI5xWLTG6FCRms6wm993NwoyTmcQf+9CHKTYL5ApGPKYsRWWPCi028VoCaCDhN8rf26T7pDz2w1UafvfLyC5zeMjo0vw6DeYtt2rvigNuzuqz7wlLQk=\"}]}",
+   "kept": 1,
+   "skipped": 0,
+   "signedPackets": []
+  },
+  {
+   "name": "changed text is unsigned",
+   "file": "{\"format\": \"decentral-ia-reports\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000, \"messages\": [{\"from\": 3663335988, \"packet\": 2676915564, \"heard\": 1798190000, \"text\": \"#ROAD 41.60000,-93.62500 | Pole down [D1:08197e811ba5cc7ca5ee58fc96222aa9]\", \"companion\": \"RElBMTeAU1dkioIkVA/3ox2icRamZiaOM0QL7GxY2sw+Y02C7m0Fm8mL7gNrLjOwAD96AP9xI7yocqGyPdEjbRSSFI5xWLTG6FCRms6wm993NwoyTmcQf+9CHKTYL5ApGPKYsRSWPCi028VoCaCDhN8rf26T7pDz2w1UafvfLyC5zeMjo0vw6DeYtt2rvigNuzuqz7wlLQk=\"}]}",
+   "kept": 1,
+   "skipped": 0,
+   "signedPackets": []
+  },
+  {
+   "name": "skips chat, a zero radio, a zero packet, a huge radio, an early time, empty and long text, keeps unknown fields out",
+   "file": "{\"format\": \"decentral-ia-reports\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000, \"extra\": true, \"messages\": [{\"from\": 287454020, \"packet\": 1, \"heard\": 1798190000, \"text\": \"hello all\"}, {\"from\": 0, \"packet\": 2, \"heard\": 1798190000, \"text\": \"#INFO NOLOC | a\"}, {\"from\": 287454020, \"packet\": 0, \"heard\": 1798190000, \"text\": \"#INFO NOLOC | a\"}, {\"from\": 4294967296, \"packet\": 3, \"heard\": 1798190000, \"text\": \"#INFO NOLOC | a\"}, {\"from\": 287454020, \"packet\": 4, \"heard\": 1600000000, \"text\": \"#INFO NOLOC | a\"}, {\"from\": 287454020, \"packet\": 5, \"heard\": 1798190000, \"text\": \"\"}, {\"from\": 287454020, \"packet\": 6, \"heard\": 1798190000, \"text\": \"#INFO NOLOC | aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}, {\"from\": 287454020, \"packet\": 8, \"heard\": 1798190000, \"text\": \"#INFO NOLOC | ok\", \"mood\": \"calm\"}]}",
+   "kept": 1,
+   "skipped": 7,
+   "signedPackets": []
+  }
+ ],
+ "refuse": [
+  "",
+  "[]",
+  "{}",
+  "{\"format\": \"decentral-ia-reports\", \"version\": 2, \"channel\": \"Drill\", \"made\": 1798194000, \"messages\": []}",
+  "{\"format\": \"other\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000, \"messages\": []}",
+  "{\"format\": \"decentral-ia-reports\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000}",
+  "{\"format\": \"decentral-ia-reports\", \"version\": 1, \"channel\": \"Drill\", \"made\": 1798194000, \"messages\": "
+ ]
+}
