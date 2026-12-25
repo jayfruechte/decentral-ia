@@ -38,6 +38,7 @@ export type Entry = {
   note: string;
 };
 export type State = {
+  limits?: [number, number];
   entries: Entry[];
   status: string;
   radio: boolean;

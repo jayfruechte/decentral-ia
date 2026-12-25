@@ -71,7 +71,9 @@ function App() {
   }, [filter, history.length]);
   const queue = reports.filter((e) => e.lon === null);
   const outbox = entries.filter(
-    (e) => e.delivery && !["Canceled", "Handed to radio"].includes(e.delivery),
+    (e) =>
+      e.delivery &&
+      !["Canceled", "Handed to radio", "Simulated"].includes(e.delivery),
   );
   const list = (
     tab === "Archive"
@@ -517,7 +519,8 @@ function App() {
                     <article key={r.id}>
                       <b>{r.origin}</b> · {clock(r.created)}
                       <p>{r.body}</p>
-                      {r.phase === 1 && r.delivery !== "Handed to radio"
+                      {r.phase === 1 &&
+                      !["Handed to radio", "Simulated"].includes(r.delivery)
                         ? "Signature · "
                         : ""}
                       {r.delivery}
@@ -527,12 +530,17 @@ function App() {
                           : " · waiting for the radio")}
                       {tab === "Outbox" && (
                         <div className="actions">
-                          {["Stale", "Uncertain"].includes(r.delivery) && (
+                          {["Stale", "Uncertain", "Refused"].includes(
+                            r.delivery,
+                          ) && (
                             <button onClick={() => update(r, "Retry")}>
                               Confirm retry
                             </button>
                           )}
-                          <button onClick={() => update(r, "Cancel")}>
+                          <button
+                            disabled={r.delivery === "Sending"}
+                            onClick={() => update(r, "Cancel")}
+                          >
                             Cancel
                           </button>
                         </div>
@@ -635,6 +643,35 @@ function App() {
               Close
             </button>
             <h2>Station details</h2>
+            <strong>New HERE reports</strong>
+            {[
+              [30, 60, 120, 300],
+              [50, 100, 250, 500],
+            ].map((options, i) => (
+              <label className="row" key={i}>
+                {i ? "Accuracy within" : "Position age up to"}
+                <select
+                  disabled={busy || !data.limits}
+                  value={data.limits?.[i]}
+                  onChange={(e) => {
+                    const [seconds, meters] = data.limits!;
+                    const v = Number(e.target.value);
+                    void request(
+                      "limits",
+                      { seconds: i ? seconds : v, meters: i ? v : meters },
+                      () => {},
+                    );
+                  }}
+                >
+                  {options.map((v) => (
+                    <option key={v} value={v}>
+                      {v} {i ? "m" : "seconds"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {error && <p role="alert">{error}</p>}
             <p>
               {data.status} · {reports.length} active reports
             </p>

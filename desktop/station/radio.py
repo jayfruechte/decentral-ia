@@ -30,20 +30,44 @@ def timestamp(value, fallback):
     )
 
 
+class QueueObserver:
+    """Observe the pinned Python library's queue callback, including inline replies."""
+
+    def __init__(self, *args, **kwargs):
+        self.answers = deque(maxlen=64)
+        self.answer_lock = RLock()
+        super().__init__(*args, **kwargs)
+
+    def _handleQueueStatusFromRadio(self, status):
+        super()._handleQueueStatusFromRadio(status)
+        if status.mesh_packet_id:
+            with self.answer_lock:
+                self.answers.append((status.mesh_packet_id, status.res))
+
+
 def connect(uri):
     kind, address = uri.split(":", 1)
     if kind == "usb":
         from meshtastic.serial_interface import SerialInterface
 
-        return SerialInterface(devPath=address, timeout=20)
+        class ObservedSerialInterface(QueueObserver, SerialInterface):
+            pass
+
+        return ObservedSerialInterface(devPath=address, timeout=20)
     if kind == "tcp":
         from meshtastic.tcp_interface import TCPInterface
 
-        return TCPInterface(address, timeout=20)
+        class ObservedTCPInterface(QueueObserver, TCPInterface):
+            pass
+
+        return ObservedTCPInterface(address, timeout=20)
     if kind == "ble":
         from meshtastic.ble_interface import BLEInterface
 
-        return BLEInterface(address, timeout=20)
+        class ObservedBLEInterface(QueueObserver, BLEInterface):
+            pass
+
+        return ObservedBLEInterface(address, timeout=20)
     raise ValueError("Use usb:, tcp: or ble:")
 
 
@@ -109,14 +133,21 @@ class Radio:
             measured = timestamp(
                 pos.get("timestamp") or pos.get("time") or packet.get("rxTime"), None
             )
-            if (lon == lat == 0) or measured is None or abs(now - measured) > 60:
+            if (
+                (lon == lat == 0)
+                or measured is None
+                or abs(now - measured) > self.store.limits[0]
+            ):
                 return
             if sender in self.positions and measured < self.positions[sender][2]:
                 return
-            if not 1 <= bits <= 32 or 2 ** (32 - bits) * 111320 / 2e7 > 100:
+            accuracy = (
+                2 ** (32 - bits) * 111320 / 2e7 if 1 <= bits <= 32 else float("inf")
+            )
+            if accuracy > self.store.limits[1]:
                 self.positions.pop(sender, None)
                 return
-            self.positions[sender] = (lon / 1e7, lat / 1e7, measured)
+            self.positions[sender] = (lon / 1e7, lat / 1e7, measured, accuracy)
             self.store.place_here(sender, *self.positions[sender])
             return
         if d.get("portnum", "TEXT_MESSAGE_APP") not in (
@@ -135,12 +166,38 @@ class Radio:
             return
         ref = f"{sender}/{packet['id']}" if packet.get("id") else None
         self.store.add(text, "Mesh", ref, now=heard, radio_signed=radio_signed(packet))
-        if sender in self.positions and abs(now - self.positions[sender][2]) <= 60:
+        if (
+            sender in self.positions
+            and abs(now - self.positions[sender][2]) <= self.store.limits[0]
+        ):
             self.store.place_here(sender, *self.positions[sender])
 
     def disconnected(self, interface):
         if self.device is interface:
             self.lost.set()
+
+    def handoff(self, payload, timeout=8):
+        device = self.device
+        with device.answer_lock:
+            device.answers.clear()
+        packet = (
+            device.sendData(payload, portNum=PORT, channelIndex=self.channel)
+            if isinstance(payload, bytes)
+            else device.sendText(payload, channelIndex=self.channel)
+        )
+        if self.test_mesh:
+            return "Simulated"
+        if not packet or not packet.id:
+            return "Uncertain"
+        deadline = time.monotonic() + timeout
+        while True:
+            with device.answer_lock:
+                for pid, result in device.answers:
+                    if pid == packet.id:
+                        return "Refused" if result else "Handed to radio"
+            if self.lost.is_set() or self.stop.is_set() or time.monotonic() >= deadline:
+                return "Uncertain"
+            self.lost.wait(0.05)
 
     def run(self):
         from pubsub import pub
@@ -174,17 +231,10 @@ class Radio:
                 self._activate(device)
                 self.status = "Connected"
                 while not self.stop.wait(0.5) and not self.lost.is_set():
-                    if time.monotonic() >= next_send:
-                        if self.store.dispatch(
-                            lambda text, device=device: (
-                                device.sendData(
-                                    text, portNum=PORT, channelIndex=self.channel
-                                )
-                                if isinstance(text, bytes)
-                                else device.sendText(text, channelIndex=self.channel)
-                            )
-                        ):
-                            next_send = time.monotonic() + 10
+                    if time.monotonic() >= next_send and device._queueHasFreeSpace():
+                        started = time.monotonic()
+                        if self.store.dispatch(self.handoff):
+                            next_send = started + 10
             except (Exception, SystemExit) as exc:
                 self.status = "Retrying · " + type(exc).__name__
             finally:

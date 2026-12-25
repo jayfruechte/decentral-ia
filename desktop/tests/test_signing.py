@@ -66,7 +66,7 @@ def test_queue_restart(tmp_path):
     assert info["image"].startswith("data:image/png;base64,")
     s.add("#POWER NOLOC | Drill", signed=True, delivery="Queued")
     sent = []
-    s.dispatch(sent.append)
+    s.dispatch(lambda payload: sent.append(payload) or "Handed to radio")
     s.db.close()
     s = Store(path)
     with pytest.raises(ValueError):
@@ -74,8 +74,8 @@ def test_queue_restart(tmp_path):
     with pytest.raises(ValueError):
         s.contacts.act("unlock", password="wrong")
     s.add("chat", delivery="Queued")
-    s.dispatch(sent.append)
-    s.dispatch(sent.append)
+    s.dispatch(lambda payload: sent.append(payload) or "Handed to radio")
+    s.dispatch(lambda payload: sent.append(payload) or "Handed to radio")
     assert sig.matches(sent[0], sig.verify(sent[1])) and sent[2] == "chat"
     assert s.contacts.act("unlock", password=SECRET)["pk"] == info["pk"]
 
@@ -162,4 +162,31 @@ def test_review_note_and_original_location(tmp_path):
     store.update(lost, "Place", -93.6, 41.6)
     store.update(lost, "Verified")
     store.update(lost, "Unplace")
-    assert (store.entries()[0]["lat"], store.entries()[0]["status"]) == (None, "Pending")
+    assert (store.entries()[0]["lat"], store.entries()[0]["status"]) == (
+        None,
+        "Pending",
+    )
+
+
+def test_lost_key_replacement(tmp_path):
+    path = tmp_path / "lost"
+    s = Store(path)
+    with s.db:
+        old = s.contacts.act("create", "Demo", SECRET)
+    s.add(TEXT, signed=True, delivery="Queued")
+    s.contacts.act("lock")
+    args = dict(action="replace", pk=old["pk"], name="Demo", password=SECRET + "-new")
+    with pytest.raises(ValueError):
+        s.contacts.act(**args)
+    with s.db:
+        new = s.contacts.act(**args, code="REPLACE")
+    assert new["pk"] != old["pk"]
+    s.db.close()
+    s = Store(path)
+    (row,) = s.entries()
+    assert row["delivery"] == "Canceled" and row["revoked"] and not row["trusted"]
+    with pytest.raises(ValueError):
+        s.contacts.act("confirm", code=old["code"], pk=old["pk"])
+    s.contacts.act("unlock", password=SECRET + "-new")
+    s.add(TEXT, signed=True)
+    assert s.entries()[0]["signer"] == new["pk"]
