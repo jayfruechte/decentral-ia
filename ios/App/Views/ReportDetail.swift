@@ -43,7 +43,7 @@ struct ReportDetail: View {
                 }
                 if let signer = report.signerLabel { LabeledContent("Signed by", value: signer) }
                 if let key = report.signerKey {
-                    Text("Key \(DIA1.hex(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text("Key \(DIA1.readable(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let signed = report.signedAt {
                     LabeledContent("Signer's time", value: signed.formatted(date: .abbreviated, time: .shortened))
