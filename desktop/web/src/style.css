@@ -582,3 +582,61 @@ textarea {
   font-size: 12px;
   line-height: 16px;
 }
+.filters,
+.meta {
+  flex-wrap: wrap;
+}
+.badge.Accepted {
+  background: #fff0c9;
+  color: #7b5000;
+}
+.dialog {
+  max-height: 85vh;
+  overflow: auto;
+}
+.retention {
+  border: 1px solid var(--border);
+  padding: 10px;
+  border-radius: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.retention select {
+  border: 1px solid #cad7d9;
+  border-radius: 6px;
+  padding: 7px;
+  background: white;
+  color: var(--ink);
+  max-width: 100%;
+}
+.retention summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.related {
+  border-left: 3px solid var(--accent);
+  padding: 5px 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.related button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  text-align: left;
+  font-size: 13px;
+  margin: 4px 0;
+}
+.related button:not(.outline) {
+  background: none;
+  color: #146359;
+  padding-left: 0;
+}
+.related summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.related details[open] {
+  max-height: 240px;
+  overflow: auto;
+}

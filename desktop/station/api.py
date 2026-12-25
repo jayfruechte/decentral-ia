@@ -46,6 +46,18 @@ class ContactAction(BaseModel):
     code: str = ""
 
 
+class Group(BaseModel):
+    rid: int
+    action: str
+    other: int | None = None
+
+
+class Expiry(BaseModel):
+    hours: int | None
+    category: str | None = None
+    rid: int | None = None
+
+
 class Change(BaseModel):
     action: str
     note: str = ""
@@ -108,9 +120,10 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
         )
 
     @app.get("/api/state")
-    def state():
+    def state(selected: int | None = None):
         return {
-            "entries": store.entries(),
+            "entries": store.entries(selected),
+            "lifetimes": store.lifetimes(),
             "limits": store.limits,
             "status": radio.status,
             "channel": channel,
@@ -119,6 +132,22 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
             "testMesh": test_mesh,
             "phone": f"{drill.host} · {drill.count()} peers" if drill else "",
         }
+
+    @app.post("/api/group")
+    def group(m: Group):
+        try:
+            store.group(m.rid, m.action, m.other)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return True
+
+    @app.post("/api/expiry")
+    def expiry(m: Expiry):
+        try:
+            store.expiry(m.hours, m.category, m.rid)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return True
 
     @app.post("/api/limits")
     def limits(m: Limits):
