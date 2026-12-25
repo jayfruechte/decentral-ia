@@ -26,12 +26,15 @@ A report is a plain text message on a shared channel, so people can read and typ
 - Unknown tag: a report only if the place is a coordinate, crossing or `HERE`, or the message contains ` | `.
 - A tag with nothing after it, or a tag later in the message: ordinary chat.
 - `#SOS`, even alone: shown prominently as an unverified distress message.
-- `HERE` is used only if the sender's position is recent and exact. This app allows 60 seconds and 100 meters.
+- `HERE` is used only if the sender's position is recent and exact. Both apps start at 60 seconds and 100 meters, and let the owner change that.
 - One transmission is identified by sending radio and packet number, and counted once.
 
 Software that sends reports should use coordinates, not `HERE`.
 
 [examples.json](examples.json) lists messages and how to read them. Every implementation should pass it.
 
-## Signatures (planned, not implemented)
-A small signed companion message will follow each report sent from an app. Until it arrives and is checked, the report is Unsigned. The layout will be added here once sizes have been measured on real radios.
+## Signatures
+A small signed companion message follows each signed report. Until it arrives and is checked, the report is Unsigned. Both apps use [DIA1](DIA1.md). It hasn't been measured on real radios yet.
+
+## Identity backup (proposed)
+[Encrypted identity backup](identity-backup.md) describes the file that lets a person restore their signing key in either app. It is never sent by radio.
