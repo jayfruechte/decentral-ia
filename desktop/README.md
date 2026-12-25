@@ -58,6 +58,12 @@ If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv
 
 In New report choose Info, click a map point, enter “Wi-Fi drill only”, check Queue for radio and send. Check the phone for the same point. Older iPhone builds can read the text but may show the trailing ID and label it Unsigned. Disconnect the phone and exit the desktop station to stop hosting. The desktop drill database disappears on exit. The phone may retain received messages.
 
+## Private map notes and saved lines
+
+Open **Private map → Add note**, click a point, enter the text and save. Open a gold note marker to edit it. Use **Draw line** or the ruler to trace a path, undo points and save a named line. Saved lines appear as purple dashes. Select a saved item in Private map to find, rename or delete it. The eye button hides both notes and lines for the current view.
+
+These items stay in a separate table in the local workspace. They never become reports or enter the radio queue. Private means local to this station. Anyone with access to the workspace database can read them. Demo and drill modes clear them on exit. Distances are approximate measurements between points, not driving directions.
+
 ## Local incident decisions
 
 Open a report to **Accept without verifying**. The status reads **Accepted · Unverified**. Only Verify adds a check mark. Back to pending clears the acceptance. None of these decisions changes the source signature or sends a packet.

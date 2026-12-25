@@ -568,9 +568,21 @@ function App() {
                 {!list.length && (
                   <div className="empty">
                     <Inbox />
-                    <h3>{search ? "No matches" : "No items yet"}</h3>
+                    <h3>
+                      {search || (tab === "Reports" && available.length)
+                        ? "No matches"
+                        : "No items yet"}
+                    </h3>
                     {tab === "Reports" && !search && (
-                      <p>Add a local report to explore the map.</p>
+                      <p>
+                        {filter !== "All"
+                          ? "Select All to see other active reports."
+                          : history.length
+                            ? "Filters hide all active reports. Open History to see them."
+                            : expired.length
+                              ? "Open Expired to see past reports."
+                              : "Add a local report to explore the map."}
+                      </p>
                     )}
                   </div>
                 )}
@@ -681,6 +693,7 @@ function App() {
           </footer>
         </aside>
         <Atlas
+          temporary={data.demo || data.testMesh}
           rows={[
             ...(tab === "Reports" &&
             !selected &&

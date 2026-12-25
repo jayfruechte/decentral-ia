@@ -277,6 +277,7 @@ footer button {
   background: #199779;
 }
 main {
+  container-type: inline-size;
   flex: 1;
   position: relative;
   overflow: hidden;
@@ -348,7 +349,9 @@ main {
   box-shadow: 0 3px 6px #102b3e42;
   margin-bottom: 6px;
 }
-.pin svg {
+.pin svg,
+.pin small,
+.pin i {
   transform: rotate(45deg);
 }
 .pin.active {
@@ -639,4 +642,104 @@ textarea {
 .related details[open] {
   max-height: 240px;
   overflow: auto;
+}
+.privateToggle,
+.privatePanel {
+  position: absolute;
+  left: 20px;
+  z-index: 2;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 3px 14px #11293824;
+  border-radius: 10px;
+}
+.privateToggle {
+  top: 74px;
+  padding: 10px 13px;
+  font-size: 13px;
+}
+.privateToggle b {
+  background: #ebf1f2;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.privateToggle[aria-expanded="true"] {
+  background: #183943;
+  color: white;
+}
+.privateToggle[aria-expanded="true"] b {
+  color: #183943;
+}
+.privatePanel {
+  top: 120px;
+  width: min(320px, calc(100% - 94px));
+  padding: 16px;
+  max-height: calc(100% - 170px);
+  overflow: auto;
+}
+@container (max-width: 620px) {
+  main:has(.legend) .privatePanel,
+  main:has(.legend) .privateToggle,
+  main:has(.legend) .place {
+    visibility: hidden;
+  }
+  .privatePanel:has(form) {
+    top: auto;
+    bottom: 28px;
+    max-height: 42%;
+    width: calc(100% - 40px);
+  }
+}
+.privatePanel .row {
+  gap: 6px;
+}
+.privatePanel p {
+  font-size: 12px;
+  color: #546a72;
+  line-height: 1.5;
+}
+.privatePanel input,
+.privatePanel textarea {
+  padding: 9px;
+  border: 1px solid #d0dada;
+  border-radius: 7px;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  margin: 12px 0;
+}
+.privatePanel textarea {
+  min-height: 98px;
+}
+.privatePanel button {
+  font-size: 13px;
+}
+.privatePanel .savedItem {
+  border-top: 1px solid var(--border);
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 12px 2px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.savedItem svg,
+.savedItem small {
+  flex-shrink: 0;
+  color: #7450bd;
+}
+.savedItem small {
+  margin-left: auto;
+}
+.privatePanel [role="alert"] {
+  color: #a22c22;
+}
+.notePin {
+  background: #ffdf85;
+  color: #493300;
+  border: 2px solid white;
+  padding: 6px;
+  border-radius: 9px 9px 9px 0;
+  box-shadow: 0 2px 6px #0d252e40;
 }
