@@ -211,6 +211,12 @@ def main():
             subprocess.run(
                 [sys.executable, "tests/ui.py", url], check=True, timeout=150
             )
+            if mac:
+                subprocess.run(
+                    [sys.executable, "tests/mac_webkit.py", str(port)],
+                    check=True,
+                    timeout=75,
+                )
             if not windows and not mac:
                 assert (Path(temp) / "opened-url").read_text().strip() == url
         finally:
