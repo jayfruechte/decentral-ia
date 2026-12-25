@@ -586,3 +586,52 @@ final class LifetimeTests: XCTestCase {
         }
     }
 }
+
+final class AreaTests: XCTestCase {
+    /// A square with sides of about `meters`, closed.
+    private func square(_ meters: Double) -> [Coordinate] {
+        let up = meters / 111_320, across = up / cos(41.6 * .pi / 180)
+        let a = Coordinate(latitude: 41.6, longitude: -93.6)
+        return [a, .init(latitude: 41.6 + up, longitude: -93.6), .init(latitude: 41.6 + up, longitude: -93.6 + across),
+                .init(latitude: 41.6, longitude: -93.6 + across), a]
+    }
+
+    func testSize() {
+        XCTAssertEqual(MapLine.squareMeters(square(1000)), 1_000_000, accuracy: 100)
+        XCTAssertEqual(MapLine.squareMeters(square(1000).reversed()), 1_000_000, accuracy: 100)
+        XCTAssertEqual(MapLine.area(square(100)), "2.5 acres")
+        XCTAssertEqual(MapLine.area(square(1000)), "247 acres")
+        XCTAssertEqual(MapLine.area(square(3218.7)), "4.0 sq mi")
+        XCTAssertFalse(MapLine.isArea(square(100).dropLast()), "An open path is a line")
+    }
+
+    func testInside() {
+        let c = square(1000)
+        XCTAssertTrue(MapLine.contains(c, .init(latitude: 41.604, longitude: -93.595)))
+        for (lat, lon) in [(41.604, -93.61), (41.604, -93.58), (41.62, -93.595), (41.59, -93.595)] {
+            XCTAssertFalse(MapLine.contains(c, .init(latitude: lat, longitude: lon)), "\(lat), \(lon)")
+        }
+        XCTAssertFalse(MapLine.contains(c.dropLast(), .init(latitude: 41.604, longitude: -93.595)))
+        // An L shape: the missing corner is outside.
+        let points = [(0.0, 0.0), (0, 2), (1, 2), (1, 1), (2, 1), (2, 0), (0, 0)]
+        let l = points.map { Coordinate(latitude: 41.6 + $0.0 / 100, longitude: -93.6 + $0.1 / 100) }
+        XCTAssertTrue(MapLine.contains(l, .init(latitude: 41.605, longitude: -93.585)))
+        XCTAssertFalse(MapLine.contains(l, .init(latitude: 41.615, longitude: -93.585)))
+        XCTAssertFalse(MapLine.crossesItself(l))
+    }
+
+    func testCrossedSidesHaveNoSize() {
+        var bow = square(100)
+        bow.swapAt(1, 2)
+        XCTAssertTrue(MapLine.crossesItself(bow))
+        XCTAssertFalse(MapLine.crossesItself(square(100)))
+        XCTAssertEqual(MapLine.area(bow), "No size: its sides cross")
+    }
+
+    func testASavedAreaIsStillAnArea() throws {
+        let store = try Store(url: nil)
+        let odd = [(41.1234567891, -93.1), (41.2, -93.3333333333), (41.3, -93.2), (41.1234567891, -93.1)]
+        try store.save(MapLine(name: "Drill", points: odd.map { Coordinate(latitude: $0.0, longitude: $0.1) }))
+        XCTAssertTrue(try XCTUnwrap(store.lines().first).isArea)
+    }
+}

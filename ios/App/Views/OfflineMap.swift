@@ -81,7 +81,7 @@ struct OfflineMap: UIViewRepresentable {
         func gestureRecognizer(_ first: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
-            guard parent.measuring != nil, let map = tap.view as? MLNMapView else { return }
+            guard let points = parent.measuring, !MapLine.isArea(points), let map = tap.view as? MLNMapView else { return }
             let point = map.convert(tap.location(in: map), toCoordinateFrom: map)
             parent.measured(Coordinate(latitude: point.latitude, longitude: point.longitude))
         }
@@ -93,7 +93,11 @@ struct OfflineMap: UIViewRepresentable {
             func path(_ points: [Coordinate]) -> [CLLocationCoordinate2D] {
                 points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
             }
-            drawn = lines.filter { $0.points.count > 1 }.map {
+            // Shading goes first, under the outlines.
+            drawn = (lines.map(\.points) + [measuring ?? []]).filter(MapLine.isArea).map {
+                MLNPolygon(coordinates: path($0), count: UInt($0.count))
+            }
+            drawn += lines.filter { $0.points.count > 1 }.map {
                 let points = path($0.points)
                 return MLNPolyline(coordinates: points, count: UInt(points.count))
             }
@@ -110,6 +114,15 @@ struct OfflineMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
             annotation is Measure ? .black : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
         }
+
+        func mapView(_ mapView: MLNMapView, fillColorForPolygonAnnotation annotation: MLNPolygon) -> UIColor {
+            UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
+        }
+
+        func mapView(_ mapView: MLNMapView, alphaForShapeAnnotation annotation: MLNShape) -> CGFloat { annotation is MLNPolygon ? 0.18 : 1 }
+
+        /// Taps go through to the pins.
+        func mapView(_ mapView: MLNMapView, shapeAnnotationIsEnabled annotation: MLNShape) -> Bool { false }
 
         func mapView(_ mapView: MLNMapView, lineWidthForPolylineAnnotation annotation: MLNPolyline) -> CGFloat { 4 }
 

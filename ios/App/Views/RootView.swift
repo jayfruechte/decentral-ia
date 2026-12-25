@@ -45,6 +45,8 @@ struct MapScreen: View {
     var openRadio: () -> Void
     @State private var composing = false
     @State private var filtering = false
+    /// What to do once an unfinished drawing is discarded; nil when not asking.
+    @State private var afterDiscarding: (() -> Void)?
 
     var body: some View {
         @Bindable var model = model
@@ -67,17 +69,24 @@ struct MapScreen: View {
                               model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") { filtering = true }
                     mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
                         model.lookingBack = nil
-                        model.measuring = model.measuring == nil ? [] : nil
+                        if model.measuring == nil { model.measuring = [] } else { stopMeasuring() }
                     }
                     mapButton(model.lookingBack == nil ? "Look back" : "Stop looking back",
                               model.lookingBack == nil ? "clock.arrow.circlepath" : "clock.fill") {
-                        if model.lookingBack == nil { model.measuring = nil; model.lookBack() } else { model.lookingBack = nil }
+                        if model.lookingBack == nil { stopMeasuring { model.lookBack() } } else { model.lookingBack = nil }
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.top, 58).padding(.trailing, 12)
             }
-            .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar() } }
+            .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar(done: { stopMeasuring() }) } }
+            .alert("Discard this drawing?", isPresented: Binding(get: { afterDiscarding != nil }, set: { if !$0 { afterDiscarding = nil } }),
+                   presenting: afterDiscarding) { next in
+                Button("Discard", role: .destructive) { model.measuring = nil; next() }
+                Button("Keep drawing", role: .cancel) {}
+            } message: { _ in
+                Text("It hasn't been saved.")
+            }
             .overlay(alignment: .bottom) { if model.lookingBack != nil { LookBackBar() } }
             // Coming back to an old map without noticing would be worse than starting over.
             .onDisappear { model.lookingBack = nil }
@@ -100,6 +109,11 @@ struct MapScreen: View {
             .sheet(item: $model.selected) { ReportDetail(report: $0).presentationDetents([.medium, .large]) }
     }
 
+    /// Asks first if there's a drawing to lose. One line between two points is quick to redo.
+    private func stopMeasuring(then next: @escaping () -> Void = {}) {
+        if let points = model.measuring, points.count > 2 { afterDiscarding = next } else { model.measuring = nil; next() }
+    }
+
     private func mapButton(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.title3).frame(minWidth: 30, minHeight: 30).padding(4).background(.regularMaterial, in: Circle())
@@ -110,17 +124,27 @@ struct MapScreen: View {
 
 struct MeasureBar: View {
     @Environment(AppModel.self) private var model
+    var done: () -> Void
     @State private var naming = false
     @State private var name = ""
 
     var body: some View {
         let points = model.measuring ?? []
+        let isArea = MapLine.isArea(points)
         VStack(spacing: 8) {
-            Text(points.count < 2 ? "Tap the map to measure" : MapLine.length(points)).font(.headline)
-            HStack {
-                Button("Undo") { model.measuring?.removeLast() }.disabled(points.isEmpty)
-                Button("Save line") { naming = true }.disabled(points.count < 2)
-                Button("Done") { model.measuring = nil }
+            VStack(spacing: 2) {
+                Text(points.count < 2 ? "Tap the map to measure" : isArea ? MapLine.area(points) : MapLine.length(points)).font(.headline)
+                if isArea {
+                    Text(["\(MapLine.length(points)) around", model.reportsInside(points)].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            ViewThatFits(in: .horizontal) {
+                HStack { drawing(points); keeping(points) }
+                VStack {
+                    HStack { drawing(points) }
+                    HStack { keeping(points) }
+                }
             }
             .buttonStyle(.bordered)
         }
@@ -128,11 +152,11 @@ struct MeasureBar: View {
         .padding(12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .padding(.bottom, 30)
-        .alert("Name this line", isPresented: $naming) {
+        .alert(isArea ? "Name this area" : "Name this line", isPresented: $naming) {
             TextField("Name", text: $name)
             Button("Save") {
                 let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                model.save(MapLine(name: trimmed.isEmpty ? "Line" : trimmed, points: points))
+                model.save(MapLine(name: trimmed.isEmpty ? (isArea ? "Area" : "Line") : trimmed, points: points))
                 model.measuring = nil
                 name = ""
             }
@@ -140,6 +164,17 @@ struct MeasureBar: View {
         } message: {
             Text("It stays on this phone and is never sent.")
         }
+    }
+
+    @ViewBuilder private func drawing(_ points: [Coordinate]) -> some View {
+        Button("Undo") { _ = model.measuring?.popLast() }.disabled(points.isEmpty).fixedSize()
+        Button("Close shape") { if let first = points.first { model.measuring?.append(first) } }
+            .disabled(points.count < 3 || MapLine.isArea(points)).fixedSize()
+    }
+
+    @ViewBuilder private func keeping(_ points: [Coordinate]) -> some View {
+        Button("Save") { naming = true }.disabled(points.count < 2).fixedSize()
+        Button("Done", action: done).fixedSize()
     }
 }
 
@@ -324,11 +359,18 @@ struct ReportsScreen: View {
                 if !model.lines.isEmpty {
                     Section {
                         ForEach(model.lines) { line in
-                            Label("\(line.name) · \(MapLine.length(line.points))", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                            Label {
+                                Text("\(line.name) · \(line.size)")
+                                if line.isArea, let inside = model.reportsInside(line.points) {
+                                    Text(inside).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: line.isArea ? "skew" : "point.topleft.down.to.point.bottomright.curvepath")
+                            }
                         }
                         .onDelete { offsets in offsets.map { model.lines[$0] }.forEach(model.delete) }
                     } header: {
-                        Text("Your lines")
+                        Text("Your lines and areas")
                     } footer: {
                         Text("Swipe to delete.")
                     }

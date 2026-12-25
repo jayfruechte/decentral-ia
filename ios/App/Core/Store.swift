@@ -73,7 +73,7 @@ struct MapNote: Identifiable, Equatable {
     var text: String
 }
 
-/// A path the owner measured and kept. Like a note, it's never sent.
+/// A path or area the owner drew and kept. Like a note, it's never sent.
 struct MapLine: Identifiable, Equatable {
     var id: Int64 = 0
     var name: String
@@ -87,6 +87,58 @@ struct MapLine: Identifiable, Equatable {
     static func length(_ points: [Coordinate]) -> String {
         let miles = miles(points)
         return miles < 0.1 ? "\(Int((miles * 5280).rounded())) ft" : String(format: "%.2f mi", miles)
+    }
+
+    var isArea: Bool { Self.isArea(points) }
+
+    /// "0.42 mi", or for an area "12 acres".
+    var size: String { isArea ? Self.area(points) : Self.length(points) }
+
+    /// A path that ends where it started encloses an area.
+    static func isArea(_ points: [Coordinate]) -> Bool { points.count >= 4 && points.first == points.last }
+
+    static func area(_ points: [Coordinate]) -> String {
+        guard !crossesItself(points) else { return "No size: its sides cross" }
+        let acres = squareMeters(points) / 4046.856
+        if acres < 10 { return String(format: "%.1f acres", acres) }
+        return acres < 640 ? "\(Int(acres.rounded())) acres" : String(format: "%.1f sq mi", acres / 640)
+    }
+
+    /// Close enough at city scale, like `Coordinate.distance`.
+    static func squareMeters(_ points: [Coordinate]) -> Double {
+        let flat = flat(points)
+        return abs(zip(flat, flat.dropFirst()).reduce(0) { $0 + $1.0.x * $1.1.y - $1.1.x * $1.0.y }) / 2
+    }
+
+    static func contains(_ points: [Coordinate], _ place: Coordinate) -> Bool {
+        guard isArea(points) else { return false }
+        return zip(points, points.dropFirst()).reduce(false) { inside, side in
+            let (a, b) = side
+            guard (a.latitude > place.latitude) != (b.latitude > place.latitude) else { return inside }
+            let crossing = a.longitude + (place.latitude - a.latitude) / (b.latitude - a.latitude) * (b.longitude - a.longitude)
+            return place.longitude < crossing ? !inside : inside
+        }
+    }
+
+    static func crossesItself(_ points: [Coordinate]) -> Bool {
+        let sides = Array(zip(flat(points), flat(points).dropFirst()))
+        func turn(_ a: (x: Double, y: Double), _ b: (x: Double, y: Double), _ c: (x: Double, y: Double)) -> Double {
+            (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+        }
+        for i in sides.indices {
+            for j in sides.indices where j > i + 1 && !(i == 0 && j == sides.count - 1) { // neighbors share a corner
+                let (a, b) = sides[i], (c, d) = sides[j]
+                if turn(a, b, c) * turn(a, b, d) < 0, turn(c, d, a) * turn(c, d, b) < 0 { return true }
+            }
+        }
+        return false
+    }
+
+    /// Meters east and north of the first point.
+    private static func flat(_ points: [Coordinate]) -> [(x: Double, y: Double)] {
+        guard let start = points.first else { return [] }
+        let east = 111_320 * cos(start.latitude * .pi / 180)
+        return points.map { (($0.longitude - start.longitude) * east, ($0.latitude - start.latitude) * 111_320) }
     }
 }
 

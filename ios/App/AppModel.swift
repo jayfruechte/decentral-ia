@@ -238,6 +238,13 @@ final class AppModel {
         perform("The note couldn't be deleted") { try store?.delete(note) }
     }
 
+    /// How many reports on the map now fall inside an area. Nil when its sides cross, so it has no clear inside.
+    func reportsInside(_ points: [Coordinate]) -> String? {
+        guard !MapLine.crossesItself(points) else { return nil }
+        let count = pins.filter { $0.coordinate.map { MapLine.contains(points, $0) } ?? false }.count
+        return count == 1 ? "1 report inside" : "\(count) reports inside"
+    }
+
     func save(_ line: MapLine) {
         perform("The line couldn't be saved") { try store?.save(line) }
     }
