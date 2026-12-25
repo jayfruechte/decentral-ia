@@ -87,7 +87,7 @@ export function IdentityFile({
           </button>
         </>
       ) : (
-        <form autoComplete="off" onSubmit={submit}>
+        <form autoComplete="off" onChange={() => warn("")} onSubmit={submit}>
           <fieldset disabled={busy}>
             {writing && (
               <input

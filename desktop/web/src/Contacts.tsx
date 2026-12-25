@@ -225,9 +225,15 @@ export function Contacts({
                         <input
                           required
                           placeholder="Callsign"
+                          aria-describedby="callsign-help"
+                          pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,23}"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                         />
+                        <small id="callsign-help">
+                          Start with A–Z, a–z or 0–9. Underscores and hyphens
+                          are also allowed after the first character. 24 max.
+                        </small>
                       </>
                     )}
                     <input
