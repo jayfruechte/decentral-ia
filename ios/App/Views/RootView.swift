@@ -173,6 +173,31 @@ struct ReportsScreen: View {
         }
     }
 
+    /// The newest report of each group, and every report without one.
+    private var leads: [Report] {
+        var seen: Set<Int64> = []
+        return onMap.filter { report in report.incident.map { seen.insert($0).inserted } ?? true }
+    }
+
+    private func grouped(under lead: Report) -> [Report] {
+        guard let incident = lead.incident else { return [] }
+        return onMap.filter { $0.incident == incident && $0.id != lead.id }
+    }
+
+    private func mapRow(_ report: Report) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Button { showOnMap(report) } label: { ReportRow(report: report) }
+                if model.suggestions[report.id] != nil {
+                    Button("May be the same as another report", systemImage: "square.stack") { opened = report }
+                        .font(.caption).foregroundStyle(.tint)
+                }
+            }
+            Button("Details", systemImage: "info.circle") { opened = report }
+                .labelStyle(.iconOnly).buttonStyle(.borderless)
+        }
+    }
+
     private var history: [Report] { model.expired + model.filteredOut }
     private var toReview: [Report] { model.toReview.filter { $0.matches(query) } }
     private var onMap: [Report] { model.onMap.filter { $0.matches(query) } }
@@ -202,11 +227,13 @@ struct ReportsScreen: View {
                 }
                 if !onMap.isEmpty {
                     Section("On the map") {
-                        ForEach(onMap) { report in
-                            HStack {
-                                Button { showOnMap(report) } label: { ReportRow(report: report) }
-                                Button("Details", systemImage: "info.circle") { opened = report }
-                                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                        // Searching shows every match, so a group can't hide one.
+                        ForEach(query.isEmpty ? leads : onMap) { report in
+                            mapRow(report)
+                            let others = query.isEmpty ? grouped(under: report) : []
+                            if !others.isEmpty {
+                                DisclosureGroup("\(others.count) more grouped with this") { ForEach(others) { mapRow($0) } }
+                                    .font(.subheadline)
                             }
                         }
                     }

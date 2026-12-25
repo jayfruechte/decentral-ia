@@ -31,7 +31,12 @@ final class AppModel {
     /// Reports whose pins are on top of one another, to pick from.
     var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
-    var lifetimes = Lifetimes.load() { didSet { lifetimes.save() } }
+    var lifetimes = Lifetimes.load() {
+        didSet {
+            lifetimes.save()
+            suggest()
+        }
+    }
     var hereLimits = HereLimits.load() {
         didSet {
             hereLimits.save()
@@ -48,7 +53,32 @@ final class AppModel {
     /// Left out by the filters.
     var filteredOut: [Report] { active.filter { !filter.shows($0) } }
     var expired: [Report] { reports.filter { !$0.isDeclined && lifetimes.isExpired($0, at: now) } }
-    func tick() { now = Date() }
+    func tick() {
+        now = Date()
+        suggest()
+    }
+
+    /// Reports that may be the same incident as each report, by row number.
+    private(set) var suggestions: [Int64: [Report]] = [:]
+    private func suggest() { suggestions = Grouping.suggestions(active, apart: apart) }
+    @ObservationIgnored private var apart: Set<Grouping.Apart> = []
+
+    /// Others the owner grouped with this one.
+    func grouped(with report: Report) -> [Report] {
+        guard let incident = report.incident else { return [] }
+        return reports.filter { $0.incident == incident && $0.id != report.id }
+    }
+
+    /// What this report could be grouped with by hand, nearest first.
+    func groupable(with report: Report) -> [Report] {
+        guard report.canBeGrouped, let place = report.coordinate else { return [] }
+        return active.filter { $0.canBeGrouped && $0.id != report.id && ($0.incident == nil || $0.incident != report.incident) }
+            .sorted { $0.coordinate!.distance(to: place) < $1.coordinate!.distance(to: place) }
+    }
+
+    func group(_ a: Report, _ b: Report) { perform("They couldn't be grouped") { try store?.group(a, b) } }
+    func ungroup(_ report: Report) { perform("It couldn't be taken out") { try store?.ungroup(report) } }
+    func notSame(_ a: Report, _ b: Report) { perform("That couldn't be saved") { try store?.notSame(a, b) } }
     var archived: [Report] { reports.filter(\.isDeclined) }
     /// Other people's reports still waiting for a location.
     var reviewCount: Int { toReview.filter { !$0.isMine }.count }
@@ -419,6 +449,8 @@ final class AppModel {
         reports = try store.reports()
         outgoing = try store.outgoing()
         now = Date()
+        apart = try store.apart()
+        suggest()
         contacts = try store.contacts()
         notes = try store.notes()
         lines = try store.lines()

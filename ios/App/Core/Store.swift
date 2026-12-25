@@ -30,6 +30,8 @@ struct Report: Identifiable, Equatable {
     var movedTo: Coordinate?
     /// When this one report leaves the map, whatever its category does. `.distantFuture` means never.
     var keepUntil: Date?
+    /// Reports the owner grouped share a number. Nothing else about them is shared.
+    var incident: Int64?
     /// Set when this phone sent the report.
     var delivery: OutgoingState?
 
@@ -184,6 +186,17 @@ final class Store {
                 try run("PRAGMA user_version = 6")
             }
         }
+        if version < 7 {
+            try transaction {
+                try run("CREATE TABLE incidents(from_node INTEGER, packet INTEGER, incident INTEGER, PRIMARY KEY(from_node, packet))")
+                // Pairs the owner said are different, so they aren't suggested again.
+                try run("""
+                    CREATE TABLE apart(from_node INTEGER, packet INTEGER, other_from INTEGER, other_packet INTEGER, \
+                    PRIMARY KEY(from_node, packet, other_from, other_packet))
+                    """)
+                try run("PRAGMA user_version = 7")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -217,13 +230,14 @@ final class Store {
         let all = try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
             r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state, \
-            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until \
+            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until, i.incident \
             FROM reports r JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
             LEFT JOIN nodes n ON n.number = r.from_node \
             LEFT JOIN decisions d ON d.from_node = r.from_node AND d.packet = r.packet \
             LEFT JOIN outgoing o ON o.from_node = r.from_node AND o.packet = r.packet \
             LEFT JOIN signatures s ON s.from_node = r.from_node AND s.packet = r.packet \
             LEFT JOIN contacts c ON c.public_key = s.public_key \
+            LEFT JOIN incidents i ON i.from_node = r.from_node AND i.packet = r.packet \
             ORDER BY m.received_at DESC, r.id DESC
             """) { row in
             let place: Report.Placement = if let lat = row.double(9), let lon = row.double(10) {
@@ -250,7 +264,7 @@ final class Store {
                           saidHere: row.int(8) == 1, placeNote: row.string(13),
                           senderName: name.isEmpty ? String(format: "!%08x", from) : name,
                           verdict: row.string(14).flatMap(Verdict.init), note: row.string(15) ?? "", movedTo: moved,
-                          keepUntil: row.double(24).map { Date(timeIntervalSince1970: $0) },
+                          keepUntil: row.double(24).map { Date(timeIntervalSince1970: $0) }, incident: row.isNull(25) ? nil : row.int(25),
                           delivery: row.string(18).flatMap(OutgoingState.init),
                           signerKey: key, signedAt: row.double(20).map { Date(timeIntervalSince1970: $0) }, signer: signer)
         }
@@ -300,6 +314,61 @@ final class Store {
 
     private func decisionRow(for report: Report) throws {
         try run("INSERT OR IGNORE INTO decisions(from_node, packet) VALUES(?,?)", [Int64(report.from), Int64(report.packet)])
+    }
+
+    // MARK: Groups
+
+    private func members(with report: Report) throws -> [ReportKey] {
+        let found = try rows("""
+            SELECT from_node, packet FROM incidents WHERE incident = \
+            (SELECT incident FROM incidents WHERE from_node = ? AND packet = ?)
+            """, [Int64(report.from), Int64(report.packet)]) {
+            ReportKey(from: UInt32(truncatingIfNeeded: $0.int(0)), packet: UInt32(truncatingIfNeeded: $0.int(1)))
+        }
+        return found.isEmpty ? [report.key] : found
+    }
+
+    /// Puts two reports, and any already grouped with them, in one group.
+    func group(_ a: Report, _ b: Report) throws {
+        try transaction {
+            let keys = try Set(members(with: a) + members(with: b))
+            let next = (try rows("SELECT MAX(incident) FROM incidents") { $0.int(0) }.first ?? 0) + 1
+            for key in keys { try run("INSERT OR REPLACE INTO incidents VALUES(?,?,?)", [Int64(key.from), Int64(key.packet), next]) }
+        }
+    }
+
+    /// Takes one report out of its group, and doesn't suggest putting it back.
+    func ungroup(_ report: Report) throws {
+        try transaction {
+            let rest = try members(with: report).filter { $0 != report.key }
+            try run("DELETE FROM incidents WHERE from_node = ? AND packet = ?", [Int64(report.from), Int64(report.packet)])
+            if rest.count == 1 { // one report isn't a group
+                try run("DELETE FROM incidents WHERE from_node = ? AND packet = ?", [Int64(rest[0].from), Int64(rest[0].packet)])
+            }
+            for key in rest { try keepApart(report.key, key) }
+        }
+    }
+
+    /// Remembers that two reports, and any grouped with them, are different incidents.
+    func notSame(_ a: Report, _ b: Report) throws {
+        try transaction {
+            let others = try members(with: b)
+            guard !others.contains(a.key) else { return } // they're grouped: take one out instead
+            for key in try members(with: a) { for other in others { try keepApart(key, other) } }
+        }
+    }
+
+    private func keepApart(_ a: ReportKey, _ b: ReportKey) throws {
+        try run("INSERT OR IGNORE INTO apart VALUES(?,?,?,?)", [Int64(a.from), Int64(a.packet), Int64(b.from), Int64(b.packet)])
+    }
+
+    func apart() throws -> Set<Grouping.Apart> {
+        Set(try rows("SELECT from_node, packet, other_from, other_packet FROM apart") { row in
+            func key(_ i: Int32) -> ReportKey {
+                ReportKey(from: UInt32(truncatingIfNeeded: row.int(i)), packet: UInt32(truncatingIfNeeded: row.int(i + 1)))
+            }
+            return Grouping.Apart(key(0), key(2))
+        })
     }
 
     // MARK: Chat
@@ -363,9 +432,10 @@ final class Store {
             guard let saved = try outgoing().first(where: { $0.id == item.id }),
                   saved.state == .waiting || saved.state == .failed else { return }
             if let from = saved.from {
-                for table in ["reports", "decisions", "signatures", "messages"] {
+                for table in ["reports", "decisions", "signatures", "incidents", "apart", "messages"] {
                     try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
                 }
+                try run("DELETE FROM apart WHERE other_from = ? AND other_packet = ?", [Int64(from), Int64(item.packet)])
             }
             try run("DELETE FROM outgoing WHERE id = ? OR parent = ?", [item.id, item.id])
         }
