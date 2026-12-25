@@ -35,24 +35,10 @@ class Contacts:
             )
             self.key = key
         elif action == "replace":
-            row = self.db.execute("select card from identity").fetchone()
-            if not row or code != "REPLACE" or self.key is not None:
-                raise ValueError("Lock signing and confirm replacement first.")
-            old, old_name = sig.read_card(row[0])
-            if old.hex() != pk:
-                raise ValueError("Identity changed. Reopen Contacts.")
-            if self.db.execute(
-                "select 1 from entries where signer=? and delivery='Sending'", (pk,)
-            ).fetchone():
-                raise ValueError("Wait until the pending send finishes.")
+            if code != "REPLACE":
+                raise ValueError("Confirm replacement first.")
             key, data = sig.create(name, password)
-            self.db.execute(
-                "insert or replace into contacts values(?,?,1)", (pk, old_name)
-            )
-            self.db.execute(
-                "update entries set delivery='Canceled' where signer=? and delivery in ('Queued','Approved','Stale','Uncertain','Refused')",
-                (pk,),
-            )
+            self.retire(pk)
             self.db.execute(
                 "update identity set card=?,encrypted=? where id=1",
                 (sig.card(key, name), data),
@@ -82,3 +68,20 @@ class Contacts:
         elif action != "list":
             raise ValueError("Unknown action.")
         return self.info()
+
+    def retire(self, pk):
+        row = self.db.execute("select card from identity").fetchone()
+        if not row or self.key is not None:
+            raise ValueError("Lock signing and confirm replacement first.")
+        old, old_name = sig.read_card(row[0])
+        if old.hex() != pk:
+            raise ValueError("Identity changed. Reopen Contacts.")
+        if self.db.execute(
+            "select 1 from entries where signer=? and delivery='Sending'", (pk,)
+        ).fetchone():
+            raise ValueError("Wait until the pending send finishes.")
+        self.db.execute("insert or replace into contacts values(?,?,1)", (pk, old_name))
+        self.db.execute(
+            "update entries set delivery='Canceled' where signer=? and delivery in ('Queued','Approved','Stale','Uncertain','Refused')",
+            (pk,),
+        )

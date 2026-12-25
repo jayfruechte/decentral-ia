@@ -88,6 +88,16 @@ To replace a lost signing key, lock signing, select **Replace lost key**, and ty
 
 In **Station details**, choose the maximum age and uncertainty for HERE reports. Defaults are 60 seconds and 100 meters. Changes affect subsequent placement checks, including cached positions. Existing pins remain in place.
 
+## Encrypted identity files
+
+In a persistent workspace, go to **Contacts → Back up identity**. Enter your station passphrase and a separate backup passphrase twice. Encrypt and save the `.diakey` file, then keep the backup passphrase separately. Anyone with both can sign as you. Neither passphrase can be recovered. Only the signing key and callsign are included. Reports, contacts, chats and radio settings stay on the original device.
+
+To test the file workflow with disposable identities, run `python tests/identity_ui.py` from `desktop/` after the web build and Playwright setup. It uses a temporary home and no radios. Packaged browser tests repeat this check after extraction. These browser checks do not exercise native save dialogs.
+
+To restore, lock signing and choose **Restore from file**. Select the file, enter the backup passphrase and compare the complete public key with the original. Choose a new station passphrase and type RESTORE. If another identity exists, this permanently retires that key locally and cancels its pending sends. This cannot revoke it on another station. Revoked keys cannot be restored here. If a device is missing or stolen, replace its key instead and notify peers separately.
+
+Uses the [DIABACK1 proposal](https://github.com/jayfruechte/decentral-ia/pull/29). File exchange is disabled in demo and simulated radio modes. Use a trusted single-user computer. In a native window that cannot save downloads, use the local browser mode with the same workspace and radio arguments after closing the native instance.
+
 ## Private radio testing
 
 Only use a dedicated private test channel and clearly identify drills. Choose one configured interface and channel index. Examples follow. Replace the example address with the radio's actual address.
