@@ -63,6 +63,7 @@ struct FollowUp: Equatable {
         var signedID: String?
         /// Set when this phone sent it.
         var delivery: OutgoingState?
+        var fromFile = false
         /// The other transmissions of the same signed follow-up.
         var repeats: [ReportKey] = []
 
@@ -112,7 +113,7 @@ extension Report {
     /// A word on who a follow-up came from. The same radio number proves nothing, so it isn't mentioned as if it did.
     func author(of entry: FollowUp.Entry) -> String {
         if entry.delivery != nil || entry.signer == .me { return "You" }
-        guard let key = entry.signerKey else { return "Unsigned · \(entry.senderName)" }
+        guard let key = entry.signerKey else { return entry.fromFile ? "Unsigned, from a file" : "Unsigned · \(entry.senderName)" }
         let name = switch entry.signer {
         case .contact(let name): name
         case .revoked(let name): "Revoked key (was \(name))"

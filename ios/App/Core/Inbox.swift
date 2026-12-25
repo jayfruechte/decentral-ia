@@ -91,6 +91,51 @@ final class Inbox {
         try store.matchProofs(from: node, channel: item.channel)
     }
 
+    /// Adds reports someone nearby handed over. It never changes a message the radio heard or this phone sent,
+    /// except to add a signature that proves exactly that text.
+    func add(_ file: ReportsFile, channel: String, now: Date = Date()) throws -> ReportsFile.Outcome {
+        var outcome = ReportsFile.Outcome(skipped: file.skipped)
+        try store.transaction {
+            for message in file.messages {
+                let key = ReportKey(from: message.from, packet: message.packet)
+                let followUp = FollowUp(DIA1.split(message.text).body), parsed = parser.parse(message.text)
+                guard followUp != nil || parsed != nil else {
+                    outcome.skipped += 1
+                    continue
+                }
+                let proof = message.companion.flatMap(DIA1.check).flatMap { DIA1.matches(message.text, $0) ? $0 : nil }
+                if let saved = try store.savedText(key) {
+                    outcome.alreadyHere += 1
+                    if saved == message.text, let proof, let frame = message.companion { try store.sign(key, proof, frame: frame) }
+                    continue
+                }
+                guard try !store.isOutgoing(key) else {
+                    outcome.alreadyHere += 1
+                    continue
+                }
+                let heard = message.heard > now.addingTimeInterval(300) ? now : message.heard
+                _ = try store.save(from: key.from, packet: key.packet, channel: channel, text: message.text, at: heard,
+                                   radioSigned: false, fromFile: true)
+                if let parsed {
+                    // A file doesn't say where a sender was, and a position heard now can't answer for then.
+                    let (place, note) = parsed.location == .here
+                        ? (.needsReview("The file doesn't say where the sender was"), nil)
+                        : placement(for: parsed.location, from: key.from, at: heard)
+                    try store.add(Report(from: key.from, packet: key.packet, tag: parsed.tag, details: parsed.details, text: message.text,
+                                         observedAt: heard, source: .unsigned, placement: place, saidHere: false, placeNote: note))
+                } else {
+                    try store.addFollowUp(key, message.text)
+                }
+                if let proof, let frame = message.companion {
+                    try store.sign(key, proof, frame: frame)
+                    outcome.signed += 1
+                }
+                outcome.added += 1
+            }
+        }
+        return outcome
+    }
+
     /// Marks this phone's report as signed, once its signature has reached the radio and not before.
     func keepSignature(_ item: Outgoing, from node: UInt32) throws {
         guard item.state == .sent, let companion = item.data else { return }

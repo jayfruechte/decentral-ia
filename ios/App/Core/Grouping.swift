@@ -65,6 +65,8 @@ struct SourceCount: Equatable {
     var unsigned = 0
     /// Keys marked revoked. They add nothing.
     var revoked = 0
+    /// Unsigned reports from a file. Which radio sent them is only the file maker's word, so they add nothing.
+    var fromFile = 0
 
     init(_ reports: [Report]) {
         var known: Set<Data> = [], other: Set<Data> = [], bad: Set<Data> = [], signedRadios: Set<UInt32> = [], radios: Set<UInt32> = []
@@ -75,10 +77,10 @@ struct SourceCount: Equatable {
             case (.revoked, let key?): bad.insert(key)
             case (.me, _): mine = true
             default:
-                if report.isMine { mine = true } else { radios.insert(report.from) }
+                if report.isMine { mine = true } else if report.fromFile { fromFile += 1 } else { radios.insert(report.from) }
                 continue
             }
-            signedRadios.insert(report.from)
+            if !report.fromFile { signedRadios.insert(report.from) }
         }
         (contacts, otherSigned, revoked) = (known.count, other.count, bad.count)
         // Someone who signed one report and not another is still one source.
@@ -93,6 +95,7 @@ struct SourceCount: Equatable {
                      otherSigned > 0 ? "\(otherSigned) other signed" : nil,
                      unsigned > 0 ? "\(unsigned) unsigned" : nil].compactMap { $0 }
         let sources = "\(total) source\(total == 1 ? "" : "s")" + (parts.isEmpty ? "" : ": " + parts.joined(separator: ", "))
-        return revoked > 0 ? sources + ". Not counted: \(revoked) revoked" : sources
+        let left = [revoked > 0 ? "\(revoked) revoked" : nil, fromFile > 0 ? "\(fromFile) unsigned from a file" : nil].compactMap { $0 }
+        return left.isEmpty ? sources : sources + ". Not counted: " + left.joined(separator: ", ")
     }
 }
