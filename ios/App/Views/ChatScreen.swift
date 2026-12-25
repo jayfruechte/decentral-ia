@@ -8,6 +8,7 @@ struct ChatScreen: View {
     @State private var location = LocationProvider()
     /// Add the position to the next message only.
     @State private var once = false
+    @FocusState private var writing: Bool
     @Environment(\.dynamicTypeSize) private var textSize
 
     private enum Entry: Identifiable {
@@ -60,6 +61,9 @@ struct ChatScreen: View {
                                            description: Text(model.channel == nil ? "Connect a radio to chat." : "Messages on your channel appear here."))
                 }
             }
+            // A short chat has nothing to scroll, so a tap puts the keyboard away too. It covers the tabs.
+            .contentShape(Rectangle())
+            .onTapGesture { writing = false }
             .safeAreaInset(edge: .bottom) { composer }
             .navigationTitle(model.channel?.title ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
@@ -103,7 +107,7 @@ struct ChatScreen: View {
             let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing)) : AnyLayout(HStackLayout(alignment: .bottom))
             row {
                 locationMenu
-                TextField("Message", text: $draft, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
+                TextField("Message", text: $draft, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder).focused($writing)
                 Button("Send") { send() }.buttonStyle(.borderedProminent)
                     .disabled(model.channel == nil || Compose.oneLine(draft).isEmpty || length > Compose.maxBytes)
             }
