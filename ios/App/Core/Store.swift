@@ -479,7 +479,8 @@ final class Store {
             AND NOT EXISTS(SELECT 1 FROM signatures s WHERE s.from_node = m.from_node AND s.packet = m.packet)
             """, [Int64(from), channel]) { (packet: $0.int(0), text: $0.string(1) ?? "") }
         var changed = false
-        for message in unsigned {
+        // Damaged characters are saved as "�", so text holding one may not be what was signed.
+        for message in unsigned where !message.text.unicodeScalars.contains("\u{FFFD}") {
             guard let proof = proofs.first(where: { DIA1.matches(message.text, $0) }) else { continue }
             try run("INSERT OR IGNORE INTO signatures VALUES(?,?,?,?,?)",
                     [Int64(from), message.packet, proof.publicKey, proof.reportID, proof.observedAt.timeIntervalSince1970])

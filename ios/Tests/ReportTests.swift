@@ -318,6 +318,31 @@ final class DamagedMessageTests: XCTestCase {
         XCTAssertEqual(report.source, .unsigned)
     }
 
+    func testAFullLengthDamagedMessageIsKept() throws {
+        let start = Data("#SOS NOLOC | Drill ".utf8)
+        let payload = start + Data(repeating: 0x21, count: 232 - start.count) + [0xFF]
+        try hear(Sample.packet(port: 1, payload, from: 5, id: 1, at: t))
+        let text = try XCTUnwrap(store.reports().first).text
+        XCTAssertEqual(text.utf8.count, 235, "The replacement character is longer than the byte it stands for")
+        XCTAssertTrue(text.hasSuffix("!\u{FFFD}"))
+    }
+
+    /// What arrived differs from what was signed, even when the repaired text looks the same.
+    func testRepairedTextNeverCountsAsSigned() throws {
+        let signed = try DIA1.sign("#FIRE NOLOC | Drill \u{FFFD}", key: .init(), observedAt: now)
+        var payload = Data(signed.text.utf8)
+        payload.replaceSubrange(try XCTUnwrap(payload.range(of: Data("\u{FFFD}".utf8))), with: [0xFF])
+        let text = Sample.packet(port: 1, payload, from: 6, id: 1, at: t)
+        let companion = Sample.packet(port: 256, signed.companion, from: 6, id: 2, at: t)
+        for order in [[text, companion], [companion, text]] {
+            try setUpWithError()
+            try order.forEach(hear)
+            let report = try XCTUnwrap(store.reports().first)
+            XCTAssertEqual(report.text, signed.text)
+            XCTAssertNil(report.signer)
+        }
+    }
+
     func testDamagedMessagesNeverCrashOrFailToSave() throws {
         var dice = Dice(state: 20_261_225)
         let signed = try DIA1.sign("#ROAD 41.60000,-93.62500 | Drill", key: .init(), observedAt: now)
