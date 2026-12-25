@@ -111,11 +111,30 @@ export function PrivateMap({
     show(true);
     add(false);
     edit(s);
-    if (s.kind === "note") map.easeTo({ center: s.points[0], duration: 350 });
+    // Keep the selection in the visible map above or beside the editor.
+    const { clientWidth, clientHeight } = map.getContainer();
+    const padding =
+      clientWidth <= 620
+        ? {
+            left: 25,
+            right: 74,
+            top: 125,
+            bottom: Math.round(clientHeight * 0.42) + 48,
+          }
+        : { left: 365, right: 80, top: 70, bottom: 55 };
+    if (s.kind === "note")
+      map.easeTo({
+        center: s.points[0],
+        offset: [
+          (padding.left - padding.right) / 2,
+          (padding.top - padding.bottom) / 2,
+        ],
+        duration: 350,
+      });
     else
       map.fitBounds(
         s.points.reduce((b, p) => b.extend(p), new LngLatBounds()),
-        { padding: 55, maxZoom: 16, duration: 400 },
+        { padding, maxZoom: 16, duration: 400 },
       );
   };
   useEffect(() => {

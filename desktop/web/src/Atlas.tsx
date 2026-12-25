@@ -374,7 +374,18 @@ export function Atlas({
         >
           <Ruler />
         </button>
-        <button aria-label="Map legend" onClick={() => toggle(!legend)}>
+        <button
+          aria-label="Map legend"
+          aria-expanded={legend}
+          onBlur={() => toggle(false)}
+          onClick={(e) => {
+            e.currentTarget.focus();
+            toggle(!legend);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") toggle(false);
+          }}
+        >
           <Layers />
         </button>
       </div>

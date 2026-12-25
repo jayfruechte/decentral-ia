@@ -277,6 +277,7 @@ footer button {
   background: #199779;
 }
 main {
+  container-type: inline-size;
   flex: 1;
   position: relative;
   overflow: hidden;
@@ -348,7 +349,9 @@ main {
   box-shadow: 0 3px 6px #102b3e42;
   margin-bottom: 6px;
 }
-.pin svg {
+.pin svg,
+.pin small,
+.pin i {
   transform: rotate(45deg);
 }
 .pin.active {
@@ -673,6 +676,19 @@ textarea {
   padding: 16px;
   max-height: calc(100% - 170px);
   overflow: auto;
+}
+@container (max-width: 620px) {
+  main:has(.legend) .privatePanel,
+  main:has(.legend) .privateToggle,
+  main:has(.legend) .place {
+    visibility: hidden;
+  }
+  .privatePanel:has(form) {
+    top: auto;
+    bottom: 28px;
+    max-height: 42%;
+    width: calc(100% - 40px);
+  }
 }
 .privatePanel .row {
   gap: 6px;
