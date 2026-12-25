@@ -257,6 +257,21 @@ function App() {
       </button>
     </>
   );
+  const mapRows = available.filter((r) => {
+    if (r.lon == null) return false;
+    if (r.kind === "SOS") return true;
+    if (!shows(r, filters)) return false;
+    if (
+      tab !== "Reports" ||
+      selected ||
+      ["Expired", "History"].includes(filter)
+    )
+      return true;
+    return (
+      (filter === "All" || filter === r.status) &&
+      r.body.toLowerCase().includes(search.toLowerCase())
+    );
+  });
   return (
     <>
       <header>
@@ -520,6 +535,7 @@ function App() {
                   {
                     {
                       Reports: "Incident feed",
+                      Station: "Incident feed",
                       Review: "Location review",
                       Chat: "Channel chat",
                       Archive: "Declined reports",
@@ -707,21 +723,10 @@ function App() {
         <MapHistory
           tab={tab}
           temporary={data.demo || data.testMesh}
-          rows={available.filter((r) => {
-            if (r.lon == null) return false;
-            if (r.kind === "SOS") return true;
-            if (!shows(r, filters)) return false;
-            if (
-              tab !== "Reports" ||
-              selected ||
-              ["Expired", "History"].includes(filter)
-            )
-              return true;
-            return (
-              (filter === "All" || filter === r.status) &&
-              r.body.toLowerCase().includes(search.toLowerCase())
-            );
-          })}
+          rows={mapRows}
+          hiddenCount={
+            available.filter((r) => r.lon != null).length - mapRows.length
+          }
           selected={selected?.expired ? undefined : selected}
           pick={pick}
           onPoint={point}
