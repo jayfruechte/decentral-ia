@@ -119,7 +119,7 @@ struct RestoreScreen: View {
                     let publicKey = contents.key.publicKey.rawRepresentation
                     Section {
                         LabeledContent("Callsign", value: contents.callsign)
-                        Text(DIA1.hex(publicKey)).font(.body.monospaced()).textSelection(.enabled)
+                        Text(DIA1.readable(publicKey)).font(.body.monospaced()).textSelection(.enabled)
                     } header: {
                         Text("In this backup")
                     }
