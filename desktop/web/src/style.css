@@ -626,6 +626,19 @@ textarea {
   margin: 12px 0;
   font-size: 13px;
 }
+.groupSources {
+  margin: 10px 0;
+  background: #eff5f6;
+  padding: 12px;
+  line-height: 1.5;
+  border-radius: 8px;
+}
+.groupSources small {
+  display: block;
+  margin-top: 6px;
+  color: #465e67;
+  font-size: 12px;
+}
 .related button {
   white-space: normal;
   overflow-wrap: anywhere;

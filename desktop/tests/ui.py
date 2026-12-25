@@ -99,6 +99,8 @@ with sync_playwright() as p:
     page.get_by_text("Verify", exact=True).wait_for()
     page.get_by_role("button", name="Group them").click()
     page.get_by_text("Grouped on this map").wait_for()
+    page.locator(".groupSources").get_by_text("1 source", exact=True).wait_for()
+    page.locator(".groupSources").get_by_text("you", exact=True).wait_for()
     page.get_by_role("button", name="Remove from group").click()
     page.get_by_text("Grouped on this map").wait_for(state="detached")
     assert not page.get_by_text("Same incident?").count()

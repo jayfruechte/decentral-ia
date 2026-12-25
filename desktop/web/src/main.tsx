@@ -1,4 +1,10 @@
-import { Grouping, ExpirySettings, ReportExpiry, verdict } from "./Incidents";
+import {
+  Grouping,
+  sourceTotal,
+  ExpirySettings,
+  ReportExpiry,
+  verdict,
+} from "./Incidents";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -645,7 +651,9 @@ function App() {
                           <span className={"badge " + r.status}>
                             {verdict(r)}
                           </span>
-                          {r.incident ? "Grouped · " : ""}
+                          {r.sources
+                            ? "Grouped · " + sourceTotal(r.sources) + " · "
+                            : ""}
                           {r.source}
                           {r.lon == null && " · Needs location"}
                           {r.delivery && " · " + r.delivery}

@@ -228,7 +228,7 @@ class Store:
                         or (r["callsign"] is not None and not r["revoked"])
                     )
                 )
-            incidents.annotate(rows, self.lifetimes(), time.time())
+            incidents.annotate(rows, self.lifetimes(), time.time(), own)
             if selected is not None:
                 for row in rows:
                     if row["id"] == selected:

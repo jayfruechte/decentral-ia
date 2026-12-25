@@ -16,6 +16,14 @@ import {
 } from "lucide-react";
 export type Entry = {
   incident?: number;
+  sources?: {
+    mine: boolean;
+    contacts: number;
+    other: number;
+    radios: number;
+    revoked: number;
+    unidentified: number;
+  };
   suggestions?: number[];
   keep_until?: number | null;
   expires?: number | null;

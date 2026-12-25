@@ -30,10 +30,49 @@ def set_expiry(db, hours, category, rid):
         raise ValueError("Invalid category.")
 
 
-def annotate(rows, policy, now):
+def sources(group, own):
+    """Count local evidence within a group. Radio numbers only deduplicate packets."""
+    contacts, others, revoked = set(), set(), set()
+    radios, with_key = set(), set()
+    mine = False
+    unidentified = 0
+    for row in group:
+        key = row["signer"]
+        radio = row["packet"].partition("/")[0] if row["packet"] else None
+        if key:
+            if radio:
+                with_key.add(radio)
+            if row["revoked"]:
+                revoked.add(key)
+            elif key == own:
+                mine = True
+            elif row["callsign"] is not None:
+                contacts.add(key)
+            else:
+                others.add(key)
+        elif row["origin"] == "You":
+            mine = True
+        elif radio:
+            radios.add(radio)
+        else:
+            unidentified += 1
+    return dict(
+        mine=mine,
+        contacts=len(contacts),
+        other=len(others),
+        radios=len(radios - with_key),
+        revoked=len(revoked),
+        unidentified=unidentified,
+    )
+
+
+def annotate(rows, policy, now, own):
+    groups = {}
     for r in rows:
         if r["kind"] in ("CHAT", "SOS"):
             continue
+        if r["incident"]:
+            groups.setdefault(r["incident"], []).append(r)
         category = r["kind"] if r["kind"] in TAGS else "OTHER"
         hours = policy.get(category, policy.get("ALL", 0))
         end = r["keep_until"]
@@ -41,6 +80,10 @@ def annotate(rows, policy, now):
             end = r["created"] + hours * 3600
         r["expires"] = end or None
         r["expired"] = bool(end and end < now)
+    for members in groups.values():
+        counts = sources(members, own)
+        for member in members:
+            member["sources"] = counts
 
 
 def eligible(row):
