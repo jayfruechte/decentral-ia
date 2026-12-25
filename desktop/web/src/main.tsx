@@ -28,6 +28,7 @@ import "@fontsource-variable/inter/index.css";
 import { api, category, clock, types, type Entry, type State } from "./model";
 import { Contacts, displayKey } from "./Contacts";
 import { MapHistory } from "./MapHistory";
+import { reportSearch } from "./search";
 import { shows, useFilters } from "./filters";
 import { FilterPanel } from "./FilterPanel";
 import "./style.css";
@@ -97,6 +98,7 @@ function App() {
       e.delivery &&
       !["Canceled", "Handed to radio", "Simulated"].includes(e.delivery),
   );
+  const matches = reportSearch(search, (kind) => category(kind).label);
   const list = (
     tab === "Archive"
       ? entries.filter((e) => e.status === "Declined")
@@ -120,20 +122,23 @@ function App() {
         filter === "History" ||
         e.status === filter,
     )
-    .filter((e) => e.body.toLowerCase().includes(search.toLowerCase()));
+    .filter(matches);
   const navigation = useRef(0);
-  const change = (t: string) => {
+  const change = (t: string, preserveSearch = false) => {
     navigation.current++;
     select(undefined);
     show(t);
-    narrow("All");
-    find("");
+    if (!preserveSearch) {
+      narrow("All");
+      find("");
+    }
     mark(false);
     warn("");
     send(false);
   };
   const pick = (r: Entry) => {
-    change(r.status === "Declined" ? "Archive" : "Reports");
+    const target = r.status === "Declined" ? "Archive" : "Reports";
+    change(target, target === "Reports" && tab === target);
     select(r.id);
   };
   const request = async (path: string, payload: object, done: () => void) => {
@@ -268,10 +273,7 @@ function App() {
       ["Expired", "History"].includes(filter)
     )
       return true;
-    return (
-      (filter === "All" || filter === r.status) &&
-      r.body.toLowerCase().includes(search.toLowerCase())
-    );
+    return (filter === "All" || filter === r.status) && matches(r);
   });
   return (
     <>
@@ -385,7 +387,7 @@ function App() {
             </div>
           ) : selected ? (
             <div className="form">
-              <button onClick={() => change(tab)}>
+              <button onClick={() => change(tab, tab === "Reports")}>
                 <ChevronLeft size={16} />
                 Back to {tab.toLowerCase()}
               </button>
@@ -549,9 +551,15 @@ function App() {
                     <label className="search">
                       <Search size={17} />
                       <input
+                        type="search"
+                        aria-label="Search reports"
+                        title="Find words in reports, categories, callsigns and review notes"
                         placeholder="Search reports"
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") find("");
+                        }}
                         value={search}
-                        onChange={(e) => find(e.target.value)}
+                        onChange={(e) => find(e.target.value.trimStart())}
                       />
                     </label>
                     <div className="filters">

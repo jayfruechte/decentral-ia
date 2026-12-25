@@ -53,6 +53,18 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 1260, "height": 800})
     page.reload()
     page.locator('canvas[data-ready="true"]').wait_for()
+    # Search the title and body together without losing the query on Back.
+    search = page.get_by_role("searchbox", name="Search reports")
+    search.fill("BRIDGE   closure")
+    page.locator("button.item").filter(has_text="Lane closed by the bridge").wait_for()
+    assert page.locator("button.item").count() == 1
+    page.get_by_label("Road closure marker").wait_for()
+    assert page.locator(".pin").count() == 1
+    page.get_by_text("Lane closed by the bridge").click()
+    page.get_by_role("button", name="Back to reports").click()
+    assert search.input_value() == "BRIDGE   closure"
+    search.press("Escape")
+    page.get_by_label("Weather marker").wait_for()
     # The map can replay previous arrivals while the feed stays live.
     page.get_by_label("Look back", exact=True).click()
     slider = page.get_by_label("Map time")

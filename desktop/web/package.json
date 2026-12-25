@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test": "node --test ../tests/areas.mjs ../tests/timeline.mjs"
+    "test": "node --test ../tests/areas.mjs ../tests/timeline.mjs ../tests/search.mjs"
   },
   "keywords": [],
   "author": "",

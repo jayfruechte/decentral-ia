@@ -84,6 +84,8 @@ Expiry starts off. Open **Station details → Report expiry** to set a duration 
 
 **Look back** is the clock button on the map. Scrub or play the last hour, six hours, day or week. A pin appears when the station heard the report and disappears after its expiry. The time range stays fixed while you explore. The amber bar counts later mapped reports, including new arrivals. Distress pins remain visible. Lists, filters, reviews, corrected positions and private drawings reflect current information. Choose **Return to live** to see the latest map. Switching tabs or leaving the window also ends playback. No extra history is stored.
 
+**Search reports** matches every word in any order across the category, message, location text, contact callsign and local review note. For example, `bridge closure` finds a road closure near a bridge. Use Back to return to the same search, or Escape in the search box to clear it. Search stays on the desktop.
+
 Filters in Reports limit what the map and feed show by age, category, or signatures from you and your contacts. Anything left out is under History, and distress messages are always shown. You can also keep only reports within a distance of the middle of the map, and measure with the ruler button. Filter choices last until the station closes. In Chat you can add an intersection or coordinates to a message.
 
 ## Signing and QR contacts
@@ -132,7 +134,7 @@ Hardware acceptance remains open. With firmware 2.7.26 test each transport, lost
 ```sh
 python -m pip install pytest httpx playwright pyinstaller
 python -m pytest -q
-npm --prefix web test  # Geometry and timeline tests with Node 24
+npm --prefix web test  # Geometry, timeline and search tests with Node 24
 python -m playwright install chromium
 # In another terminal run a fresh demo with --browser --port 8168
 python tests/ui.py http://127.0.0.1:8168

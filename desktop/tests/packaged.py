@@ -155,6 +155,11 @@ def group_drill(api, simulator, revoke):
         )
         page = browser.new_page(viewport={"width": 960, "height": 650})
         page.goto(api.removesuffix("api/"))
+        search = page.get_by_role("searchbox", name="Search reports")
+        search.fill("Demo Café")
+        page.locator("button.item").filter(has_text="Café drill 0").wait_for()
+        assert page.locator("button.item").count() == 1
+        search.press("Escape")
         page.locator("button.item").filter(has_text="Café drill 1").click()
         group = page.get_by_role("button", name="Group them", exact=True)
         group.click()
