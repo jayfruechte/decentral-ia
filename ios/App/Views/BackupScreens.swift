@@ -135,7 +135,7 @@ struct RestoreScreen: View {
                         if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
                     } footer: {
                         if !model.isCurrentKey(publicKey), !model.isRevoked(publicKey) {
-                            Text((model.identity == nil ? "" : "The key on this phone now is destroyed. ")
+                            Text((model.identity == nil ? "" : "The key on this phone now is destroyed, and signed reports that haven't gone out are removed. ")
                                  + "If someone else may have this key, make a new one instead. Your contacts aren't in the backup, so confirm them again.")
                         }
                     }

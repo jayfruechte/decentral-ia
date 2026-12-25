@@ -250,6 +250,7 @@ final class AppModel {
         do {
             identity = try Identity.load()
             identityUnreadable = false
+            if let store { try KeySwitch.finish(now: identity?.key.publicKey.rawRepresentation, store: store) }
             if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
         } catch {
             identityUnreadable = true
@@ -297,10 +298,13 @@ final class AppModel {
     func isRevoked(_ publicKey: Data) -> Bool { contacts.contains { $0.publicKey == publicKey && $0.revoked } }
 
     private func switchIdentity(_ make: () throws -> Identity) throws {
-        let old = identity
+        if let identity { KeySwitch.begin(from: identity.key.publicKey.rawRepresentation, callsign: identity.callsign) }
         identity = try make()
-        if let old { try store?.retireMyKey(old.key.publicKey.rawRepresentation, callsign: old.callsign) }
-        if let identity { try store?.rememberMyKey(identity.key.publicKey.rawRepresentation) }
+        if let identity, let store {
+            let key = identity.key.publicKey.rawRepresentation
+            try KeySwitch.finish(now: key, store: store)
+            try store.rememberMyKey(key)
+        }
         try refresh()
     }
 
