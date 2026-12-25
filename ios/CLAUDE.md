@@ -31,6 +31,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - No web requests at all. `OfflineOnly` refuses any the map library tries.
 - If a street corner exists in several towns, use the one near central Des Moines only when there's exactly one there, and say so on the report. Otherwise it goes to review.
 - "Meshtastic" never goes in the app name, icon, repo name or store title.
+- Source counts are keys and radios, each counted once. Never call them people or confirmations.
 - No TAK integration.
 - The desktop app is in `desktop/`. The apps meet at two points: Meshtastic's own protocol, and `../docs/message-format/examples.json`, which both should pass. Keep iPhone and desktop changes in separate pull requests.
 - Before a public release: check GPL-3.0 against App Store terms.

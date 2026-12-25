@@ -52,3 +52,47 @@ enum Grouping {
         return result
     }
 }
+
+/// How many different sources are behind some reports. It counts keys and radios, which isn't quite people:
+/// one person can have several of either.
+struct SourceCount: Equatable {
+    var mine = false
+    /// Contacts whose signatures you recognize.
+    var contacts = 0
+    /// Valid signatures from keys you don't know.
+    var otherSigned = 0
+    /// Radios that sent only unsigned reports.
+    var unsigned = 0
+    /// Keys marked revoked. They add nothing.
+    var revoked = 0
+
+    init(_ reports: [Report]) {
+        var known: Set<Data> = [], other: Set<Data> = [], bad: Set<Data> = [], signedRadios: Set<UInt32> = [], radios: Set<UInt32> = []
+        for report in reports {
+            switch (report.signer, report.signerKey) {
+            case (.contact, let key?): known.insert(key)
+            case (.unknown, let key?): other.insert(key)
+            case (.revoked, let key?): bad.insert(key)
+            case (.me, _): mine = true
+            default:
+                if report.isMine { mine = true } else { radios.insert(report.from) }
+                continue
+            }
+            signedRadios.insert(report.from)
+        }
+        (contacts, otherSigned, revoked) = (known.count, other.count, bad.count)
+        // Someone who signed one report and not another is still one source.
+        unsigned = radios.subtracting(signedRadios).count
+    }
+
+    var total: Int { (mine ? 1 : 0) + contacts + otherSigned + unsigned }
+
+    var label: String {
+        let parts = [mine ? "you" : nil,
+                     contacts > 0 ? "\(contacts) contact\(contacts == 1 ? "" : "s")" : nil,
+                     otherSigned > 0 ? "\(otherSigned) other signed" : nil,
+                     unsigned > 0 ? "\(unsigned) unsigned" : nil].compactMap { $0 }
+        let sources = "\(total) source\(total == 1 ? "" : "s")" + (parts.isEmpty ? "" : ": " + parts.joined(separator: ", "))
+        return revoked > 0 ? sources + ". Not counted: \(revoked) revoked" : sources
+    }
+}

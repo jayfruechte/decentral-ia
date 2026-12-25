@@ -26,6 +26,22 @@ final class GroupingTests: XCTestCase {
         XCTAssertEqual(matches([report(1, "TREE"), report(2, "tree")]), [1: [2], 2: [1]])
     }
 
+    func testSourcesAreCountedOnce() {
+        func from(_ radio: UInt32, _ signer: Signer? = nil, key: UInt8 = 0) -> Report {
+            Report(from: radio, packet: 1, tag: "FIRE", details: "", text: "", observedAt: now, source: .unsigned, placement: .placed(here),
+                   saidHere: false, signerKey: signer == nil ? nil : Data([key]), signer: signer)
+        }
+        var mine = from(9)
+        mine.delivery = .sent
+        XCTAssertEqual(SourceCount([from(1), from(1), from(1)]).label, "1 source: 1 unsigned")
+        XCTAssertEqual(SourceCount([from(1), from(2), mine, from(9, .me, key: 9)]).label, "3 sources: you, 2 unsigned")
+        // One key heard from two radios, and an unsigned report from a radio that also signed one.
+        XCTAssertEqual(SourceCount([from(1, .contact("A"), key: 1), from(2, .contact("A"), key: 1), from(2)]).label, "1 source: 1 contact")
+        XCTAssertEqual(SourceCount([from(1, .contact("A"), key: 1), from(2, .contact("B"), key: 2), from(3, .unknown, key: 3), from(4)]).label,
+                       "4 sources: 2 contacts, 1 other signed, 1 unsigned")
+        XCTAssertEqual(SourceCount([from(1, .revoked("A"), key: 1), from(2)]).label, "1 source: 1 unsigned. Not counted: 1 revoked")
+    }
+
     func testDistressDeclinedAndUnplacedAreLeftOut() {
         XCTAssertEqual(matches([report(1, "SOS"), report(2, "SOS")]), [:])
         XCTAssertEqual(matches([report(1), report(2, at: nil)]), [:])

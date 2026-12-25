@@ -102,11 +102,12 @@ struct ReportDetail: View {
                 ForEach(members) { other in
                     Button { opened = other } label: { ReportRow(report: other) }.buttonStyle(.plain)
                 }
+                Text(SourceCount([report] + members).label).font(.callout)
                 Button("Take this report out of the group", systemImage: "arrow.uturn.backward") { model.ungroup(report) }
             } header: {
                 Text("Same incident")
             } footer: {
-                Text("You grouped these. Each keeps its own pin, review and source, and other phones don't see the group.")
+                Text("You grouped these. Each keeps its own pin, review and source, and other phones don't see the group. Sources are keys and radios: one person can have several.")
             }
         }
         ForEach(model.suggestions[report.id] ?? []) { other in
