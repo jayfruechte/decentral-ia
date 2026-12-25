@@ -45,8 +45,10 @@ DATA=$(xcrun simctl get_app_container "$SIM_ID" com.jayfruechte.decentralia data
 python tests/compare_simulator.py "$DATA/Library/Application Support/reports.sqlite"
 ```
 
+For a signed check, create a disposable test identity in Contacts, send a signed report with explicit coordinates and wait for the text and companion to arrive. Keep at least one third-party example in the same drill. Run the comparison again with `--require-signed`. It requires a simulated outgoing signed report and checks the exact text, location, details, public key and observation time against the iPhone’s stored proof. A queued send or text alone cannot pass. Use a fresh simulator and test workspace to avoid counting earlier runs.
+
 The desktop can also run `python run.py --test-mesh` using its normal launcher. This mode is separate from `--demo`, which has no radio at all. The standalone comparison is for the iPhone preview’s current SQLite schema.
 
 ## Remaining checks
 
-Repeat the reverse direction once the phone can send. Exercise real firmware 2.7.26, Bluetooth reconnect with the phone locked, airtime, packet loss and the 2.8 signature flag separately. Neither a passing simulator drill nor an unsigned report establishes that a person received or verified a message.
+Check the reverse direction separately with a signed report composed on iPhone. Exercise real firmware 2.7.26, Bluetooth reconnect with the phone locked, airtime, packet loss and the 2.8 signature flag separately. Neither a passing simulator drill nor an unsigned report establishes that a person received or verified a message.

@@ -7,10 +7,48 @@ from pathlib import Path
 from urllib.request import urlopen
 
 
+def check_signed(phone, rows):
+    """Match outgoing DIA1 text to an independently verified iPhone proof."""
+    checked = 0
+    for entry in rows:
+        if (
+            entry["origin"] != "You"
+            or entry["source"] != "App-signed"
+            or entry["delivery"] != "Simulated"
+        ):
+            continue
+        matches = phone.execute(
+            """select r.latitude, r.longitude, r.details, s.public_key, s.observed_at
+               from messages m join reports r using(from_node,packet)
+               join signatures s using(from_node,packet) where m.text=?""",
+            (entry["body"],),
+        ).fetchall()
+        expected = (
+            entry["lat"],
+            entry["lon"],
+            entry["detail"],
+            bytes.fromhex(entry["signer"]),
+            entry["observed"],
+        )
+        if expected not in matches:
+            raise SystemExit(
+                f"Missing or different signed report on iPhone: desktop entry {entry['id']}"
+            )
+        checked += 1
+    if not checked:
+        raise SystemExit("Send a signed desktop report and wait for both packets")
+    print(f"iPhone simulator verified {checked} desktop signature(s)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path, help="Simulator reports.sqlite")
     parser.add_argument("--port", type=int, default=8172)
+    parser.add_argument(
+        "--require-signed",
+        action="store_true",
+        help="Also require a signed desktop send and compare its proof",
+    )
     args = parser.parse_args()
     state = json.loads(
         urlopen(f"http://127.0.0.1:{args.port}/api/state", timeout=3).read()
@@ -19,6 +57,8 @@ def main():
         raise SystemExit("Start the desktop with --test-mesh and connect the simulator")
     rows = state["entries"]
     phone = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
+    if args.require_signed:
+        check_signed(phone, rows)
     checked = 0
     for entry in rows:
         if entry["origin"] != "Mesh":
