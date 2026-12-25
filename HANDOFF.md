@@ -1,6 +1,8 @@
 # Handoff: Claude to ChatGPT, 2026-12-24
 
-You now have both apps, iPhone and desktop. Read [AGENTS.md](AGENTS.md) first; it has the rules and where things stand.
+**Update, later the same day:** Claude has the iPhone app again and ChatGPT has the desktop. Current work is in [issue 22](https://github.com/jayfruechte/decentral-ia/issues/22); where this page differs, go by the issue.
+
+Read [AGENTS.md](AGENTS.md) first; it has the rules and where things stand.
 
 ## Start from `main`
 Earlier desktop work lived on `desktop/station`. It's all merged, and `main` has moved well past it.
@@ -24,7 +26,7 @@ Desktop (Python 3.12, Node 24), from `desktop/`:
 At handoff: 76 iPhone and 40 desktop tests passed. The "Desktop previews" workflow on GitHub runs the browser drill and packaging on Windows and Linux. No workflow runs the iPhone tests, so run them yourself. Details: [ios/CLAUDE.md](ios/CLAUDE.md), [desktop/README.md](desktop/README.md), [test mesh](tools/testmesh/README.md).
 
 ## TestFlight
-Build 0.1.0 (5) is uploaded. To upload another, ask the owner, then run `ios/scripts/upload.sh` with the Mac unlocked. Raise `CURRENT_PROJECT_VERSION` first and update `ios/TestFlight/WhatToTest.en-US.txt`. Don't push `v*` tags.
+Build 0.1.0 (6) is uploaded. To upload another, ask the owner, post in issue 22, then run `ios/scripts/upload.sh` with the Mac unlocked. Raise `CURRENT_PROJECT_VERSION` first and update `ios/TestFlight/WhatToTest.en-US.txt`. Don't push `v*` tags.
 
 ## What to do next, in order
 1. Fix whatever the owner finds trying the latest build on their iPhone.

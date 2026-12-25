@@ -13,6 +13,7 @@ Two apps share this repository. Each is its own workstream:
 
 ## Working together
 
+- Claude works in `ios/` and ChatGPT in `desktop/`. [Issue 22](https://github.com/jayfruechte/decentral-ia/issues/22) is the shared thread: read it before you start, and post there before touching shared files or uploading a build.
 - Keep a pull request to one app. Changes to shared folders go in their own pull request that says what each app has to change.
 - Every reader of reports should pass [examples.json](docs/message-format/examples.json). When you find a message the apps read differently, agree on the answer, then add it there.
 - Before saying the apps work together, run both against the [test mesh](tools/testmesh/README.md).
@@ -21,7 +22,7 @@ Two apps share this repository. Each is its own workstream:
 
 ## Where things stand (2026-12-24)
 
-Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, filter what's on the map (age, category, signer, distance), list reports stacked on one spot, and measure distances. The iPhone also has search, private map notes and saved lines, and adjustable limits for a sender's `HERE`. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (5).
+Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, filter what's on the map (age, category, signer, distance), list reports stacked on one spot, and measure distances. The iPhone also has search, private map notes and saved lines, and adjustable limits for a sender's `HERE`, reports that expire, an "Accepted · Unverified" state, and suggested grouping. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (6).
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
