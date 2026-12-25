@@ -53,8 +53,13 @@ final class Inbox {
         // One transaction, so a crash can't save the message but lose its report.
         try store.transaction {
             guard try store.save(from: packet.from, packet: packet.id, channel: channel.title, text: text,
-                                 at: heardAt, radioSigned: packet.radioSigned),
-                  let parsed = parser.parse(text) else { return }
+                                 at: heardAt, radioSigned: packet.radioSigned) else { return }
+            if try store.addFollowUp(ReportKey(from: packet.from, packet: packet.id), text) {
+                try store.matchProofs(from: packet.from, channel: channel.title)
+                changed = true
+                return
+            }
+            guard let parsed = parser.parse(text) else { return }
             let (place, note) = placement(for: parsed.location, from: packet.from, at: heardAt)
             try store.add(Report(from: packet.from, packet: packet.id, tag: parsed.tag, details: parsed.details, text: text,
                                  observedAt: heardAt, source: packet.radioSigned ? .radioSigned : .unsigned,
@@ -67,12 +72,17 @@ final class Inbox {
         return changed
     }
 
-    /// Saves a report this phone sent, so it shows here like any other.
+    /// Saves a report or follow-up this phone sent, so it shows here like any other.
     func keep(_ item: Outgoing, from node: UInt32) throws {
-        guard let parsed = parser.parse(item.text) else { return }
+        let parsed = parser.parse(item.text)
+        guard parsed != nil || item.kind == .followUp else { return }
         try store.transaction {
             guard try store.save(from: node, packet: item.packet, channel: item.channel, text: item.text,
                                  at: item.createdAt, radioSigned: false) else { return }
+            guard let parsed else {
+                try store.addFollowUp(ReportKey(from: node, packet: item.packet), item.text)
+                return
+            }
             let (place, note) = placement(for: parsed.location, from: node, at: item.createdAt)
             try store.add(Report(from: node, packet: item.packet, tag: parsed.tag, details: parsed.details, text: item.text,
                                  observedAt: item.createdAt, source: .unsigned, placement: place,

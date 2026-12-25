@@ -279,7 +279,7 @@ struct ReportsScreen: View {
     /// Ours that aren't on the list below yet, or need something from the person.
     private var unsent: [Outgoing] {
         model.outgoing.filter { item in
-            guard item.kind == .report, item.state != .dismissed else { return false }
+            guard item.kind == .report || item.kind == .followUp, item.state != .dismissed else { return false }
             return item.state != .sent || model.signature(of: item).map { $0.state != .sent } == true
         }
     }
@@ -508,6 +508,11 @@ struct ReportRow: View {
                     Label("Signed \(signed.formatted(date: .abbreviated, time: .shortened)), well before it was heard",
                           systemImage: "clock.arrow.circlepath")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                if let latest = report.followUps.last {
+                    Label("\(latest.followUp.word == .ended ? "Reported over" : "Update"): \(latest.followUp.details)",
+                          systemImage: latest.followUp.word == .ended ? "flag.checkered" : "arrow.turn.down.right")
+                        .font(.caption)
                 }
                 if let status = report.rowStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)

@@ -71,6 +71,8 @@ targets:
         buildPhase: resources
       - path: ../docs/message-format/identity-backup-vector.json
         buildPhase: resources
+      - path: ../docs/message-format/follow-up-vectors.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jayfruechte.decentralia.tests

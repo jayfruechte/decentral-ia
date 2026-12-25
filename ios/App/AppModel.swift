@@ -266,6 +266,22 @@ final class AppModel {
         pump()
     }
 
+    /// Adds news to a report, on the channel it came from. Throws like `sendReport`.
+    func sendFollowUp(_ followUp: FollowUp, on report: Report, sign: Bool, publicConfirmed: Bool = false) throws {
+        guard let channel = channels.first(where: { $0.title == report.channel }), let outbox else { throw NoChannel() }
+        let limit = sign ? Compose.maxBytes - DIA1.suffixBytes : Compose.maxBytes
+        let text = try Compose.checkedFollowUp(followUp, limit: limit)
+        if sign, let identity {
+            try outbox.add(try DIA1.sign(text, key: identity.key), as: .followUp, channel: channel, publicConfirmed: publicConfirmed)
+        } else {
+            try outbox.add(.followUp, text, channel: channel, publicConfirmed: publicConfirmed)
+        }
+        try refresh()
+        pump()
+    }
+
+    func hasChannel(of report: Report) -> Bool { channels.contains { $0.title == report.channel } }
+
     // MARK: Identity and contacts
 
     private func loadIdentity() {
@@ -284,7 +300,7 @@ final class AppModel {
     /// The signature queued to follow a report.
     func signature(of item: Outgoing) -> Outgoing? { outgoing.first { $0.parent == item.id } }
     func signature(of report: Report) -> Outgoing? {
-        outgoing.first { $0.kind == .report && $0.packet == report.packet && $0.from == report.from }.flatMap(signature(of:))
+        outgoing.first { ($0.kind == .report || $0.kind == .followUp) && $0.packet == report.packet && $0.from == report.from }.flatMap(signature(of:))
     }
 
     /// Leaves a sent report unsigned.
@@ -440,7 +456,7 @@ final class AppModel {
     private func keep(_ item: Outgoing) throws {
         guard let from = item.from else { return }
         if item.kind == .companion { try inbox?.keepSignature(item, from: from) }
-        guard item.kind == .report, item.state == .sent || item.state == .uncertain else { return }
+        guard item.kind == .report || item.kind == .followUp, item.state == .sent || item.state == .uncertain else { return }
         try inbox?.keep(item, from: from)
     }
 
@@ -503,7 +519,10 @@ final class AppModel {
         contacts = try store.contacts()
         notes = try store.notes()
         lines = try store.lines()
-        chat = try channel.map { try store.chat(channel: $0.title) } ?? []
+        let attached = Set(reports.flatMap(\.followUps).flatMap { [$0.key] + $0.repeats })
+        chat = try channel.map { try store.chat(channel: $0.title) }?.filter {
+            !attached.contains(ReportKey(from: $0.from, packet: $0.packet))
+        } ?? []
         if let id = selected?.id { selected = reports.first { $0.id == id } }
     }
 
