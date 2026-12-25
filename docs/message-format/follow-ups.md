@@ -16,7 +16,7 @@ It never starts with `#`, so software that doesn't know follow-ups shows it as c
 | Part | Value |
 |---|---|
 | Word | `Update` or `Ended`, written exactly so. `Ended` means the sender says it's over. |
-| Tag | The report's own tag without `#`. Only for people reading in other clients. Receivers use the original report's tag. |
+| Tag | The report's own tag without `#`: one or more letters, digits, `_` or `-`, in any script. Only for people reading in other clients. If it differs from the report's tag, the report's tag is right. |
 | Reference | Which report. One of the two forms below. |
 | Details | At least one character after trimming. |
 
@@ -35,8 +35,11 @@ Sign it like a report, with [DIA1](DIA1.md): add ` [D1:…]` and send the same 1
 
 ## What a receiver does
 
-- Look for the report on the same channel. A report ID matches a report with a valid signature for that ID. If there's none, it matches a report whose text ends with that ID, but only when exactly one does.
-- No match yet: keep the message, show it as chat, and attach it if the report arrives later. More than one match: leave it in chat.
+- Look for the report on the same channel.
+  - **Report ID:** compare it with the first 16 of the 32 digits. Prefer a report with a valid signature for that ID. If there's none, use a report whose text ends with that ID.
+  - **Transmission:** compare the sending radio and packet number. When you show several transmissions of one signed report as a single report, remember them all. A follow-up may name any of them.
+- Attach only when there's exactly one match. With none or several, show it as chat.
+- Work this out again whenever a report or signature arrives. A follow-up can attach late, move to the report that turns out to be signed, or go back to chat if a second match appears.
 - Never attach to `#SOS` or to another follow-up. Software doesn't offer to send either.
 - Say who it's from: the same key as the report, a different signer, or unsigned. The same radio number proves nothing.
 - Count one signed follow-up once, however often it's sent.
