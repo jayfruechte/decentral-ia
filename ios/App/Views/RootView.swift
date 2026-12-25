@@ -152,7 +152,7 @@ struct MeasureBar: View {
     }
 
     @ViewBuilder private func drawing(_ points: [Coordinate]) -> some View {
-        Button("Undo") { model.measuring?.removeLast() }.disabled(points.isEmpty).fixedSize()
+        Button("Undo") { _ = model.measuring?.popLast() }.disabled(points.isEmpty).fixedSize()
         Button("Close shape") { if let first = points.first { model.measuring?.append(first) } }
             .disabled(points.count < 3 || MapLine.isArea(points)).fixedSize()
     }
