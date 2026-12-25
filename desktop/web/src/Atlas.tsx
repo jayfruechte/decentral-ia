@@ -21,6 +21,12 @@ import { milesBetween } from "./filters";
 import { type Entry, types, category } from "./model";
 
 const center: [number, number] = [-93.626, 41.592];
+// Leave room for map controls above the northwest demo pins.
+function homeZoom(container: HTMLElement) {
+  return container.clientWidth < 720 || container.clientHeight < 650
+    ? 12.05
+    : 12.55;
+}
 const filter = (k: string) => ["==", ["get", "k"], k];
 const width = (size: number) => [
   "interpolate",
@@ -186,7 +192,7 @@ export function Atlas({
         container: ref.current!,
         style,
         center,
-        zoom: 12.55,
+        zoom: homeZoom(ref.current!),
         minZoom: 10,
         maxZoom: 17,
         attributionControl: false,
@@ -396,7 +402,9 @@ export function Atlas({
         </button>
         <button
           aria-label="Reset map"
-          onClick={() => map?.easeTo({ center, zoom: 12.55 })}
+          onClick={() =>
+            map?.easeTo({ center, zoom: homeZoom(map.getContainer()) })
+          }
         >
           <LocateFixed />
         </button>

@@ -21,6 +21,28 @@ with sync_playwright() as p:
     page.locator(".pin").first.wait_for()
     page.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-ui.png")
     assert not page.locator(".maperror").count()
+    # Compact windows must keep the weather pin clickable and station text above the ruler.
+    for width, height in [(960, 650), (1000, 700)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.reload()
+        page.locator('canvas[data-ready="true"]').wait_for()
+        page.get_by_label("Weather marker").click(trial=True, timeout=4000)
+        page.get_by_label("Measure", exact=True).click()
+        page.mouse.click(630, 330)
+        page.mouse.click(750, 410)
+        if width == 1000:
+            page.mouse.click(800, 360)
+        page.get_by_title("Station details").click()
+        page.locator(".heading h2").filter(has_text="Incident feed").wait_for()
+        warning = page.locator(".dialog p").filter(has_text="cannot summon help")
+        warning.scroll_into_view_if_needed()
+        assert warning.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.left+10, r.bottom-8));
+        }""")
+    page.set_viewport_size({"width": 1260, "height": 800})
+    page.reload()
+    page.locator('canvas[data-ready="true"]').wait_for()
     # The map can replay previous arrivals while the feed stays live.
     page.get_by_label("Look back", exact=True).click()
     slider = page.get_by_label("Map time")
@@ -88,6 +110,9 @@ with sync_playwright() as p:
     water.locator("input").uncheck()
     hidden = page.locator("button.item").filter(has_text="Water main repair")
     hidden.wait_for(state="detached")
+    page.get_by_label("Look back", exact=True).click()
+    page.locator(".timeline").get_by_text("1 filtered out").wait_for()
+    page.get_by_text("Return to live").click()
     page.get_by_role("button", name="History (1)").click()
     hidden.wait_for()
     page.get_by_role("button", name="Show everything").click()

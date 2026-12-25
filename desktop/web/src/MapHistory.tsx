@@ -5,9 +5,10 @@ import { atMoment, spans, startTimeline } from "./timeline";
 
 type Props = Omit<ComponentProps<typeof Atlas>, "lookBack" | "past"> & {
   tab: string;
+  hiddenCount: number;
 };
 
-export function MapHistory({ tab, rows, ...props }: Props) {
+export function MapHistory({ tab, rows, hiddenCount, ...props }: Props) {
   const [time, setTime] = useState<ReturnType<typeof startTimeline>>();
   const [playing, play] = useState(false);
   function live() {
@@ -116,8 +117,9 @@ export function MapHistory({ tab, rows, ...props }: Props) {
             </select>
           </div>
           <div>
-            {view.pins.length} mapped · {view.later} later · Lists, reviews and
-            locations stay current
+            {view.pins.length} mapped · {view.later} later ·{" "}
+            {hiddenCount > 0 && <b>{hiddenCount} filtered out · </b>}Lists,
+            reviews and locations stay current
           </div>
         </div>
       )}
