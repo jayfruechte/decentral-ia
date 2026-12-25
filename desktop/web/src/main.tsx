@@ -55,6 +55,7 @@ function App() {
     [busy, hold] = useState(false),
     [placing, mark] = useState(false),
     [transmit, send] = useState(false);
+  const station = useRef<HTMLDialogElement>(null);
   const selectedId = useRef(id);
   selectedId.current = id;
   const sequence = useRef(0);
@@ -535,7 +536,6 @@ function App() {
                   {
                     {
                       Reports: "Incident feed",
-                      Station: "Incident feed",
                       Review: "Location review",
                       Chat: "Channel chat",
                       Archive: "Declined reports",
@@ -715,7 +715,16 @@ function App() {
                 : data.radio
                   ? "Private radio · channel " + data.channel
                   : "Local workspace · no radio"}
-            <button title="Station details" onClick={() => change("Station")}>
+            <button
+              title="Station details"
+              aria-label="Station details"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                station.current?.showModal();
+                station.current?.scrollTo(0, 0);
+              }}
+            >
               <ArrowUpRight size={16} />
             </button>
           </footer>
@@ -733,69 +742,75 @@ function App() {
           placing={placing || compose}
           center={middle}
         />
-        {tab === "Station" && (
-          <div className="dialog">
-            <button onClick={() => change("Reports")}>
-              <X size={18} />
-              Close
+        <dialog
+          ref={station}
+          className="dialog"
+          aria-labelledby="station-title"
+        >
+          <div className="stationHeading">
+            <h2 id="station-title">Station details</h2>
+            <button
+              className="outline"
+              onClick={() => station.current?.close()}
+            >
+              <X size={16} /> Close
             </button>
-            <h2>Station details</h2>
-            <ExpirySettings
-              policy={data.lifetimes ?? {}}
-              save={(payload) => request("expiry", payload, () => {})}
-            />
-            <strong>New HERE reports</strong>
-            {[
-              [30, 60, 120, 300],
-              [50, 100, 250, 500],
-            ].map((options, i) => (
-              <label className="row" key={i}>
-                {i ? "Accuracy within" : "Position age up to"}
-                <select
-                  disabled={busy || !data.limits}
-                  value={data.limits?.[i]}
-                  onChange={(e) => {
-                    const [seconds, meters] = data.limits!;
-                    const v = Number(e.target.value);
-                    void request(
-                      "limits",
-                      { seconds: i ? seconds : v, meters: i ? v : meters },
-                      () => {},
-                    );
-                  }}
-                >
-                  {options.map((v) => (
-                    <option key={v} value={v}>
-                      {v} {i ? "m" : "seconds"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {error && <p role="alert">{error}</p>}
-            <p>
-              {data.status} · {reports.length} active reports
-            </p>
-            <p>
-              Offline street map · Des Moines metro
-              <br />
-              OpenStreetMap data, 23 Dec 2026 · ODbL
-            </p>
-            <p>
-              {data.phone && (
-                <>
-                  iPhone Radio → Wi-Fi → {data.phone}. Choose Test Mesh. Keep
-                  the app open. Anyone on this network can read or inject drill
-                  messages. Close this station to stop.
-                  <br />
-                </>
-              )}
-              Start with --radio usb:PORT, ble:ADDRESS or tcp:HOST and --channel
-              INDEX to use a configured private channel. Unlock Contacts to sign
-              new reports. Chat stays unsigned. This build cannot summon help.
-            </p>
           </div>
-        )}
+          <ExpirySettings
+            policy={data.lifetimes ?? {}}
+            save={(payload) => request("expiry", payload, () => {})}
+          />
+          <strong>New HERE reports</strong>
+          {[
+            [30, 60, 120, 300],
+            [50, 100, 250, 500],
+          ].map((options, i) => (
+            <label className="row" key={i}>
+              {i ? "Accuracy within" : "Position age up to"}
+              <select
+                disabled={busy || !data.limits}
+                value={data.limits?.[i]}
+                onChange={(e) => {
+                  const [seconds, meters] = data.limits!;
+                  const v = Number(e.target.value);
+                  void request(
+                    "limits",
+                    { seconds: i ? seconds : v, meters: i ? v : meters },
+                    () => {},
+                  );
+                }}
+              >
+                {options.map((v) => (
+                  <option key={v} value={v}>
+                    {v} {i ? "m" : "seconds"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {error && <p role="alert">{error}</p>}
+          <p>
+            {data.status} · {reports.length} active reports
+          </p>
+          <p>
+            Offline street map · Des Moines metro
+            <br />
+            OpenStreetMap data, 23 Dec 2026 · ODbL
+          </p>
+          <p>
+            {data.phone && (
+              <>
+                iPhone Radio → Wi-Fi → {data.phone}. Choose Test Mesh. Keep the
+                app open. Anyone on this network can read or inject drill
+                messages. Close this station to stop.
+                <br />
+              </>
+            )}
+            Start with --radio usb:PORT, ble:ADDRESS or tcp:HOST and --channel
+            INDEX to use a configured private channel. Unlock Contacts to sign
+            new reports. Chat stays unsigned. This build cannot summon help.
+          </p>
+        </dialog>
       </section>
     </>
   );
