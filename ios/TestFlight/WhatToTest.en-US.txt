@@ -1,4 +1,4 @@
-Build 6 of Decentral IA lets reports leave the map after a time you choose, lets you accept a report without verifying it, and suggests reports that may be the same incident. Steps 14 to 17 are new. No radio needed for this test.
+Build 7 of Decentral IA can replay the map from an earlier time, draw areas, and back up your identity. Steps 18 to 22 are new. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -17,5 +17,10 @@ Build 6 of Decentral IA lets reports leave the map after a time you choose, lets
 15. Open a report, Time on the map, Change: take it off the map now, then bring it back with "Use the usual time".
 16. Open a report from someone else and tap "Accept without verifying". It should say "Accepted · Unverified", with no green check mark.
 17. Send two reports of the same category from nearby places, a few minutes apart. Open one: group them, then take one out. Try "Not the same" on another pair.
+18. Clock button on the map: tap Play and watch earlier reports appear, then drag the slider. A distress message stays on the map throughout.
+19. Ruler button: tap around a few pins, then Close shape. Check the size and the number of reports inside, save it, and delete it from Reports.
+20. Open a grouped report: it says how many sources are behind it. Two reports from one radio count as one.
+21. Signing and contacts: back up your identity to Files with a test passphrase, then try restoring it with the wrong one.
+22. Stop the test mesh, send a signed report, then replace your key. The waiting report should be removed. Your old backup should now be refused.
 
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.

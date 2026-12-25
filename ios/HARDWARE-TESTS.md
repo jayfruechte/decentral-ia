@@ -12,6 +12,9 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 - [ ] Set hop limit to something other than 3 and confirm sent packets use it.
 - [ ] Scan another phone's contact code with the camera.
 - [ ] GPS outdoors and indoors, and with Precise Location off.
+- [ ] Back up your identity to Files, and open it with the desktop app. Then back up on the desktop and open that on the iPhone. Use a throwaway identity.
+- [ ] After an iPhone restart, before the first unlock and after it: the identity is still there.
+- [ ] Queue a signed report with the radio off, replace your key, then turn the radio on. The report must not go out.
 
 ## Two or more radios
 - [ ] A report typed in the standard client appears on the map; `#FIRE 6th & University` pins with its note.
@@ -20,6 +23,8 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 - [ ] Airtime for one report and its signature on Long Fast. Do the 10-second and six-a-minute limits hold up?
 - [ ] Lose the signature on purpose: the report stays readable and Unsigned.
 - [ ] Desktop app on a second radio: signed reports both ways.
+- [ ] Desktop app with a busy or slow radio: an answer after eight seconds still settles the report, and a full queue shows "Radio busy" and later clears.
+- [ ] A long text with emoji from the standard client, near the size limit: it arrives whole, or shows a damaged character at the end. It must not vanish.
 - [ ] Remove a member: change the channel key on the retained radios and confirm the old one reads nothing.
 - [ ] Firmware 2.8 alpha, separately: the radio-signed label, and node number changes.
 
