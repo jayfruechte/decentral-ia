@@ -1,4 +1,4 @@
-Build 5 of Decentral IA adds measuring on the map and private lines, on top of builds 3 and 4. No radio needed for this test.
+Build 6 of Decentral IA lets reports leave the map after a time you choose, lets you accept a report without verifying it, and suggests reports that may be the same incident. Steps 14 to 17 are new. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -13,5 +13,9 @@ Build 5 of Decentral IA adds measuring on the map and private lines, on top of b
 11. Filters: keep only reports within 1 mile, then measure from a different part of the map.
 12. Ruler button on the map: tap a few places, undo one, save the line with a name. Delete it from Reports.
 13. Send two reports quickly: the second should say it is waiting its turn.
+14. Filters, Keep on the map for: set all reports to leave after 1 hour. An hour after one arrived, check it left the map and is under History in Reports.
+15. Open a report, Time on the map, Change: take it off the map now, then bring it back with "Use the usual time".
+16. Open a report from someone else and tap "Accept without verifying". It should say "Accepted · Unverified", with no green check mark.
+17. Send two reports of the same category from nearby places, a few minutes apart. Open one: group them, then take one out. Try "Not the same" on another pair.
 
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.
