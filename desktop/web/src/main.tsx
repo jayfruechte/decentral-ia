@@ -1,4 +1,5 @@
 import { ReportFiles } from "./ReportFiles";
+import { BitcoinRelay } from "./BitcoinRelay";
 import { metro } from "./Regions";
 import { FollowUps } from "./FollowUps";
 import {
@@ -283,6 +284,13 @@ function App() {
       return true;
     return (filter === "All" || filter === r.status) && matches(r);
   });
+  const channelName = data.demo
+    ? "demo"
+    : data.testMesh
+      ? "Test Mesh"
+      : data.radio
+        ? "channel " + data.channel
+        : "local workspace";
   return (
     <>
       <header>
@@ -296,18 +304,12 @@ function App() {
           <strong className="drill">TEST MESH · UNENCRYPTED</strong>
         )}
         {data.demo && <strong className="drill">DRILL · SIMULATED</strong>}
-        <ReportFiles
-          channel={
-            data.demo
-              ? "demo"
-              : data.testMesh
-                ? "Test Mesh"
-                : data.radio
-                  ? "channel " + data.channel
-                  : "local workspace"
-          }
-          refresh={refresh}
+        <BitcoinRelay
+          counts={data.bitcoin}
+          channel={channelName}
+          radio={data.radio}
         />
+        <ReportFiles channel={channelName} refresh={refresh} />
         <Contacts temporary={data.demo || data.testMesh} onChange={sign} />
         <span className="connection">
           <Radio size={17} />

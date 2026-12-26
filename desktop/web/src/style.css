@@ -1100,3 +1100,24 @@ main:has(.privatePanel, .measure, .timeline, .legend) .mapKey {
     padding-inline: 12px;
   }
 }
+.transfer textarea {
+  width: 100%;
+  margin-top: 8px;
+  font-family: monospace;
+  font-size: 12px;
+}
+.transfer h3 {
+  margin: 18px 0 8px;
+}
+.transfer summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.transfer details .row {
+  margin-block: 6px;
+}
+.txid {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}

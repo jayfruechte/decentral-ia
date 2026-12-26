@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -377,6 +378,28 @@ with sync_playwright() as p:
         places.get_by_text("Import into ", exact=False).last.click()
         places.get_by_text("Imported ·", exact=False).wait_for()
     assert places.request.get(state_url).json()["entries"] == initial
+    places.keyboard.press("Escape")
+    # A demo can read a transaction, but has no radio to send it.
+    vectors = Path(__file__).resolve().parents[2] / "docs/message-format"
+    example = json.loads(
+        (vectors / "bitcoin-relay-vectors.json").read_text(encoding="utf8")
+    )["transactions"][0]
+    places.get_by_role("button", name="Bitcoin transactions", exact=True).click()
+    relay = places.get_by_role("dialog", name="Bitcoin transactions")
+    raw = relay.get_by_label("Signed transaction, as hex")
+    raw.fill("70736274ff0100")
+    relay.get_by_text("Check it").click()
+    relay.get_by_role("alert").filter(has_text="unfinished transaction").wait_for()
+    raw.fill(example["raw"])
+    relay.get_by_text("Check it").click()
+    relay.get_by_text(example["txid"]).wait_for()
+    relay.get_by_text(example["outputs"][0]["address"]).wait_for()
+    assert relay.get_by_role("button", name="Send by radio").is_disabled()
+    assert relay.evaluate("el => el.scrollWidth <= el.clientWidth")
+    places.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-bitcoin.png")
+    assert not places.request.get(state_url.replace("state", "bitcoin")).json()[
+        "relays"
+    ]
     places.close()
     print("UI drill passed")
     browser.close()
