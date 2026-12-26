@@ -16,11 +16,25 @@ struct RootView: View {
                 .badge(model.reviewCount)
             ChatScreen()
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(Tab.chat)
-            RadioScreen()
+            RadioScreen(showMap: { tab = .map })
                 .tabItem { Label("Radio", systemImage: "antenna.radiowaves.left.and.right") }.tag(Tab.radio)
         }
         // Someone AirDropped a reports file, or it was opened from Files.
         .onOpenURL { url in openProblem = model.open(url) }
+        .alert("Map added", isPresented: Binding(get: { model.addedMap != nil }, set: { if !$0 { model.addedMap = nil } }), presenting: model.addedMap) { map in
+            Button("Show it") {
+                model.mapFocus = MapFocus(place: map.middle, zoom: 11.5)
+                tab = .map
+            }
+            Button("OK", role: .cancel) {}
+        } message: { map in
+            Text("\(map.name) is on your map. Home is still \(model.homeName). You can change it under Radio > Maps.")
+        }
+        // Opened from outside the Maps screen, a problem would otherwise go unseen.
+        .alert("That map couldn't be added", isPresented: Binding(get: { model.mapProblem != nil }, set: { if !$0 { model.mapProblem = nil } })) {
+        } message: {
+            Text(model.mapProblem ?? "")
+        }
         .sheet(item: $model.openedReports) { ImportScreen(opened: $0) }
         .alert("That file couldn't be opened", isPresented: Binding(get: { openProblem != nil }, set: { if !$0 { openProblem = nil } })) {
         } message: {
@@ -63,7 +77,7 @@ struct MapScreen: View {
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
                    lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
-                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus)
+                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus, maps: model.maps)
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
                 Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
@@ -558,6 +572,7 @@ extension Report {
 }
 
 struct RadioScreen: View {
+    var showMap: () -> Void
     @Environment(AppModel.self) private var model
     @State private var searching = false
     @State private var searchingWiFi = false
@@ -599,6 +614,7 @@ struct RadioScreen: View {
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
                     NavigationLink("Bitcoin transactions") { BitcoinScreen() }
+                    NavigationLink("Maps") { MapsScreen(show: showMap) }
                 }
                 Section("About") {
                     Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")

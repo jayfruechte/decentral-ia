@@ -1,19 +1,29 @@
 #!/usr/bin/env python3
 """Builds the offline map package from the data fetch.sh downloaded. Standard library only.
 
-Writes to ios/App/Resources/Map:
+build.py            the Des Moines map in the app
+build.py REGION     tools/map/out/REGION.diamap, for any region in regions.json
+
+The first writes to ios/App/Resources/Map:
   desmoines.mbtiles  vector tiles
   streets.json       street names and where they cross
   useful.json        hospitals, fire stations, libraries, pharmacies and drinking water
   package.json       what the package covers and when the data was current
 """
-import glob, gzip, json, math, os, sqlite3, struct, sys, time
+import glob, gzip, json, math, os, sqlite3, struct, sys, time, zlib
 from collections import defaultdict
 from multiprocessing import Pool
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "ios", "App", "Resources", "Map")
-BOUNDS = (-93.95, 41.34, -93.35, 41.80)  # west, south, east, north
+REGION = sys.argv[1] if len(sys.argv) > 1 else "desmoines"
+BUNDLED = REGION == "desmoines"
+with open(os.path.join(HERE, "regions.json")) as regions:
+    region = json.load(regions).get(REGION) or sys.exit(f"Add {REGION} to regions.json first")
+NAME, BOUNDS, CENTER = region["name"], region["bounds"], region["center"]  # west, south, east, north
+DATA = os.path.join(HERE, "build", "" if BUNDLED else REGION)
+if not BUNDLED:
+    OUT = os.path.join(HERE, "out")
 MINZOOM, MAXZOOM, EXTENT, BUFFER = 8, 14, 4096, 80
 
 ROAD = {"motorway": ("highway", 0), "trunk": ("highway", 0), "primary": ("major", 0), "secondary": ("major", 10),
@@ -31,7 +41,7 @@ def project(lon, lat):
 
 def load(pattern):
     seen, stamp = {}, None
-    files = sorted(glob.glob(os.path.join(HERE, "build", pattern)))
+    files = sorted(glob.glob(os.path.join(DATA, pattern)))
     if not files:
         sys.exit(f"No {pattern}; run fetch.sh first")
     for path in files:
@@ -384,7 +394,7 @@ def main():
                         tiles[(z, x, y)].append((name, kind, parts, props))
 
     os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, "desmoines.mbtiles")
+    path = os.path.join(OUT, "desmoines.mbtiles" if BUNDLED else REGION + ".diamap")
     if os.path.exists(path):
         os.remove(path)
     with Pool(max(1, (os.cpu_count() or 2) // 2)) as pool:
@@ -396,25 +406,31 @@ def main():
     db.executemany("INSERT INTO tiles VALUES(?,?,?,?)", sorted((z, x, 2 ** z - 1 - y, d) for z, x, y, d in made))
     layers = sorted({f[1] for f in features})
     db.executemany("INSERT INTO metadata VALUES(?,?)", {
-        "name": "Des Moines area", "format": "pbf", "type": "baselayer", "version": "1",
+        "name": NAME, "format": "pbf", "type": "baselayer", "version": "1",
         "minzoom": str(MINZOOM), "maxzoom": str(MAXZOOM), "bounds": ",".join(map(str, BOUNDS)),
-        "center": "-93.625,41.59,12", "attribution": "© OpenStreetMap contributors",
+        "center": f"{CENTER[0]},{CENTER[1]},12", "attribution": "© OpenStreetMap contributors",
         "json": json.dumps({"vector_layers": [{"id": n, "fields": {"class": "String", "name": "String", "ref": "String"},
                                                "minzoom": MINZOOM, "maxzoom": MAXZOOM} for n in layers]}),
     }.items())
+    index = street_index(roads)
+    elements, checked = load("useful.json")
+    extras = {"streets.json": index, "useful.json": {"dataDate": checked, "places": useful(elements)}}
+    texts = {name: json.dumps(data, ensure_ascii=False, separators=(",", ":")) for name, data in extras.items()}
+    if not BUNDLED:
+        db.execute("CREATE TABLE files(name TEXT PRIMARY KEY, data BLOB)")
+        db.executemany("INSERT INTO files VALUES(?,?)", [(n, zlib.compress(t.encode(), 9)) for n, t in texts.items()])
+        db.executemany("INSERT INTO metadata VALUES(?,?)", [("dia_version", "1"), ("dia_id", REGION), ("dia_date", stamp)])
     db.commit()
     db.execute("VACUUM")
     db.close()
 
-    index = street_index(roads)
-    with open(os.path.join(OUT, "streets.json"), "w") as f:
-        json.dump(index, f, ensure_ascii=False, separators=(",", ":"))
-    elements, checked = load("useful.json")
-    with open(os.path.join(OUT, "useful.json"), "w") as f:
-        json.dump({"dataDate": checked, "places": useful(elements)}, f, ensure_ascii=False, separators=(",", ":"))
-    with open(os.path.join(OUT, "package.json"), "w") as f:
-        json.dump({"name": "Des Moines area", "bounds": BOUNDS, "dataDate": stamp, "minZoom": MINZOOM, "maxZoom": MAXZOOM,
-                   "attribution": "© OpenStreetMap contributors", "license": "ODbL-1.0"}, f, ensure_ascii=False, indent=2)
+    if BUNDLED:
+        for name, text in texts.items():
+            with open(os.path.join(OUT, name), "w") as f:
+                f.write(text)
+        with open(os.path.join(OUT, "package.json"), "w") as f:
+            json.dump({"name": NAME, "bounds": BOUNDS, "dataDate": stamp, "minZoom": MINZOOM, "maxZoom": MAXZOOM,
+                       "attribution": "© OpenStreetMap contributors", "license": "ODbL-1.0"}, f, ensure_ascii=False, indent=2)
     print(f"{len(made)} tiles, {os.path.getsize(path) / 1e6:.1f} MB; {len(index['streets'])} streets, "
           f"{len(index['crossings'])} crossings; {time.time() - started:.0f} s")
 

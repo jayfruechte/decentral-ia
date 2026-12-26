@@ -90,6 +90,8 @@ struct StreetIndex {
         }
     }
 
+    var crossingPlaces: [Coordinate] { crossings.values.flatMap { $0.map(\.place) } }
+
     func isStreet(_ text: String) -> Bool { !matches(text).isEmpty }
 
     private func matches(_ text: String) -> [Int] {

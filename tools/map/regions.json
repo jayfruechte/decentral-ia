@@ -1,0 +1,5 @@
+{
+  "desmoines": {"name": "Des Moines area", "bounds": [-93.95, 41.34, -93.35, 41.80], "center": [-93.625, 41.59]},
+  "story-county": {"name": "Ames and Story County", "bounds": [-93.70, 41.86, -93.23, 42.21], "center": [-93.620, 42.030]},
+  "linn-county": {"name": "Cedar Rapids and Linn County", "bounds": [-91.84, 41.85, -91.36, 42.30], "center": [-91.665, 41.978]}
+}

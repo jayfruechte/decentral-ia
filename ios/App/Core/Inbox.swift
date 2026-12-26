@@ -6,14 +6,20 @@ final class Inbox {
     var limits = HereLimits()
 
     private let store: Store
-    private let parser: ReportParser
-    private let home: HomeArea
+    private var parser: ReportParser
+    private var home: HomeArea
     private var positions: [UInt32: (position: NodePosition, at: Date)] = [:]
 
     init(store: Store, streets: StreetIndex?, home: HomeArea = .desMoines) {
         self.store = store
         self.home = home
         parser = ReportParser(streets: streets)
+    }
+
+    /// Changes which town a street corner means. Only for reports that arrive from now on.
+    func use(home: HomeArea, streets: StreetIndex?, others: [(name: String, streets: StreetIndex)]) {
+        self.home = home
+        parser = ReportParser(streets: streets, others: others)
     }
 
     /// Handles one packet heard on `channel`. True if the reports changed.
@@ -154,6 +160,7 @@ final class Inbox {
             let near = places.filter(home.contains)
             if near.count == 1 { return (.placed(near[0]), "Closest match. These street names also cross in another town.") }
             return (.needsReview("\(a) and \(b) cross in \(places.count) places"), nil)
+        case .elsewhere(let a, let b, let map): return (.needsReview("\(a) and \(b) cross on the \(map) map, not near home"), nil)
         case .unclear: return (.needsReview("The location isn't clear"), nil)
         case .withheld: return (.needsReview("Sent without a location"), nil)
         case .here:

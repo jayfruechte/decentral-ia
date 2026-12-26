@@ -33,12 +33,74 @@ final class AppModel {
     /// Reports whose pins are on top of one another, to pick from.
     var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
-    let places = UsefulPlaces.bundled
     /// Kinds of useful places drawn on the map. None until someone asks.
     var shownPlaces = Set((UserDefaults.standard.stringArray(forKey: "shownPlaces") ?? []).compactMap(UsefulPlace.Kind.init)) {
         didSet { UserDefaults.standard.set(shownPlaces.map(\.rawValue).sorted(), forKey: "shownPlaces") }
     }
     var openPlace: UsefulPlace?
+
+    // MARK: Maps
+
+    private(set) var maps: [AddedMap] = []
+    private(set) var places = UsefulPlaces.bundled
+    /// A map file being checked and copied.
+    private(set) var addingMap = false
+    var addedMap: AddedMap?
+    var mapProblem: String?
+    @ObservationIgnored private var bundledStreets: StreetIndex?
+    private let library = MapLibrary()
+
+    /// The map whose town a corner without a town means. Nil is Des Moines.
+    var homeMap = UserDefaults.standard.string(forKey: "homeMap") {
+        didSet {
+            UserDefaults.standard.set(homeMap, forKey: "homeMap")
+            loadMaps()
+        }
+    }
+
+    var homeName: String { maps.first { $0.id == homeMap }?.name ?? "Des Moines" }
+
+    private func loadMaps() {
+        maps = library.all()
+        places = UsefulPlaces([.bundled] + maps.map(library.places))
+        var indexes = maps.compactMap { map in (try? library.streets(map)).map { (id: map.id, name: map.name, streets: $0) } }
+        guard let home = maps.first(where: { $0.id == homeMap }), let i = indexes.firstIndex(where: { $0.id == home.id }) else {
+            inbox?.use(home: .desMoines, streets: bundledStreets, others: indexes.map { ($0.name, $0.streets) })
+            return
+        }
+        let streets = indexes.remove(at: i).streets
+        inbox?.use(home: home.home, streets: streets, others: (bundledStreets.map { [("Des Moines area", $0)] } ?? []) + indexes.map { ($0.name, $0.streets) })
+    }
+
+    /// Takes in a map file. Checking one takes a few seconds, so it's done in the background.
+    func addMap(_ url: URL) {
+        guard !addingMap else { return }
+        addingMap = true
+        mapProblem = nil
+        let library = library
+        Task {
+            let result = await Task.detached { () -> Result<AddedMap, Error> in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer {
+                    if scoped { url.stopAccessingSecurityScopedResource() }
+                    if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
+                }
+                return Result { try library.add(url) }
+            }.value
+            addingMap = false
+            switch result {
+            case .success(let map):
+                loadMaps()
+                addedMap = map
+            case .failure(let error): mapProblem = error.localizedDescription
+            }
+        }
+    }
+
+    func delete(_ map: AddedMap) {
+        do { try library.delete(map) } catch { mapProblem = "It couldn't be deleted. (\(error.localizedDescription))" }
+        if homeMap == map.id { homeMap = nil } else { loadMaps() }
+    }
     var mapFocus: MapFocus?
     var lifetimes = Lifetimes.load() {
         didSet {
@@ -145,6 +207,8 @@ final class AppModel {
             if let streets { index = try StreetIndex(json: Data(contentsOf: streets)) }
             self.store = store
             inbox = Inbox(store: store, streets: index)
+            bundledStreets = index
+            loadMaps()
             inbox?.limits = hereLimits
             let outbox = Outbox(store: store)
             try outbox.recover()
@@ -340,6 +404,10 @@ final class AppModel {
     /// Reads a file and shows it. Returns what's wrong, if anything is.
     @discardableResult
     func open(_ url: URL) -> String? {
+        if url.pathExtension.lowercased() == "diamap" {
+            addMap(url)
+            return nil
+        }
         let scoped = url.startAccessingSecurityScopedResource()
         defer {
             if scoped { url.stopAccessingSecurityScopedResource() }

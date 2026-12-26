@@ -20,7 +20,7 @@ struct UsefulPlacesScreen: View {
                 } header: {
                     Text("Show on the map")
                 } footer: {
-                    Text(UsefulPlace.source(model.places))
+                    Text("From OpenStreetMap. This doesn't mean a place is open, and some may be missing. They aren't reports.")
                 }
                 Section("Closest to the middle of the map") {
                     ForEach(model.places.nearest(to: center ?? model.mapCenter, kinds).prefix(25), id: \.place) { place, miles in
@@ -70,7 +70,7 @@ struct UsefulPlaceDetail: View {
                     close()
                 }
             } footer: {
-                Text("\(place.kind.caution) \(UsefulPlace.source(model.places))")
+                Text("\(place.kind.caution) \(place.source)")
             }
         }
         .navigationTitle(place.kind.title)
@@ -79,7 +79,7 @@ struct UsefulPlaceDetail: View {
 }
 
 extension UsefulPlace {
-    static func source(_ places: UsefulPlaces) -> String {
-        "From OpenStreetMap" + (places.date.map { ", \($0)" } ?? "") + ". This doesn't mean a place is open, and some may be missing. It isn't a report."
+    var source: String {
+        "From OpenStreetMap" + (date.map { ", \($0)" } ?? "") + ". This doesn't mean it's open. It isn't a report."
     }
 }

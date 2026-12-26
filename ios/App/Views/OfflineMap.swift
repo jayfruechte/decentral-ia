@@ -5,6 +5,7 @@ import SwiftUI
 struct MapFocus: Equatable {
     var id = UUID()
     var place: Coordinate
+    var zoom = 15.0
 }
 
 struct OfflineMap: UIViewRepresentable {
@@ -21,6 +22,8 @@ struct OfflineMap: UIViewRepresentable {
     var places: [UsefulPlace] = []
     var openPlace: (UsefulPlace) -> Void = { _ in }
     var focus: MapFocus?
+    /// Added maps. The map is drawn again when they change.
+    var maps: [AddedMap] = []
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -51,6 +54,7 @@ struct OfflineMap: UIViewRepresentable {
 
     func updateUIView(_ map: MLNMapView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.use(maps, on: map)
         context.coordinator.show(reports, on: map)
         context.coordinator.show(notes, on: map)
         context.coordinator.draw(lines, measuring, on: map)
@@ -104,6 +108,13 @@ struct OfflineMap: UIViewRepresentable {
         private var shownPlaces: [UsefulPlace] = []
         private var movedTo: UUID?
 
+        private var maps: [AddedMap]?
+        func use(_ maps: [AddedMap], on map: MLNMapView) {
+            defer { self.maps = maps }
+            guard let before = self.maps, before != maps, let style = try? MapPackage.style() else { return }
+            map.styleURL = style
+        }
+
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             shownPlaces = []
             show(parent.places, on: mapView)
@@ -119,7 +130,7 @@ struct OfflineMap: UIViewRepresentable {
                 return feature
             })
             // The map's own hospital and fire station names would double up.
-            style.layer(withIdentifier: "poi")?.isVisible = places.isEmpty
+            for layer in style.layers where layer.identifier == "poi" || layer.identifier.hasPrefix("poi-") { layer.isVisible = places.isEmpty }
             if let source = style.source(withIdentifier: Self.placeLayer) as? MLNShapeSource {
                 source.shape = shape
                 return
@@ -148,7 +159,7 @@ struct OfflineMap: UIViewRepresentable {
             guard let focus, focus.id != movedTo else { return }
             movedTo = focus.id
             map.setCenter(CLLocationCoordinate2D(latitude: focus.place.latitude, longitude: focus.place.longitude),
-                          zoomLevel: max(map.zoomLevel, 15), animated: true)
+                          zoomLevel: focus.zoom < 15 ? focus.zoom : max(map.zoomLevel, focus.zoom), animated: true)
         }
 
         private func openPlace(at point: CGPoint, on map: MLNMapView) {
