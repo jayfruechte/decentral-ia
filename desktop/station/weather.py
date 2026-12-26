@@ -432,6 +432,7 @@ class Weather:
             self.online.add_to(shown, now),
             key=lambda a: (
                 a["test"],
+                a["drill"],
                 not (a["everywhere"] or chosen & set(a["counties"])),
                 not a["title"].endswith(("Warning", "Immediate")),
                 a["until"],
