@@ -305,12 +305,18 @@ extension Sync {
                     plan.changes.put.append(my)
                 } else { // changed on both: keep both
                     var copy = my
-                    copy.uid = newID()
+                    // After a lost reply the desktop may hold this copy already.
+                    let there = desktop.marks.first {
+                        $0.sameContent(as: my) && mine[$0.uid] == nil && plan.base.marks[$0.uid] == nil && plan.phoneAfter[$0.uid] == nil
+                    }
+                    copy.uid = there?.uid ?? newID()
                     plan.renamed[plan.renamed.first { $0.value == uid }?.key ?? uid] = copy.uid
                     plan.phoneAfter[copy.uid] = copy
                     plan.phoneAfter[uid] = their
-                    plan.desktopAfter[copy.uid] = copy
-                    plan.changes.put.append(copy)
+                    if there == nil {
+                        plan.desktopAfter[copy.uid] = copy
+                        plan.changes.put.append(copy)
+                    }
                 }
             case (let my?, nil):
                 if my == before {

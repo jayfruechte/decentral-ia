@@ -27,6 +27,7 @@ struct SyncScreen: View {
         .navigationTitle("Sync with your desktop")
         .navigationBarTitleDisplayMode(.inline)
         .disabled(model.isSyncing)
+        .onAppear { model.checkSyncPairing() }
         .sheet(isPresented: $scanning) {
             ScanSheet(accepts: { $0.hasPrefix(SyncPairing.prefix) }) { code in
                 scanning = false

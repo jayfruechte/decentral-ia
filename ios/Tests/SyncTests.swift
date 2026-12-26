@@ -257,6 +257,19 @@ final class SyncTests: XCTestCase {
         try await settled()
     }
 
+    func testEditedOnBothThenALostReplyMakesNoThirdCopy() async throws {
+        try addNote("One")
+        try await sync()
+        try edit("One", to: "Phone")
+        desktop.marks[0].title = "Desktop"
+        desktop.loseReply = true
+        _ = try? await sync()
+        XCTAssertEqual(desktop.marks.count, 2)
+        try await sync()
+        XCTAssertEqual(titles, ["Desktop", "Phone"])
+        try await settled()
+    }
+
     func testStaleAndChangesMeanwhile() async throws {
         try addNote("One")
         desktop.staleTimes = 2

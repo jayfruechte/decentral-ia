@@ -19,6 +19,12 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 ## Two iPhones, no radio
 - [ ] AirDrop a reports file and a `.diamap` file. Each opens Decentral IA directly.
 
+## Your own desktop station
+- [ ] Sync a real iPhone over real Wi-Fi: allow the local network when asked, scan the code with the camera, then Sync now again later.
+- [ ] Say no to the local network first: the message says how to fix it.
+- [ ] The packaged Mac app: allow incoming connections when macOS asks. Try saying no as well.
+- [ ] Lock the phone or leave the app mid-sync, then sync again: nothing is lost.
+
 ## Two or more radios
 - [ ] A report typed in the standard client appears on the map; `#FIRE 6th & University` pins with its note.
 - [ ] `HERE` from a radio with and without a recent position.

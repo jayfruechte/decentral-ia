@@ -349,6 +349,9 @@ final class AppModel {
     private(set) var syncProblem: String?
     private(set) var lastSynced: Date?
 
+    /// The app can start while the iPhone is locked, when the Keychain can't be read.
+    func checkSyncPairing() { isPairedForSync = SyncPairing.load() != nil }
+
     /// Syncs with the paired desktop, or pairs first when given its code.
     func sync(code: String? = nil, choices: [Sync.Conflict: Sync.Side] = [:]) async {
         guard !isSyncing, let store else { return }
@@ -365,6 +368,8 @@ final class AppModel {
             syncOutcome = try await Sync.run(store: store, peer: link, choices: choices)
             try refresh()
         } catch {
+            // The last result isn't this one's.
+            syncOutcome = nil
             syncProblem = (error as? SyncFailure)?.errorDescription ?? "Sync couldn't be saved on this iPhone. (\(error))"
         }
     }
