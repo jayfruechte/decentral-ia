@@ -293,7 +293,10 @@ extension Sync {
         plan.phoneAfter = plan.renamedBefore
         plan.desktopAfter = theirs
         let mine = plan.phoneAfter
-        for uid in Set(mine.keys).union(theirs.keys).sorted() where !plan.unusable.contains(uid) {
+        // Marks both have go first, so a copy left by a lost reply is still free to be matched.
+        let both = Set(mine.keys).intersection(theirs.keys)
+        let rest = Set(mine.keys).symmetricDifference(theirs.keys)
+        for uid in both.sorted() + rest.sorted() where !plan.unusable.contains(uid) {
             let before = plan.base.marks[uid]
             switch (mine[uid], theirs[uid]) {
             case (let my?, let their?):
