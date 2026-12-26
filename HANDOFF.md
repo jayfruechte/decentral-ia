@@ -36,7 +36,7 @@ Build 0.1.0 (8) was the last one uploaded. To upload another, ask the owner, pos
 
 ## Ask the owner first
 - Custom categories: they change the format the two apps share.
-- Sync, internet relays or sending SOS.
+- Internet relays or sending SOS.
 - Any public release or App Review submission.
 
 ## Decisions to keep

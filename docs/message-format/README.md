@@ -54,3 +54,6 @@ A small signed companion message follows each signed report. Until it arrives an
 
 ## Bitcoin transaction relay (proposed)
 [Bitcoin transaction relay](bitcoin-relay.md) carries a transaction a wallet has already signed to someone who can submit it. Neither app holds keys or signs.
+
+## Sync (proposed)
+[Sync](sync.md) copies one owner's reviews and private map between their own iPhone and desktop station over their own Wi-Fi. It is never sent by radio.

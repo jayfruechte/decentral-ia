@@ -314,6 +314,19 @@ final class Store {
                 try run("PRAGMA user_version = 11")
             }
         }
+        if version < 12 {
+            try transaction {
+                // The same note or line on the owner's other device has the same uid.
+                for table in ["notes", "lines"] {
+                    try run("ALTER TABLE \(table) ADD COLUMN uid TEXT")
+                    for id in try rows("SELECT id FROM \(table)", read: { $0.int(0) }) {
+                        try run("UPDATE \(table) SET uid = ? WHERE id = ?", [Sync.newUID(), id])
+                    }
+                }
+                try run("CREATE TABLE sync(id INTEGER PRIMARY KEY CHECK(id = 1), base BLOB, synced_at REAL)")
+                try run("PRAGMA user_version = 12")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -830,7 +843,8 @@ final class Store {
     /// Adds a note, or with its ID changes one.
     func save(_ note: MapNote) throws {
         if note.id == 0 {
-            try run("INSERT INTO notes(latitude, longitude, text) VALUES(?,?,?)", [note.place.latitude, note.place.longitude, note.text])
+            try run("INSERT INTO notes(latitude, longitude, text, uid) VALUES(?,?,?,?)",
+                    [note.place.latitude, note.place.longitude, note.text, Sync.newUID()])
         } else {
             try run("UPDATE notes SET text = ? WHERE id = ?", [note.text, note.id])
         }
@@ -851,10 +865,83 @@ final class Store {
 
     func save(_ line: MapLine) throws {
         let points = line.points.map { "\($0.latitude),\($0.longitude)" }.joined(separator: ";")
-        try run("INSERT INTO lines(name, points) VALUES(?,?)", [line.name, points])
+        try run("INSERT INTO lines(name, points, uid) VALUES(?,?,?)", [line.name, points, Sync.newUID()])
     }
 
     func delete(_ line: MapLine) throws { try run("DELETE FROM lines WHERE id = ?", [line.id]) }
+
+    // MARK: Sync
+
+    /// What sync compares: the owner's reviews and private map.
+    func syncState() throws -> Sync.PhoneState {
+        let ids = try ["notes", "lines"].map { table in
+            Dictionary(uniqueKeysWithValues: try rows("SELECT id, uid FROM \(table)") { ($0.int(0), $0.string(1) ?? "") })
+        }
+        // Distress messages stay out of it, as on the desktop.
+        let items = try reports().filter { $0.category != .sos }.map {
+            Sync.PhoneState.Item(report: $0, text: Sync.hash($0.text), review: $0.syncReview)
+        }
+        let marks = try notes().map { Sync.Mark(uid: ids[0][$0.id] ?? "", kind: "note", title: $0.text, points: [Sync.micro($0.place)]) }
+            + lines().map { Sync.Mark(uid: ids[1][$0.id] ?? "", kind: "line", title: $0.name, points: $0.points.map(Sync.micro)) }
+        return Sync.PhoneState(items: items, marks: marks)
+    }
+
+    func syncBase() throws -> Sync.Base? {
+        try rows("SELECT base FROM sync") { $0.data(0) }.first?.flatMap { try? JSONDecoder().decode(Sync.Base.self, from: $0) }
+    }
+
+    func lastSynced() throws -> Date? {
+        try rows("SELECT synced_at FROM sync") { $0.double(0) }.first?.map { Date(timeIntervalSince1970: $0) }
+    }
+
+    /// Saves this phone's side of a sync and the new base, both or neither.
+    /// False, with nothing saved, if the owner changed something here since the plan was made.
+    func finish(_ plan: Sync.Plan, base: Sync.Base, at date: Date = Date()) throws -> Bool {
+        var saved = false
+        try transaction {
+            let now = try syncState()
+            let reviews = Dictionary(uniqueKeysWithValues: now.items.map { ($0.report.id, $0.review) })
+            guard Dictionary(uniqueKeysWithValues: now.marks.map { ($0.uid, $0) }) == plan.phoneBefore,
+                  plan.pairs.allSatisfy({ reviews[$0.item.report.id] == $0.item.review }) else { return }
+            for pair in plan.pairs {
+                let (old, new, report) = (pair.item.review, pair.phoneAfter, pair.item.report)
+                if new.only(.decision) != old.only(.decision) {
+                    try decide(report, new.verdict.flatMap(Verdict.init), note: new.note, at: date)
+                }
+                if new.moved != old.moved { try pin(report, at: new.moved.map(Sync.place), date: date) }
+                if new.keep != old.keep {
+                    try keep(report, until: new.keep.map { $0 == 0 ? .distantFuture : Date(timeIntervalSince1970: Double($0)) })
+                }
+            }
+            for (old, new) in plan.renamed {
+                for table in ["notes", "lines"] { try run("UPDATE \(table) SET uid = ? WHERE uid = ?", [new, old]) }
+            }
+            let before = plan.renamedBefore
+            for uid in Set(before.keys).union(plan.phoneAfter.keys).sorted() where before[uid] != plan.phoneAfter[uid] {
+                try set(uid, from: before[uid], to: plan.phoneAfter[uid])
+            }
+            try run("INSERT OR REPLACE INTO sync VALUES(1,?,?)", [try JSONEncoder().encode(base), date.timeIntervalSince1970])
+            saved = true
+        }
+        return saved
+    }
+
+    private func set(_ uid: String, from old: Sync.Mark?, to new: Sync.Mark?) throws {
+        // Only the words changed, so the points keep all their digits.
+        if let old, let new, old.kind == new.kind, old.points == new.points {
+            let (table, column) = new.kind == "note" ? ("notes", "text") : ("lines", "name")
+            return try run("UPDATE \(table) SET \(column) = ? WHERE uid = ?", [new.title, uid])
+        }
+        for table in ["notes", "lines"] { try run("DELETE FROM \(table) WHERE uid = ?", [uid]) }
+        guard let new else { return }
+        let places = new.points.map(Sync.place)
+        if new.kind == "note" {
+            try run("INSERT INTO notes(latitude, longitude, text, uid) VALUES(?,?,?,?)", [places[0].latitude, places[0].longitude, new.title, uid])
+        } else {
+            let points = places.map { "\($0.latitude),\($0.longitude)" }.joined(separator: ";")
+            try run("INSERT INTO lines(name, points, uid) VALUES(?,?,?)", [new.title, points, uid])
+        }
+    }
 
     func rememberMyKey(_ publicKey: Data) throws { try run("INSERT OR IGNORE INTO my_keys VALUES(?)", [publicKey]) }
 

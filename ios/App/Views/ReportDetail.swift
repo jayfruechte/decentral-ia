@@ -70,7 +70,7 @@ struct ReportDetail: View {
                     LabeledContent("Location", value: why)
                 }
                 if report.movedTo != nil {
-                    Text("You placed this pin. It's only on this phone.").font(.footnote).foregroundStyle(.secondary)
+                    Text("You placed this pin. Other people don't see it.").font(.footnote).foregroundStyle(.secondary)
                 } else if let note = report.placeNote {
                     Text(note).font(.footnote).foregroundStyle(.secondary)
                 }
@@ -161,14 +161,14 @@ struct ReportDetail: View {
         } header: {
             Text("Time on the map")
         } footer: {
-            Text("Only on this phone. Expired reports are kept under History in Reports.")
+            Text("Only for you. Expired reports are kept under History in Reports.")
         }
     }
 
     private func footer(_ report: Report) -> String {
         switch report.verdict {
-        case .accepted: "You're going by this report, but nobody has checked it on this phone. Your decision stays on this phone."
-        case .verified: "You checked this yourself. Your decision stays on this phone and doesn't change the source."
+        case .accepted: "You're going by this report, but you haven't checked it. Other people don't see your decision."
+        case .verified: "You checked this yourself. Other people don't see your decision, and it doesn't change the source."
         case .declined: "Kept in your archive. Repeat copies stay hidden. Other people's maps don't change."
         case nil: report.signerKey == nil
             ? "Nobody has checked this report on this phone. Unsigned means the sender's name could be faked."

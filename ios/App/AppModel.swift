@@ -345,6 +345,53 @@ final class AppModel {
         perform("The line couldn't be deleted") { try store?.delete(line) }
     }
 
+    // MARK: Sync
+
+    private(set) var isPairedForSync = SyncPairing.load() != nil
+    private(set) var isSyncing = false
+    private(set) var syncOutcome: Sync.Outcome?
+    private(set) var syncProblem: String?
+    private(set) var lastSynced: Date?
+
+    /// The app can start while the iPhone is locked, when the Keychain can't be read.
+    func checkSyncPairing() { isPairedForSync = SyncPairing.load() != nil }
+
+    /// Syncs with the paired desktop, or pairs first when given its code.
+    func sync(code: String? = nil, choices: [Sync.Conflict: Sync.Side] = [:]) async {
+        guard !isSyncing, let store else { return }
+        isSyncing = true
+        syncProblem = nil
+        defer { isSyncing = false }
+        do {
+            guard let pairing = try code.map(SyncPairing.init(code:)) ?? SyncPairing.load() else { throw SyncFailure.refused }
+            let link = SyncLink(pairing)
+            defer { link.close() }
+            link.onPaired = { try $0.save() }
+            defer { isPairedForSync = SyncPairing.load() != nil }
+            try await link.open()
+            syncOutcome = try await Sync.run(store: store, peer: link, choices: choices)
+            try refresh()
+        } catch {
+            // The last result isn't this one's.
+            syncOutcome = nil
+            syncProblem = (error as? SyncFailure)?.errorDescription ?? "Sync couldn't be saved on this iPhone. (\(error))"
+        }
+    }
+
+    /// Forgets the desktop here, and there too if it's listening. What was last synced is remembered in case it's paired again.
+    func unpairSync() async {
+        guard !isSyncing, let pairing = SyncPairing.load() else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        SyncPairing.forget()
+        isPairedForSync = false
+        (syncOutcome, syncProblem) = (nil, nil)
+        let link = SyncLink(pairing, wait: 4)
+        defer { link.close() }
+        guard (try? await link.open()) != nil else { return }
+        try? await link.unpair()
+    }
+
     // MARK: Sending
 
     /// Queues a report. Throws `Compose.Problem` or `Outbox.NeedsPublicConfirmation`.
@@ -757,6 +804,7 @@ final class AppModel {
         relays = try store.relays()
         partialRelays = try store.partialRelays()
         lines = try store.lines()
+        lastSynced = try store.lastSynced()
         let attached = Set(reports.flatMap(\.followUps).flatMap { [$0.key] + $0.repeats })
         chat = try channel.map { try store.chat(channel: $0.title) }?.filter {
             !attached.contains(ReportKey(from: $0.from, packet: $0.packet))

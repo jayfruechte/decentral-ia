@@ -111,7 +111,11 @@ export function PrivateMap({
     [query, search] = useState("");
   const refresh = async () => set(await api("sketches"));
   useEffect(() => {
-    refresh().catch((e) => warn(String(e)));
+    const load = () => void refresh().catch((e) => warn(String(e)));
+    load();
+    // A sync with the iPhone can change these while they're on screen.
+    window.addEventListener("synced", load);
+    return () => window.removeEventListener("synced", load);
   }, []);
   const open = (s: Sketch) => {
     warn("");
@@ -327,7 +331,7 @@ export function PrivateMap({
             {temporary
               ? "Drill only · clears on exit"
               : "Only in this workspace"}{" "}
-            · Never sent
+            · Never sent by radio
           </p>
           {error && <p role="alert">{error}</p>}
           {draft ? (

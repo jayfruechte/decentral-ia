@@ -223,7 +223,7 @@ struct MeasureBar: View {
             }
             Button("Cancel", role: .cancel) { name = "" }
         } message: {
-            Text("It stays on this phone and is never sent.")
+            Text("It's private. It's never sent by radio, and only goes to your own desktop if you sync.")
         }
     }
 
@@ -652,6 +652,7 @@ struct RadioScreen: View {
                     NavigationLink("Your categories") { CategoriesScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
+                    NavigationLink("Sync with your desktop") { SyncScreen() }
                     NavigationLink("Bitcoin transactions") { BitcoinScreen() }
                     NavigationLink("Maps") { MapsScreen(show: showMap) }
                     NavigationLink("Radio coverage") { CoverageScreen(show: showMap) }
