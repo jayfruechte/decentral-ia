@@ -282,6 +282,8 @@ export function Contacts({
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (!f) return;
+                    // Selecting the same photo again must start a fresh scan.
+                    e.currentTarget.value = "";
                     show(undefined);
                     edit("");
                     try {
