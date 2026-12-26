@@ -30,4 +30,6 @@ Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWA
 
 Both apps let people name their own categories. They follow [docs/message-format/custom-categories.md](docs/message-format/custom-categories.md) and change nothing sent by radio.
 
+**Weather radio (experimental):** a station with a USB receiver decodes NOAA alerts and passes them along as `#WEATHER NOLOC` reports. Follow [weather-alerts.md](docs/message-format/weather-alerts.md). Sending starts off, tests are never sent, practice alerts are refused with a real radio, and no app may call an alert verified. Setup: [raspberry-pi.md](docs/raspberry-pi.md).
+
 Ask the owner before starting sync, internet relays or sending SOS.
