@@ -26,4 +26,6 @@ Both apps receive and send reports and chat, sign reports (DIA1), exchange QR co
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
-Ask the owner before starting custom categories (they change the shared format), sync, internet relays or sending SOS.
+Custom categories are being built in both apps, with the owner's OK. They follow [docs/message-format/custom-categories.md](docs/message-format/custom-categories.md) and change nothing sent by radio.
+
+Ask the owner before starting sync, internet relays or sending SOS.
