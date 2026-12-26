@@ -14,6 +14,7 @@ import re
 import secrets
 import socket
 import struct
+import sys
 import threading
 import time
 
@@ -362,10 +363,12 @@ class Sync:
                 "update entries set lon=?,lat=?,moved=?,note=case when ? then 'Manually placed' else received_note end where id=?",
                 (lon, lat, int(bool(moved)), bool(moved), r["id"]),
             )
-        self.db.execute(
-            "update entries set status=?,review=? where id=?",
-            (STATUSES[verdict], note, r["id"]),
-        )
+        if (verdict, note) != (old["verdict"], old["note"]):
+            # A declined report can still hold the note from before. Leave it unless this changes.
+            self.db.execute(
+                "update entries set status=?,review=? where id=?",
+                (STATUSES[verdict], note, r["id"]),
+            )
         if keep != old["keep"]:
             self.db.execute(
                 "update entries set keep_until=? where id=?", (keep, r["id"])
@@ -380,6 +383,9 @@ class Sync:
         if not ip.is_loopback and not any(ip in n for n in PRIVATE):
             raise ValueError("Connect this computer to your own Wi-Fi first.")
         listener = socket.socket()
+        if sys.platform != "win32":
+            # Otherwise a quick off and on finds its own port still taken.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             try:
                 listener.bind((host, PORT))
@@ -415,12 +421,15 @@ class Sync:
             self.code = None
 
     def info(self):
+        listener = self.listener
         with self.lock:
             row = self.db.execute("select key,synced from sync").fetchone()
         waiting = self.code is not None and time.monotonic() < self.expires
         return dict(
-            on=self.listener is not None,
+            on=listener is not None,
             address=self.host or "",
+            # A paired phone looks for the usual port, so another one needs a new code.
+            moved=bool(listener) and listener.getsockname()[1] != PORT,
             paired=row["key"] is not None,
             synced=row["synced"],
             waiting=waiting,
@@ -521,6 +530,12 @@ class Action(BaseModel):
     action: str
 
 
+def usable(host):
+    if ipaddress.ip_address(host).is_loopback:
+        raise ValueError("Connect this computer to your own Wi-Fi first.")
+    return host
+
+
 def register(app, sync, demo, address):
     @app.get("/api/sync")
     def info():
@@ -532,10 +547,13 @@ def register(app, sync, demo, address):
             if m.action == "on":
                 if demo:
                     raise ValueError("The demo has nothing of yours to sync.")
-                sync.start(address())
+                sync.start(usable(address()))
             elif m.action == "off":
                 sync.stop()
             elif m.action == "invite":
+                # The code holds an address, and Wi-Fi may have given this computer another.
+                if sync.listener and sync.host != usable(address()):
+                    sync.start(address())
                 code = sync.invite()
                 return dict(code=code, image=signing.qr(code), seconds=CODE_SECONDS)
             elif m.action == "unpair":

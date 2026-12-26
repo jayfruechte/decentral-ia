@@ -5,6 +5,7 @@ import { api, copyText } from "./model";
 type Info = {
   on: boolean;
   address: string;
+  moved: boolean;
   paired: boolean;
   synced: number | null;
   waiting: boolean;
@@ -131,6 +132,12 @@ export function Sync({
               <b>Sync is on</b> at {info.address}, until you turn it off or
               close this app.
             </p>
+            {info.moved && info.paired && !code && (
+              <p className="warning">
+                Something else on this computer uses sync's usual port. Show a
+                new code and scan it on the iPhone.
+              </p>
+            )}
             {info.problem && <p className="warning">{info.problem}</p>}
             {info.paired && (
               <p>
