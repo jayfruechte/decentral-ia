@@ -41,6 +41,12 @@ jobs:
       - run: python -m pip install -r requirements.txt pytest httpx playwright pyinstaller
       - run: npm --prefix web ci
       - run: npm --prefix web run build
+      - name: Get the weather alert decoder
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq multimon-ng
+          command -v multimon-ng
       - run: python -m pytest -q
       - name: Check the pinned iPhone examples
         run: python -m pytest -q tests/test_interop.py

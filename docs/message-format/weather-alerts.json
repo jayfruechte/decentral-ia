@@ -1,0 +1,106 @@
+{
+  "alerts": [
+    {
+      "name": "two counties",
+      "header": "ZCZC-WXR-TOR-019153-019049+0045-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019153",
+        "019049"
+      ],
+      "message": "#WEATHER NOLOC | Tornado Warning until 8:00 PM: Dallas, Polk [SAME TOR 1520015+0045 KDMX-NWS 019049 019153]"
+    },
+    {
+      "name": "only the chosen county",
+      "header": "ZCZC-WXR-SVR-019153-019049-019181+0100-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019153"
+      ],
+      "message": "#WEATHER NOLOC | Severe Thunderstorm Warning until 8:15 PM: Polk [SAME SVR 1520015+0100 KDMX-NWS 019153]"
+    },
+    {
+      "name": "too many to fit",
+      "header": "ZCZC-WXR-FFW-019001-019003-019005-019007-019009-019011-019013-019015-019017-019019-019021-019023-019025-019027-019029-019031-019033-019035-019037-019039-019041-019043-019045-019047-019049-019051-019053-019055-019057-019059-019061+0300-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019001",
+        "019003",
+        "019005",
+        "019007",
+        "019009",
+        "019011",
+        "019013",
+        "019015",
+        "019017",
+        "019019",
+        "019021",
+        "019023",
+        "019025",
+        "019027",
+        "019029",
+        "019031",
+        "019033",
+        "019035",
+        "019037",
+        "019039",
+        "019041",
+        "019043",
+        "019045",
+        "019047",
+        "019049",
+        "019051",
+        "019053",
+        "019055",
+        "019057",
+        "019059",
+        "019061"
+      ],
+      "message": "#WEATHER NOLOC | Flash Flood Warning until 10:15 PM: Adair, Adams, Allamakee, Appanoose +27 more [SAME FFW 1520015+0300 KDMX-NWS 019001 019003 019005 019007]"
+    },
+    {
+      "name": "ends another day",
+      "header": "ZCZC-WXR-TOA-019153+0800-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019153"
+      ],
+      "message": "#WEATHER NOLOC | Tornado Watch until Mon 3:15 AM: Polk [SAME TOA 1520015+0800 KDMX-NWS 019153]"
+    },
+    {
+      "name": "part of a county",
+      "header": "ZCZC-WXR-SVR-119153+0045-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019153"
+      ],
+      "message": "#WEATHER NOLOC | Severe Thunderstorm Warning until 8:00 PM: Polk [SAME SVR 1520015+0045 KDMX-NWS 019153]"
+    },
+    {
+      "name": "unknown event",
+      "header": "ZCZC-WXR-ZZW-019153+0045-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019153"
+      ],
+      "message": "#WEATHER NOLOC | Weather alert (ZZW) until 8:00 PM: Polk [SAME ZZW 1520015+0045 KDMX-NWS 019153]"
+    },
+    {
+      "name": "none chosen",
+      "header": "ZCZC-WXR-TOR-019049+0045-1520015-KDMX/NWS-",
+      "heard": 1780273200,
+      "counties": [
+        "019153"
+      ],
+      "message": null
+    }
+  ],
+  "not_alerts": [
+    "#WEATHER NOLOC | Tornado Warning until 7:00 PM: Polk",
+    "#INFO NOLOC | Words [SAME TOR 1520015+0045 KDMX-NWS 019153]",
+    "#WEATHER NOLOC | Words [SAME TOR 1520015+0045 KDMX-NWS 019153] and more",
+    "#WEATHER NOLOC | Words [SAME TOR 3990015+0045 KDMX-NWS 019153]",
+    "#WEATHER NOLOC | Words [SAME TOR 1520015+0045 KDMX-NWS 19153]",
+    "#WEATHER NOLOC | Words [SAME TOR 1520015+0000 KDMX-NWS 019153]"
+  ]
+}
