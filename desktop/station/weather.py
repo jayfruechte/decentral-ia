@@ -5,9 +5,11 @@ decodes the digital header (SAME) at the start of each alert. Neither needs inte
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -207,6 +209,23 @@ def write_message(alert, chosen, now, drill=False):
         if len(text.encode()) <= BYTES:
             return text
     return None
+
+
+def program(name):
+    """A Mac app opened from Finder doesn't look where Homebrew puts programs."""
+    return shutil.which(name) or shutil.which(
+        name, path=os.pathsep.join(("/opt/homebrew/bin", "/usr/local/bin"))
+    )
+
+
+def surroundings():
+    """The packaged Linux app points programs at its own libraries. Undo that for others."""
+    env = os.environ.copy()
+    if getattr(sys, "frozen", False):
+        env.pop("LD_LIBRARY_PATH", None)
+        if "LD_LIBRARY_PATH_ORIG" in env:
+            env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+    return env
 
 
 class Settings(BaseModel):
@@ -455,7 +474,7 @@ class Weather:
         if not self.settings.listen or self.running:
             self.status = self.status if self.settings.listen else "Off"
             return
-        missing = [n for n in ("rtl_fm", "multimon-ng") if not shutil.which(n)]
+        missing = [n for n in ("rtl_fm", "multimon-ng") if not program(n)]
         if missing:
             self.status = "Not listening"
             self.problem = f"Install {' and '.join(missing)} first."
@@ -490,15 +509,17 @@ class Weather:
 
     def _receive(self, stop):
         tuner = subprocess.Popen(
-            ["rtl_fm", "-f", self.settings.channel + "M", "-M", "fm", "-s", "22050"],
+            [program("rtl_fm") or "rtl_fm", "-f", self.settings.channel + "M", "-M", "fm", "-s", "22050"],
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=surroundings(),
         )
         decoder = subprocess.Popen(
-            ["multimon-ng", "-q", "-v", "1", "-a", "EAS", "-t", "raw", "-"],
+            [program("multimon-ng") or "multimon-ng", "-q", "-v", "1", "-a", "EAS", "-t", "raw", "-"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            env=surroundings(),
         )
 
         def read():
