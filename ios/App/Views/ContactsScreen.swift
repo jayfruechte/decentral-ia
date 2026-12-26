@@ -57,10 +57,12 @@ struct ContactsScreen: View {
             do { picked = try PickedBackup(url: try result.get()) } catch { backupProblem = error.localizedDescription }
         }
         .sheet(item: $checking) { contact in ConfirmContact(contact: contact) }
-        .confirmationDialog("Revoke \(revoking?.callsign ?? "")? Their signatures will be marked as revoked, and this can't be undone. It doesn't remove them from the radio channel.",
-                            isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
-                            titleVisibility: .visible, presenting: revoking) { contact in
-            Button("Revoke \(contact.callsign)", role: .destructive) { model.revoke(contact) }
+        .alert("Revoke \(revoking?.callsign ?? "")?",
+               isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), presenting: revoking) { contact in
+            Button("Revoke", role: .destructive) { model.revoke(contact) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Their signatures will be marked as revoked, and this can't be undone. It doesn't remove them from the radio channel.")
         }
     }
 

@@ -21,14 +21,19 @@ struct RootView: View {
         }
         // Someone AirDropped a reports file, or it was opened from Files.
         .onOpenURL { url in openProblem = model.open(url) }
-        .alert("Map added", isPresented: Binding(get: { model.addedMap != nil }, set: { if !$0 { model.addedMap = nil } }), presenting: model.addedMap) { map in
+        .alert(model.replacedMap == nil ? "Map added" : "Map replaced", isPresented: Binding(get: { model.addedMap != nil }, set: { if !$0 { model.addedMap = nil } }), presenting: model.addedMap) { map in
             Button("Show it") {
                 model.mapFocus = MapFocus(place: map.middle, zoom: 11.5)
                 tab = .map
             }
             Button("OK", role: .cancel) {}
         } message: { map in
-            Text("\(map.name) is on your map. Home is still \(model.homeName). You can change it under Radio > Maps.")
+            if let old = model.replacedMap {
+                Text(old.date == map.date ? "You already had \(map.name), from the same date."
+                     : "\(map.name) now uses map data from \(map.day ?? "an unknown date"). Your earlier copy was from \(old.day ?? "an unknown date").")
+            } else {
+                Text("\(map.name) is on your map. Home is still \(model.homeName). You can change it under Radio > Maps.")
+            }
         }
         // Opened from outside the Maps screen, a problem would otherwise go unseen.
         .alert("That map couldn't be added", isPresented: Binding(get: { model.mapProblem != nil }, set: { if !$0 { model.mapProblem = nil } })) {

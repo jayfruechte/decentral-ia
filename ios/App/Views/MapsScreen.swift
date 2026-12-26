@@ -49,10 +49,12 @@ struct MapsScreen: View {
         .fileImporter(isPresented: $opening, allowedContentTypes: [.offlineMap, .data]) { result in
             if case .success(let url) = result { model.addMap(url) }
         }
-        .confirmationDialog("Delete the \(deleting?.name ?? "") map? Reports stay, but the map behind them will be blank there.",
-                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible, presenting: deleting) { map in
+        .alert("Delete the \(deleting?.name ?? "") map?",
+               isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { map in
             Button("Delete map", role: .destructive) { model.delete(map) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Reports stay, but the map behind them will be blank there.")
         }
     }
 

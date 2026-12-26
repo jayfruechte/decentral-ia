@@ -30,9 +30,11 @@ struct ComposeReport: View {
             .sheet(isPresented: $picking) {
                 PointPicker(start: point ?? location.fix()) { point = $0 }
             }
-            .confirmationDialog("\(model.channel?.title ?? "This channel") is public: anyone can read it\(source == .none ? "" : ", including the location"). Send anyway?",
-                                isPresented: $confirmingPublic, titleVisibility: .visible) {
-                Button("Send on the public channel") { send(publicConfirmed: true) }
+            .alert("Send on a public channel?", isPresented: $confirmingPublic) {
+                Button("Send") { send(publicConfirmed: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Anyone can read \(model.channel?.title ?? "this channel")\(source == .none ? "" : ", including the location").")
             }
             .onAppear { location.start() }
             .onDisappear { location.stop() }

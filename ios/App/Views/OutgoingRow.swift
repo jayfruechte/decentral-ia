@@ -35,9 +35,12 @@ struct OutgoingRow: View {
                 }
             }
         }
-        .confirmationDialog(question, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
-                            titleVisibility: .visible, presenting: confirm) { kind in
-            Button("Send anyway") { send(publicConfirmed: kind == .publicChannel) }
+        .alert(confirm == .publicChannel ? "Send on a public channel?" : "Is it still true?",
+               isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), presenting: confirm) { kind in
+            Button("Send") { send(publicConfirmed: kind == .publicChannel) }
+            Button("Cancel", role: .cancel) {}
+        } message: { kind in
+            Text(kind == .publicChannel ? "Anyone can read \(item.channel)." : "This was written more than 15 minutes ago.")
         }
     }
 
@@ -62,13 +65,6 @@ struct OutgoingRow: View {
             }
             .font(.subheadline)
             .buttonStyle(.borderless)
-        }
-    }
-
-    private var question: String {
-        switch confirm {
-        case .publicChannel: "\(item.channel) is public: anyone can read it. Send anyway?"
-        default: "This was written more than 15 minutes ago. Is it still true?"
         }
     }
 

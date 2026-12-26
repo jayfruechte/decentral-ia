@@ -46,6 +46,8 @@ final class AppModel {
     /// A map file being checked and copied.
     private(set) var addingMap = false
     var addedMap: AddedMap?
+    /// The copy that one took the place of.
+    private(set) var replacedMap: AddedMap?
     var mapProblem: String?
     @ObservationIgnored private var bundledStreets: StreetIndex?
     private let library = MapLibrary()
@@ -90,6 +92,7 @@ final class AppModel {
             addingMap = false
             switch result {
             case .success(let map):
+                replacedMap = maps.first { $0.id == map.id }
                 loadMaps()
                 addedMap = map
             case .failure(let error): mapProblem = error.localizedDescription
