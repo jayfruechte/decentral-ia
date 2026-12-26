@@ -42,7 +42,16 @@ def main():
         help="Separate local database, e.g. after channel rotation",
     )
     p.add_argument("--port", type=int, default=0)
+    p.add_argument(
+        "--test-mesh-port",
+        type=int,
+        help="Loopback port for an isolated --test-mesh session",
+    )
     args = p.parse_args()
+    if args.test_mesh_port is not None and (
+        not args.test_mesh or not 1 <= args.test_mesh_port <= 65535
+    ):
+        p.error("--test-mesh-port needs --test-mesh and a port from 1 to 65535")
     drill = None
     if args.phone_drill:
         from station.drill import PhoneDrill
@@ -62,6 +71,7 @@ def main():
         args.demo,
         args.test_mesh,
         drill,
+        mesh_port=args.test_mesh_port,
     )
     sock = socket.socket()
     sock.bind(("127.0.0.1", args.port))
