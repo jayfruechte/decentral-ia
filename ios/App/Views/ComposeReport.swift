@@ -5,7 +5,7 @@ struct ComposeReport: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var category = Category.road
+    @State private var category = Category.road.rawValue
     @State private var description = ""
     @State private var source = Source.gps
     @State private var point: Coordinate?
@@ -64,7 +64,9 @@ struct ComposeReport: View {
         Form {
             Section {
                 Picker("Category", selection: $category) {
-                    ForEach(Compose.categories, id: \.self) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    ForEach(Compose.categories.map(CategoryChoice.init) + model.customCategories.map(CategoryChoice.init)) {
+                        Label($0.title, systemImage: $0.symbol).tag($0.id)
+                    }
                 }
                 .pickerStyle(.navigationLink) // room for long names at large text sizes
                 TextField("What's happening? Keep it short.", text: $description, axis: .vertical).lineLimit(2...5)

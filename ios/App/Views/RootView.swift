@@ -545,8 +545,8 @@ struct ReportRow: View {
         let outer = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         let heading = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         outer {
-            Image(systemName: report.category.symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 32, height: 32).background(report.category.color, in: Circle())
+            Image(systemName: report.symbol).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 32, height: 32).background(report.color, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 heading {
@@ -631,6 +631,7 @@ struct RadioScreen: View {
                 }
                 Section {
                     NavigationLink("Signing and contacts") { ContactsScreen() }
+                    NavigationLink("Your categories") { CategoriesScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
                     NavigationLink("Bitcoin transactions") { BitcoinScreen() }

@@ -2,8 +2,8 @@ import Foundation
 
 /// What the map and the report list show. Nothing is deleted: anything left out is still under History.
 struct ReportFilter: Equatable {
-    /// Categories turned off.
-    var hidden: Set<Category> = []
+    /// Categories turned off, by `Report.categoryKey`.
+    var hidden: Set<String> = []
     var signedOnly = false
     /// Miles around `center`; 0 means anywhere.
     var miles = 0
@@ -14,7 +14,7 @@ struct ReportFilter: Equatable {
     /// A distress message is always shown, whatever is set.
     func shows(_ report: Report) -> Bool {
         if report.category == .sos { return true }
-        if hidden.contains(report.category) { return false }
+        if hidden.contains(report.categoryKey) { return false }
         // A report with no location can't be measured, so it stays.
         if miles > 0, let center, let place = report.coordinate, center.distance(to: place) > Double(miles) * 1609.344 { return false }
         // Anyone can make a key, so only your own and your contacts' signatures count. A revoked one doesn't.
@@ -27,14 +27,14 @@ struct ReportFilter: Equatable {
 
     static func load(_ defaults: UserDefaults = .standard) -> ReportFilter {
         let point = defaults.array(forKey: "filterCenter") as? [Double]
-        return ReportFilter(hidden: Set((defaults.stringArray(forKey: "hiddenCategories") ?? []).compactMap(Category.init)),
+        return ReportFilter(hidden: Set(defaults.stringArray(forKey: "hiddenCategories") ?? []),
                      signedOnly: defaults.bool(forKey: "signedOnly"),
                      miles: defaults.integer(forKey: "filterMiles"),
                      center: point.flatMap { $0.count == 2 ? Coordinate(latitude: $0[0], longitude: $0[1]) : nil })
     }
 
     func save(_ defaults: UserDefaults = .standard) {
-        defaults.set(hidden.map(\.rawValue), forKey: "hiddenCategories")
+        defaults.set(Array(hidden), forKey: "hiddenCategories")
         defaults.set(signedOnly, forKey: "signedOnly")
         defaults.set(miles, forKey: "filterMiles")
         defaults.set(center.map { [$0.latitude, $0.longitude] }, forKey: "filterCenter")
@@ -47,14 +47,14 @@ struct Lifetimes: Equatable {
 
     /// Hours for any category without its own time; 0 means until you decline it.
     var hours = 0
-    /// Categories with their own time, 0 again meaning until you decline it.
-    var byCategory: [Category: Int] = [:]
+    /// Categories with their own time, by `Report.categoryKey`. 0 again means until you decline it.
+    var byCategory: [String: Int] = [:]
 
     /// When a report leaves the map; nil means it stays. A distress message always stays.
     func end(of report: Report) -> Date? {
         if report.category == .sos { return nil }
         if let own = report.keepUntil { return own == .distantFuture ? nil : own }
-        let hours = byCategory[report.category] ?? hours
+        let hours = byCategory[report.categoryKey] ?? hours
         return hours > 0 ? report.observedAt.addingTimeInterval(Double(hours) * 3600) : nil
     }
 
@@ -71,14 +71,13 @@ struct Lifetimes: Equatable {
     }
 
     static func load(_ defaults: UserDefaults = .standard) -> Lifetimes {
-        let saved = defaults.dictionary(forKey: "categoryHours") as? [String: Int] ?? [:]
-        return Lifetimes(hours: defaults.integer(forKey: "keepHours"),
-                         byCategory: Dictionary(uniqueKeysWithValues: saved.compactMap { name, hours in Category(rawValue: name).map { ($0, hours) } }))
+        Lifetimes(hours: defaults.integer(forKey: "keepHours"),
+                  byCategory: defaults.dictionary(forKey: "categoryHours") as? [String: Int] ?? [:])
     }
 
     func save(_ defaults: UserDefaults = .standard) {
         defaults.set(hours, forKey: "keepHours")
-        defaults.set(Dictionary(uniqueKeysWithValues: byCategory.map { ($0.key.rawValue, $0.value) }), forKey: "categoryHours")
+        defaults.set(byCategory, forKey: "categoryHours")
     }
 }
 

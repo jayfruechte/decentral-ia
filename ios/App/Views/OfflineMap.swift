@@ -391,12 +391,12 @@ struct OfflineMap: UIViewRepresentable {
 
         func show(_ report: Report, count: Int = 1) {
             frame = CGRect(x: 0, y: 0, width: 44, height: 44)
-            let badge = UIImageView(image: UIImage(systemName: report.category.symbol,
+            let badge = UIImageView(image: UIImage(systemName: report.symbol,
                                                    withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
             badge.frame = bounds.insetBy(dx: 5, dy: 5)
             badge.contentMode = .center
             badge.tintColor = .white
-            badge.backgroundColor = UIColor(report.category.color)
+            badge.backgroundColor = UIColor(report.color)
             badge.layer.cornerRadius = badge.bounds.width / 2
             badge.layer.borderWidth = 2.5
             badge.layer.borderColor = UIColor.white.cgColor
@@ -428,6 +428,19 @@ struct OfflineMap: UIViewRepresentable {
             accessibilityLabel = "\(report.title), \(report.status). \(report.details)"
                 + (count > 1 ? " One of \(count) reports here." : "")
         }
+    }
+}
+
+extension Report {
+    var color: Color { custom?.tint ?? category.color }
+}
+
+extension CustomCategory {
+    var tint: Color { Self.tint(color) }
+
+    static func tint(_ name: String) -> Color {
+        let hex = colors.first { $0.name == name }?.hex ?? colors[0].hex
+        return Color(red: Double(hex >> 16) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }
 

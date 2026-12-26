@@ -33,6 +33,18 @@ final class AppModel {
     /// Reports whose pins are on top of one another, to pick from.
     var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
+    /// Names, icons and colors the owner gave to other tags.
+    var customCategories = CustomCategory.load() {
+        didSet {
+            CustomCategory.save(customCategories)
+            // A deleted category's settings go too, so adding it again can't quietly hide reports.
+            let gone = Set(oldValue.map(\.tag)).subtracting(customCategories.map(\.tag))
+            if !filter.hidden.isDisjoint(with: gone) { filter.hidden.subtract(gone) }
+            if gone.contains(where: { lifetimes.byCategory[$0] != nil }) { gone.forEach { lifetimes.byCategory[$0] = nil } }
+            reports = reports.map { $0.named(by: customCategories) }
+            if let open = selected { selected = open.named(by: customCategories) }
+        }
+    }
     /// Kinds of useful places drawn on the map. None until someone asks.
     var shownPlaces = Set((UserDefaults.standard.stringArray(forKey: "shownPlaces") ?? []).compactMap(UsefulPlace.Kind.init)) {
         didSet { UserDefaults.standard.set(shownPlaces.map(\.rawValue).sorted(), forKey: "shownPlaces") }
@@ -332,10 +344,10 @@ final class AppModel {
     // MARK: Sending
 
     /// Queues a report. Throws `Compose.Problem` or `Outbox.NeedsPublicConfirmation`.
-    func sendReport(_ category: Category, description: String, at place: Coordinate?, sign: Bool = false,
+    func sendReport(_ tag: String, description: String, at place: Coordinate?, sign: Bool = false,
                     publicConfirmed: Bool = false) throws {
         let limit = sign ? Compose.maxBytes - DIA1.suffixBytes : Compose.maxBytes
-        let text = try Compose.checkedReport(category, description: description, at: place, limit: limit)
+        let text = try Compose.checkedReport(tag, description: description, at: place, limit: limit)
         guard sign, let identity else { return try queue(.report, text, publicConfirmed: publicConfirmed) }
         guard let channel, let outbox else { throw NoChannel() }
         try outbox.add(try DIA1.sign(text, key: identity.key), channel: channel, publicConfirmed: publicConfirmed)
@@ -731,7 +743,7 @@ final class AppModel {
 
     private func refresh() throws {
         guard let store else { return }
-        reports = try store.reports()
+        reports = try store.reports().map { $0.named(by: customCategories) }
         outgoing = try store.outgoing()
         now = Date()
         apart = try store.apart()

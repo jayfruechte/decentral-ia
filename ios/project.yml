@@ -106,6 +106,8 @@ targets:
         buildPhase: resources
       - path: ../docs/message-format/reports-file-vectors.json
         buildPhase: resources
+      - path: ../docs/message-format/custom-categories.json
+        buildPhase: resources
       - path: ../docs/message-format/bitcoin-relay-vectors.json
         buildPhase: resources
     settings:
