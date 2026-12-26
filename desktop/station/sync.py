@@ -54,6 +54,10 @@ class Refused(Exception):
     """The other side isn't who it should be, or broke a rule. Say nothing and hang up."""
 
 
+class HungUp(Refused):
+    """The other side closed the connection."""
+
+
 # Connection
 
 
@@ -87,6 +91,8 @@ class Channel:
         self.sent = self.received = 0
 
     def send(self, message):
+        # Reading may have left only a moment on the clock.
+        self.conn.settimeout(WAIT)
         self.conn.sendall(self.seal(json.dumps(message, ensure_ascii=False).encode()))
 
     def seal(self, plain):
@@ -124,7 +130,7 @@ def exactly(conn, size):
         conn.settimeout(left)
         part = conn.recv(min(size - len(data), 65536))
         if not part:
-            raise Refused("Hung up.")
+            raise HungUp
         data += part
     return bytes(data)
 
@@ -277,12 +283,20 @@ class Sync:
                 return dict(type="stale")
             skipped = []
             for r in reviews:
-                if not isinstance(r, dict) or type(r.get("id")) is not int:
+                if (
+                    not isinstance(r, dict)
+                    or type(r.get("id")) is not int
+                    or not 0 < r["id"] < 1 << 63
+                ):
                     raise Refused("Not a review.")
                 if not self._review(r):
                     skipped.append(r["id"])
             for mark in put:
-                if not isinstance(mark, dict) or not isinstance(mark.get("uid"), str):
+                if (
+                    not isinstance(mark, dict)
+                    or not isinstance(mark.get("uid"), str)
+                    or not UID.fullmatch(mark["uid"])
+                ):
                     raise Refused("Not a mark.")
                 if not is_mark(mark):
                     skipped.append(mark["uid"])
@@ -297,7 +311,7 @@ class Sync:
                         values,
                     )
             for uid in delete:
-                if not isinstance(uid, str):
+                if not isinstance(uid, str) or not UID.fullmatch(uid):
                     raise Refused("Not a mark.")
                 self.db.execute("delete from private_map where uid=?", (uid,))
             self.db.execute("update sync set counter=counter+1,synced=?", (time.time(),))
@@ -428,10 +442,15 @@ class Sync:
                 try:
                     self.serve(conn)
                     self.problem = ""
+                except HungUp:
+                    pass
                 except Refused as exc:
                     self.problem = str(exc)
                 except OSError:
                     pass
+                except Exception:
+                    # One bad visitor must not stop the owner's next sync.
+                    self.problem = "Sync stopped because of an unexpected problem."
 
     def _psk(self, mode, wanted):
         with self.lock:
@@ -468,6 +487,7 @@ class Sync:
         to_desktop, to_phone, confirm_d, confirm_p, lasting = session(
             shared, psk, transcript
         )
+        conn.settimeout(WAIT)
         conn.sendall(public + tag(confirm_d, transcript))
         if not hmac.compare_digest(exactly(conn, 32), tag(confirm_p, transcript)):
             with self.lock:
@@ -483,12 +503,7 @@ class Sync:
                 self.db.execute("update sync set key=?", (lasting,))
         channel = Channel(conn, to_phone, to_desktop)
         while True:
-            try:
-                m = channel.receive()
-            except Refused as exc:
-                if str(exc) == "Hung up.":
-                    return
-                raise
+            m = channel.receive()
             kind = m.get("type")
             if kind == "get":
                 channel.send(self.state())
