@@ -245,6 +245,8 @@ def test_my_counties_and_warnings_come_first():
     w.heard(live("SVR", counties="-019001", length="0015"))
     w.heard(live("TOR", length="0600"))
     assert [a["event"] for a in w.active()] == ["TOR", "TOA", "SVR"]
+    w.heard(live("FFW"), drill=True)
+    assert w.active()[-1]["drill"]
 
 
 def test_mesh_alerts_end_and_can_be_declined():
