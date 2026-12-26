@@ -258,7 +258,7 @@ def test_mesh_alerts_end_and_can_be_declined():
 
 def test_silence_is_reported(monkeypatch):
     w = station(False)
-    monkeypatch.setattr(weather.shutil, "which", lambda name: None)
+    monkeypatch.setattr(weather.shutil, "which", lambda name, path=None: None)
     w.configure(Settings(listen=True))
     assert w.info()["status"] == "Not listening"
     assert "Install rtl_fm and multimon-ng" in w.problem
