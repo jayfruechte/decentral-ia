@@ -1,3 +1,4 @@
+import { metro } from "./Regions";
 import { FollowUps } from "./FollowUps";
 import {
   Grouping,
@@ -192,7 +193,7 @@ function App() {
       ignore = true;
       clearTimeout(t);
     };
-  }, [where]);
+  }, [where, data.mapHome, data.regions?.map((r) => r.revision).join()]);
   const match = resolved?.input === where ? resolved : undefined;
   const unresolved = !!where.trim() && !match?.point;
   const text = compose
@@ -218,8 +219,13 @@ function App() {
       change(compose ? "Reports" : "Chat");
     });
   const point = (lon: number, lat: number) => {
-    if (Math.abs(lon + 93.635) > 0.255 || Math.abs(lat - 41.62) > 0.16) {
-      if (placing || compose) warn("Select a point within the Des Moines map.");
+    if (
+      ![metro, ...(data.regions ?? [])].some(
+        ({ bounds: [w, s, e, n] }) =>
+          w <= lon && lon <= e && s <= lat && lat <= n,
+      )
+    ) {
+      if (placing || compose) warn("Select a point within an installed map.");
       return;
     }
     if (compose) {
@@ -753,6 +759,9 @@ function App() {
           </footer>
         </aside>
         <MapHistory
+          regions={data.regions ?? []}
+          home={data.mapHome ?? ""}
+          refresh={refresh}
           tab={tab}
           temporary={data.demo || data.testMesh}
           rows={mapRows}

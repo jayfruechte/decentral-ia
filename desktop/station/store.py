@@ -7,6 +7,7 @@ import time
 from .protocol import interpret
 from . import signing as sig
 from .contacts import Contacts
+from .maps import Maps
 
 
 class Store:
@@ -25,6 +26,7 @@ class Store:
             self.db.execute(
                 "create table if not exists apart (a integer,b integer,primary key(a,b))"
             )
+            self.maps = Maps(self.db)
             self.contacts = Contacts(self.db)
             self.db.execute(
                 "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
@@ -123,7 +125,9 @@ class Store:
                     raise ValueError("Unlock your identity in Contacts first.")
                 text, frame = sig.sign(self.contacts.key, text, int(now))
             suffix = sig.SUFFIX.search(text)
-            parsed = interpret(text[: suffix.start()] if suffix else text)
+            parsed = interpret(
+                text[: suffix.start()] if suffix else text, self.maps.areas()
+            )
             if (
                 packet
                 and suffix
@@ -293,8 +297,7 @@ class Store:
                 and r["kind"] != "CHAT"
                 and lon is not None
                 and lat is not None
-                and -93.89 <= lon <= -93.38
-                and 41.46 <= lat <= 41.78
+                and self.maps.contains(lon, lat)
             ):
                 # What arrived is kept, so a moved pin can be put back.
                 if not r["moved"]:

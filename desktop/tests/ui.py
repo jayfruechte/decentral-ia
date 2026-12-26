@@ -335,6 +335,24 @@ with sync_playwright() as p:
     places.keyboard.press("Escape")
     places.locator(".usefulMarker").first.wait_for(state="detached")
     assert launch.evaluate("el => document.activeElement === el")
+    places.get_by_role("button", name="Offline maps").click()
+    places.get_by_label("Add or replace").set_input_files(
+        Path(__file__).resolve().parents[1] / "maps/story-county.diamap"
+    )
+    ames = places.locator(".regionRow").filter(has_text="Ames")
+    ames.get_by_text("Set home").click()
+    ames.get_by_text("Home", exact=True).wait_for()
+    with places.expect_response(
+        lambda r: "/api/maps/story-county/" in r.url and r.status == 200
+    ):
+        ames.get_by_text("Show on map").click()
+    places.reload()
+    places.locator('canvas[data-ready="true"]').wait_for()
+    places.get_by_role("button", name="Offline maps").click()
+    ames.get_by_text("Home", exact=True).wait_for()
+    places.once("dialog", lambda d: d.accept())
+    ames.get_by_text("Remove").click()
+    ames.wait_for(state="detached")
     places.close()
     print("UI drill passed")
     browser.close()

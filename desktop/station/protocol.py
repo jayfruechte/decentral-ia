@@ -104,9 +104,9 @@ def index():
 CORNERS = index()
 
 
-def matches(a, b):
+def matches(a, b, corners=CORNERS):
     hits = []
-    for first, second, point in CORNERS.get((a[0], b[0]), []):
+    for first, second, point in corners.get((a[0], b[0]), []):
         if all(
             expected is None or expected == actual
             for expected, actual in zip(a + b, first + second)
@@ -138,7 +138,7 @@ class Reading(NamedTuple):
     note: str = ""
 
 
-def interpret(text):
+def interpret(text, areas=None):
     text = text.strip()
     chat = Reading("CHAT", "", text)
     match = re.match(r"^#([\w-]+)[:,]?(?:\s+|$)", text)
@@ -173,31 +173,44 @@ def interpret(text):
             if place == "HERE"
             else "Sent without a location",
         )
-    for sep in PAIR.finditer(body):
-        left, right = body[: sep.start()].split(), body[sep.end() :].split()
-        for i in range(min(6, len(left)), 0, -1):
-            a = " ".join(left[-i:])
-            for j in range(min(6, len(right)), 0, -1):
-                b = " ".join(right[:j])
-                points = matches(street(a), street(b))
-                if not points:
-                    continue
-                location = f"{a} & {b}".strip(" |,;")
-                detail = tidy(" ".join(left[:-i]), " ".join(right[j:]))
-                if len(points) == 1:
-                    return Reading(kind, location, detail, *points[0])
-                near = [p for p in points if distance(CENTRAL, p) <= 10000]
-                if len(near) == 1:
+    areas = areas or [("Des Moines", CENTRAL, CORNERS)]
+    for area, (name, center, corners) in enumerate(areas):
+        for sep in PAIR.finditer(body):
+            left, right = body[: sep.start()].split(), body[sep.end() :].split()
+            for i in range(min(6, len(left)), 0, -1):
+                a = " ".join(left[-i:])
+                for j in range(min(6, len(right)), 0, -1):
+                    b = " ".join(right[:j])
+                    points = matches(street(a), street(b), corners)
+                    if not points:
+                        continue
+                    location = f"{a} & {b}".strip(" |,;")
+                    detail = tidy(" ".join(left[:-i]), " ".join(right[j:]))
+                    if area:
+                        return Reading(
+                            kind,
+                            location,
+                            detail,
+                            note=f"Crossing on {name} map. Review its location.",
+                        )
+                    for _, _, other in areas[1:]:
+                        for point in matches(street(a), street(b), other):
+                            if all(distance(point, p) >= 150 for p in points):
+                                points.append(point)
+                    if len(points) == 1:
+                        return Reading(kind, location, detail, *points[0])
+                    near = [p for p in points if distance(center, p) <= 10000]
+                    if len(near) == 1:
+                        return Reading(
+                            kind,
+                            location,
+                            detail,
+                            *near[0],
+                            note=f"Only match within 10 km of central {name}. Other crossings exist.",
+                        )
                     return Reading(
-                        kind,
-                        location,
-                        detail,
-                        *near[0],
-                        note="Only match within 10 km of central Des Moines. Other crossings exist.",
+                        kind, location, detail, note=f"{len(points)} possible crossings"
                     )
-                return Reading(
-                    kind, location, detail, note=f"{len(points)} possible crossings"
-                )
     if kind not in TAGS and " | " not in body:
         return chat
     return Reading(kind, body.partition(" | ")[0], body, note="Location unclear")
