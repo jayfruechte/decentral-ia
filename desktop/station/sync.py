@@ -450,7 +450,6 @@ class Sync:
                     continue
                 try:
                     self.serve(conn)
-                    self.problem = ""
                 except HungUp:
                     pass
                 except Refused as exc:
@@ -510,6 +509,7 @@ class Sync:
                     raise Refused("That code was already used.")
                 self.code = None
                 self.db.execute("update sync set key=?", (lasting,))
+        self.problem = ""
         channel = Channel(conn, to_phone, to_desktop)
         while True:
             m = channel.receive()

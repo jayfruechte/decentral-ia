@@ -165,6 +165,9 @@ def test_wrong_confirmation_pairs_nobody(store):
         phone.ask(type="get")
     until(lambda: "wrong code" in store.sync.problem)
     assert not store.sync.info()["paired"]
+    # An old warning goes away once the phone gets in.
+    pair(store)
+    assert not store.sync.info()["problem"]
 
 
 def test_nothing_is_said_to_a_stranger(store):
