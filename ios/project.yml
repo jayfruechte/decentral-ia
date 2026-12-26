@@ -30,6 +30,9 @@ targets:
       - path: App/Resources/Map
         type: folder
         buildPhase: resources
+      # The desktop app uses the same outlines.
+      - path: ../desktop/data/counties.json
+        buildPhase: resources
     dependencies:
       - package: MapLibre
     settings:
@@ -109,6 +112,8 @@ targets:
       - path: ../docs/message-format/custom-categories.json
         buildPhase: resources
       - path: ../docs/message-format/bitcoin-relay-vectors.json
+        buildPhase: resources
+      - path: ../docs/message-format/weather-alerts.json
         buildPhase: resources
     settings:
       base:

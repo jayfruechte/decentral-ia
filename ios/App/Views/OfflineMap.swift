@@ -25,6 +25,7 @@ struct OfflineMap: UIViewRepresentable {
     var coverage: [CoverageCell] = []
     /// Added maps. The map is drawn again when they change.
     var maps: [AddedMap] = []
+    var alerts: [AlertOutline] = []
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -61,6 +62,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.draw(lines, measuring, on: map)
         context.coordinator.show(places, on: map)
         context.coordinator.show(coverage, on: map)
+        context.coordinator.show(alerts, on: map)
         context.coordinator.move(to: focus, on: map)
     }
 
@@ -120,8 +122,10 @@ struct OfflineMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             shownPlaces = []
             shownCoverage = []
+            shownAlerts = []
             show(parent.places, on: mapView)
             show(parent.coverage, on: mapView)
+            show(parent.alerts, on: mapView)
         }
 
         func show(_ places: [UsefulPlace], on map: MLNMapView) {
@@ -183,6 +187,34 @@ struct OfflineMap: UIViewRepresentable {
                 layer.fillOpacity = NSExpression(forConstantValue: 0.45)
                 layer.fillAntialiased = NSExpression(forConstantValue: false)
                 if let roads = style.layer(withIdentifier: "road-edge") { style.insertLayer(layer, below: roads) } else { style.addLayer(layer) }
+            }
+        }
+
+        private var shownAlerts: [AlertOutline] = []
+
+        /// Borders of counties with a weather alert.
+        func show(_ alerts: [AlertOutline], on map: MLNMapView) {
+            guard alerts != shownAlerts, let style = map.style else { return }
+            shownAlerts = alerts
+            for isWarning in [false, true] {
+                let name = isWarning ? "weather-warning" : "weather-watch"
+                let shape = MLNShapeCollectionFeature(shapes: alerts.filter { $0.isWarning == isWarning }.flatMap { outline in
+                    (County.all[outline.county]?.rings ?? []).map { ring in
+                        let points = ring.filter { $0.count == 2 }.map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) }
+                        return MLNPolylineFeature(coordinates: points, count: UInt(points.count))
+                    }
+                })
+                if let source = style.source(withIdentifier: name) as? MLNShapeSource {
+                    source.shape = shape
+                    continue
+                }
+                let source = MLNShapeSource(identifier: name, shape: shape)
+                style.addSource(source)
+                let layer = MLNLineStyleLayer(identifier: name, source: source)
+                layer.lineColor = NSExpression(forConstantValue: isWarning ? UIColor(red: 0.75, green: 0.15, blue: 0.18, alpha: 1) : UIColor(red: 0.70, green: 0.42, blue: 0, alpha: 1))
+                layer.lineWidth = NSExpression(forConstantValue: 4)
+                layer.lineJoin = NSExpression(forConstantValue: "round")
+                style.addLayer(layer)
             }
         }
 
