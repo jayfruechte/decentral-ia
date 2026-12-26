@@ -412,7 +412,7 @@ class Store:
     def dispatch(self, send, packet_ref=None):
         with self.lock, self.db:
             self.db.execute(
-                "update entries set delivery='Stale' where delivery='Queued' and created<?",
+                "update entries set delivery='Stale' where delivery='Queued' and urgent is null and created<?",
                 (time.time() - 900,),
             )
             self.db.execute(

@@ -79,8 +79,12 @@ TRAILER = re.compile(
     r" \[SAME ([A-Z]{3}) (\d{3})(\d{2})(\d{2})\+(\d{2})([0-5]\d) (\S{1,8})((?: \d{6}){1,31})\]$"
 )
 BYTES = 165
+EVERYWHERE = {"000000", "019000"}
+CLOCK = "This computer's clock looks wrong. Alerts still go out, but check the time."
 # The stations test every Wednesday. Longer than this without hearing anything is a problem.
 QUIET_DAYS = 9
+GONE = "No sound from the receiver. Check that it's plugged in."
+STOPPED = "The decoder stopped. Trying again."
 
 
 class Alert(NamedTuple):
@@ -89,6 +93,8 @@ class Alert(NamedTuple):
     minutes: int
     issuer: str
     counties: tuple
+    # How many more counties the message had no room to name.
+    more: int = 0
 
     @property
     def end(self):
@@ -135,13 +141,36 @@ def read_header(line, now):
     return build(m[2], *map(int, (m[6], m[7], m[8], m[4], m[5])), m[9], counties, now)
 
 
-def read_message(text, now):
+def whole(codes):
+    """A first digit other than 0 means part of a county. Count the whole one."""
+    return {"0" + c[1:] for c in codes}
+
+
+def unsigned(text):
+    return re.sub(r" \[D1:[0-9a-f]{32}\]$", "", text)
+
+
+def combine(a, b):
+    """Two copies of one alert that name different counties."""
+    counties = tuple(dict.fromkeys((*a.counties, *b.counties)))
+    more = max(
+        (c.more - len(whole(counties) - whole(c.counties)) for c in (a, b)), default=0
+    )
+    return a._replace(counties=counties, more=max(0, more))
+
+
+def read_message(text, now, checked=True):
     """An alert someone passed along, or None."""
     m = TRAILER.search(text)
     if not m or not text.upper().startswith("#WEATHER "):
         return None
     counties = tuple(m[8].split())
-    return build(m[1], *map(int, (m[2], m[3], m[4], m[5], m[6])), m[7], counties, now)
+    found = build(m[1], *map(int, (m[2], m[3], m[4], m[5], m[6])), m[7], counties, now)
+    # Nobody passes along an alert from another day. It's mistyped or made up.
+    if not found or checked and abs(found.start - now) > 86400:
+        return None
+    more = re.search(r" \+(\d{1,2}) more$", text[: m.start()])
+    return found._replace(more=int(more[1])) if more else found
 
 
 def clock(at, now):
@@ -162,10 +191,9 @@ def repair(copies):
 
 def write_message(alert, chosen, now, drill=False):
     """The report to send, or None if it covers none of the chosen counties."""
-    # A first digit other than 0 means part of a county. The whole one still needs to know.
-    codes = sorted({"0" + c[1:] for c in alert.counties} & set(chosen))
+    codes = sorted(whole(alert.counties) & set(chosen))
     # A code of zeros is everywhere; a state's code with no county is the whole state.
-    if {"0" + c[1:] for c in alert.counties} & {"000000", "019000"}:
+    if whole(alert.counties) & EVERYWHERE:
         codes = sorted(chosen)
     start = datetime.fromtimestamp(alert.start, timezone.utc)
     for count in range(len(codes), 0, -1):
@@ -201,13 +229,15 @@ class Weather:
         self.copies = deque(maxlen=3)
         with self.lock, self.db:
             self.db.execute(
-                "create table if not exists weather_alerts (key text primary key, event text, start real, minutes integer, issuer text, counties text, heard real, sent text, drill integer)"
+                "create table if not exists weather_alerts (key text primary key, event text, start real, minutes integer, issuer text, counties text, heard real, sent integer, drill integer, until real)"
             )
             self.db.execute(
-                "create table if not exists weather_settings (id integer primary key check(id=1), value text)"
+                "create table if not exists weather_settings (id integer primary key check(id=1), value text, since real)"
             )
-            row = self.db.execute("select value from weather_settings").fetchone()
+            row = self.db.execute("select value,since from weather_settings").fetchone()
         self.settings = Settings(**json.loads(row[0])) if row else Settings()
+        # When the owner turned listening on.
+        self.since = row[1] if row else None
 
     def configure(self, new):
         if new.channel not in CHANNELS:
@@ -222,10 +252,14 @@ class Weather:
             self.settings.channel,
             self.settings.listen,
         )
+        if not new.listen:
+            self.since = None
+        elif self.since is None:
+            self.since = time.time()
         with self.lock, self.db:
             self.db.execute(
-                "insert or replace into weather_settings values(1,?)",
-                (new.model_dump_json(),),
+                "insert or replace into weather_settings values(1,?,?)",
+                (new.model_dump_json(), self.since),
             )
             self.settings = new
         if restart:
@@ -250,16 +284,16 @@ class Weather:
         alert = read_header(line, now)
         if not alert:
             return None
-        # A Raspberry Pi has no clock battery. Without internet its time can be far off.
-        if abs(alert.start - now) > 86400:
-            self.problem = (
-                "This computer's clock looks wrong, so alerts can't be passed along."
-            )
-        elif self.problem.startswith("This computer's clock"):
+        # It was just on the air, so it's in effect. If the times disagree, this computer's
+        # clock is wrong: a Raspberry Pi without internet often is. Count from now instead.
+        until = alert.end
+        if not alert.start - 600 <= now < alert.end:
+            until, self.problem = now + alert.minutes * 60, CLOCK
+        elif self.problem == CLOCK:
             self.problem = ""
         with self.lock, self.db:
             if not self.db.execute(
-                "insert or ignore into weather_alerts values(?,?,?,?,?,?,?,'',?)",
+                "insert or ignore into weather_alerts values(?,?,?,?,?,?,?,null,?,?)",
                 (
                     alert.key,
                     alert.event,
@@ -269,6 +303,7 @@ class Weather:
                     " ".join(alert.counties),
                     now,
                     int(drill),
+                    until,
                 ),
             ).rowcount:
                 return None
@@ -276,36 +311,48 @@ class Weather:
                 "delete from weather_alerts where heard<? and key!=?",
                 (now - 90 * 86400, alert.key),
             )
-            self._pass_along(alert, now, drill)
+            self._pass_along(alert, until, now, drill)
         return alert
 
-    def _pass_along(self, alert, now, drill):
+    def _pass_along(self, alert, until, now, drill):
         s = self.settings
         if (
             not s.send
             or not self.can_send
             or alert.event in TESTS
             or alert.event not in s.events
-            or alert.end <= now
-            or abs(alert.start - now) > 86400
-            or self._already_on_mesh(alert, now)
         ):
             return
-        text = write_message(alert, s.counties, now, drill)
-        if text:
-            self.store.add(text, "You", delivery="Queued", now=now, urgent=alert.end)
+        # With a wrong clock, the alert's own start is the better "now" for its words.
+        text = write_message(
+            alert, s.counties, now if until == alert.end else alert.start, drill
+        )
+        if text and not self._already_on_mesh(text, now, drill):
+            rid = self.store.add(
+                text, "You", delivery="Queued", now=now, urgent=until
+            )
             self.db.execute(
-                "update weather_alerts set sent=? where key=?", (text, alert.key)
+                "update weather_alerts set sent=? where key=?", (rid, alert.key)
             )
 
-    def _already_on_mesh(self, alert, now):
-        return any(
-            (found := read_message(body, now)) and found.key == alert.key
-            for (body,) in self.db.execute(
-                "select body from entries where kind='WEATHER' and created>? and origin='Mesh'",
-                (now - 86400,),
+    def _already_on_mesh(self, text, now, drill):
+        """Only if others already told everyone we would: another station may cover other counties."""
+        ours = read_message(text, now, checked=False)
+        told = set()
+        for body, created in self._from_mesh(now - 86400):
+            theirs = read_message(body, created)
+            if theirs and theirs.key == ours.key and ("| DRILL " in body) == drill:
+                told |= whole(theirs.counties)
+        return whole(ours.counties) <= told
+
+    def _from_mesh(self, since):
+        return [
+            (unsigned(body), created)
+            for body, created in self.db.execute(
+                "select body,created from entries where kind='WEATHER' and status!='Declined' and origin='Mesh' and damaged is null and created>?",
+                (since,),
             )
-        )
+        ]
 
     def active(self, now=None):
         """Alerts in effect, from this receiver and from others on the mesh."""
@@ -313,12 +360,10 @@ class Weather:
         found = {}
         with self.lock:
             rows = self.db.execute(
-                "select * from weather_alerts where start+minutes*60>?", (now,)
+                "select w.*,e.delivery from weather_alerts w left join entries e on e.id=w.sent where until>?",
+                (now,),
             ).fetchall()
-            passed = self.db.execute(
-                "select body,created from entries where kind='WEATHER' and status!='Declined' and origin='Mesh' and damaged is null and created>?",
-                (now - 100 * 3600,),
-            ).fetchall()
+            passed = self._from_mesh(now - 100 * 3600)
         for r in rows:
             a = Alert(
                 r["event"],
@@ -327,22 +372,33 @@ class Weather:
                 r["issuer"],
                 tuple(r["counties"].split()),
             )
-            found[a.key] = (a, "receiver", bool(r["sent"]), bool(r["drill"]))
+            found[a.key, bool(r["drill"])] = (
+                a,
+                r["until"],
+                "receiver",
+                r["delivery"] or "",
+            )
         for body, created in passed:
-            a = read_message(re.sub(r" \[D1:[0-9a-f]{32}\]$", "", body), created)
-            if a and a.end > now and a.event not in TESTS:
-                found.setdefault(a.key, (a, "mesh", False, "| DRILL " in body))
+            a, drill = read_message(body, created), "| DRILL " in body
+            if not a or a.end <= now or a.event in TESTS:
+                continue
+            if (a.key, drill) in found:
+                # Stations pass along different counties of the same alert.
+                b, until, source, sent = found[a.key, drill]
+                a = combine(b, a)
+            else:
+                until, source, sent = a.end, "mesh", ""
+            found[a.key, drill] = (a, until, source, sent)
         shown = [
             dict(
                 key=a.key,
                 event=a.event,
                 title=a.title,
-                until=a.end,
+                until=until,
                 issuer=a.issuer,
-                counties=[c for c in ("0" + c[1:] for c in a.counties) if c in COUNTIES],
-                everywhere=bool(
-                    {"0" + c[1:] for c in a.counties} & {"000000", "019000"}
-                ),
+                counties=[c for c in sorted(whole(a.counties)) if c in COUNTIES],
+                more=a.more,
+                everywhere=bool(whole(a.counties) & EVERYWHERE),
                 test=a.event in TESTS,
                 source=source,
                 sent=sent,
@@ -350,9 +406,18 @@ class Weather:
                 areas=[],
                 unlisted=False,
             )
-            for a, source, sent, drill in found.values()
+            for (_, drill), (a, until, source, sent) in found.items()
         ]
-        return sorted(self.online.add_to(shown, now), key=lambda a: a["until"])
+        chosen = set(self.settings.counties)
+        return sorted(
+            self.online.add_to(shown, now),
+            key=lambda a: (
+                a["test"],
+                not (a["everywhere"] or chosen & set(a["counties"])),
+                not a["title"].endswith(("Warning", "Immediate")),
+                a["until"],
+            ),
+        )
 
     def info(self):
         now = time.time()
@@ -372,8 +437,8 @@ class Weather:
             else None,
             quiet=bool(
                 self.settings.listen
-                and last
-                and now - last[1] > QUIET_DAYS * 86400
+                and now - max(last[1] if last else 0, self.since or now)
+                > QUIET_DAYS * 86400
             ),
             checked=self.online.checked or None,
             onlineProblem=self.online.problem,
@@ -438,7 +503,11 @@ class Weather:
 
         def read():
             for line in decoder.stdout:
-                self.decoded(line.decode("ascii", "replace"))
+                try:
+                    self.decoded(line.decode("ascii", "replace"))
+                except Exception as exc:
+                    # Keep reading. One bad alert mustn't cost us the next.
+                    self.problem = f"An alert couldn't be handled ({type(exc).__name__})."
 
         reader = threading.Thread(target=read, daemon=True)
         reader.start()
@@ -460,17 +529,17 @@ class Weather:
                 if not sound:
                     break
                 self.audio, self.status = time.time(), "Listening"
-                if self.problem and not self.problem.startswith("This computer's"):
+                if self.problem in (GONE, STOPPED):
                     self.problem = ""
                 decoder.stdin.write(sound)
                 decoder.stdin.flush()
         except BrokenPipeError:
-            return "The decoder stopped. Trying again."
+            return STOPPED
         finally:
             for p in (tuner, decoder):
                 p.kill()
                 p.wait()
-        return "No sound from the receiver. Check that it's plugged in."
+        return GONE
 
 
 class Drill(BaseModel):

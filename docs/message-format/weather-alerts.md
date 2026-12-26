@@ -16,7 +16,8 @@ A station with a weather radio receiver hears a National Weather Service alert a
 ## Rules for a station
 - Off until the owner turns it on. They choose the counties and the events.
 - **Never send a test** (`RWT`, `RMT`, `NPT`, `DMO`), an alert that has ended, or a made-up or replayed one. A drill belongs on a pretend mesh, with `DRILL` before the event.
-- Send each alert once. The same event, start, length and issuing station is the same alert, even if another station sent it first with other counties.
+- Send each alert once. The same event, start, length and issuing station is the same alert. Skip it only if others on the mesh have already named every county you would.
+- If the alert's times and the station's clock disagree, trust the alert: it was just on the air. Send it, and warn the owner about the clock.
 - An alert goes ahead of everything else waiting.
 - Never play or transmit the alert tones themselves.
 - Say when the receiver has gone quiet. No alerts must not look the same as no reception.
@@ -24,6 +25,8 @@ A station with a weather radio receiver hears a National Weather Service alert a
 ## Rules for a reader
 - Read the brackets only at the end of a `#WEATHER` report, before any ` [D1:…]`. If they don't fit the form, show the words and nothing more.
 - The year isn't sent. Use the one that puts the start closest to when the message was heard.
+- If the start is more than a day from when it was heard, show the words and nothing more.
+- Stations name different counties of the same alert. Combine them, and show any `+3 more`.
 - Stop showing it as active when it ends. Keep the report.
 - Shade a county, if the app has its outline. Say it is the whole county, not the storm's path.
 
