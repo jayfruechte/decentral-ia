@@ -129,9 +129,11 @@ struct FollowUpComposer: View {
                     Button("Send") { send() }.disabled(channel == nil || followUp.details.isEmpty || bytes > limit)
                 }
             }
-            .confirmationDialog("\(report.channel) is public: anyone can read it. Send anyway?", isPresented: $confirmingPublic,
-                                titleVisibility: .visible) {
-                Button("Send on the public channel") { send(publicConfirmed: true) }
+            .alert("Send on a public channel?", isPresented: $confirmingPublic) {
+                Button("Send") { send(publicConfirmed: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Anyone can read \(report.channel).")
             }
         }
     }

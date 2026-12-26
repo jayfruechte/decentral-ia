@@ -21,7 +21,10 @@ struct MapsScreen: View {
                     VStack(alignment: .leading, spacing: 6) {
                         row(map.name, detail: [map.day, ByteCountFormatter.string(fromByteCount: Int64(map.bytes), countStyle: .file)]
                             .compactMap { $0 }.joined(separator: " · "), center: map.middle)
-                        Button("Delete", role: .destructive) { deleting = map }.buttonStyle(.borderless).font(.subheadline)
+                        Button(role: .destructive) { deleting = map } label: {
+                            Text("Delete").frame(minWidth: 60, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless).font(.subheadline)
                             .accessibilityLabel("Delete \(map.name)")
                     }
                 }
@@ -49,10 +52,12 @@ struct MapsScreen: View {
         .fileImporter(isPresented: $opening, allowedContentTypes: [.offlineMap, .data]) { result in
             if case .success(let url) = result { model.addMap(url) }
         }
-        .confirmationDialog("Delete the \(deleting?.name ?? "") map? Reports stay, but the map behind them will be blank there.",
-                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                            titleVisibility: .visible, presenting: deleting) { map in
+        .alert("Delete the \(deleting?.name ?? "") map?",
+               isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { map in
             Button("Delete map", role: .destructive) { model.delete(map) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Reports stay, but the map behind them will be blank there.")
         }
     }
 

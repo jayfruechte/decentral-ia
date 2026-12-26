@@ -67,9 +67,11 @@ struct ChatScreen: View {
             .safeAreaInset(edge: .bottom) { composer }
             .navigationTitle(model.channel?.title ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog("\(model.channel?.title ?? "This channel") is public: anyone can read it\(located ? ", including your location" : ""). Send anyway?",
-                                isPresented: $confirmingPublic, titleVisibility: .visible) {
-                Button("Send on the public channel") { send(publicConfirmed: true) }
+            .alert("Send on a public channel?", isPresented: $confirmingPublic) {
+                Button("Send") { send(publicConfirmed: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Anyone can read \(model.channel?.title ?? "this channel")\(located ? ", including your location" : "").")
             }
         }
     }

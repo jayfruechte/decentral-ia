@@ -49,8 +49,11 @@ struct CoverageScreen: View {
         }
         .navigationTitle("Radio coverage")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Delete the whole coverage map? This can't be undone.", isPresented: $deleting, titleVisibility: .visible) {
+        .alert("Delete the whole coverage map?", isPresented: $deleting) {
             Button("Delete it all", role: .destructive) { model.deleteCoverage() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This can't be undone.")
         }
     }
 }
