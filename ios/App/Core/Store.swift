@@ -45,6 +45,8 @@ struct Report: Identifiable, Equatable {
     var channel = ""
     /// Other transmissions of this same signed report.
     var repeats: [ReportKey] = []
+    /// It came in a file from someone nearby. This phone's radio never heard it.
+    var fromFile = false
     /// What people have added since, oldest first.
     var followUps: [FollowUp.Entry] = []
 
@@ -270,15 +272,83 @@ final class Store {
                 try run("PRAGMA user_version = 8")
             }
         }
+        if version < 9 {
+            try transaction {
+                try run("ALTER TABLE messages ADD COLUMN from_file INTEGER NOT NULL DEFAULT 0")
+                // Kept for good, so a report can be handed on with its proof. The proofs table only holds the newest.
+                try run("ALTER TABLE signatures ADD COLUMN frame BLOB")
+                let frames = try rows("SELECT from_node, frame FROM proofs") { ($0.int(0), $0.data(1) ?? Data()) }
+                for (from, frame) in frames {
+                    guard let proof = DIA1.check(frame) else { continue }
+                    try run("UPDATE signatures SET frame = ? WHERE from_node = ? AND report_id = ? AND public_key = ?",
+                            [frame, from, proof.reportID, proof.publicKey])
+                }
+                try run("PRAGMA user_version = 9")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
 
     /// Saves a message. False if this exact transmission was already saved.
-    func save(from: UInt32, packet: UInt32, channel: String, text: String, at date: Date, radioSigned: Bool) throws -> Bool {
-        try run("INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?,?)",
-                [Int64(from), Int64(packet), channel, text, date.timeIntervalSince1970, Int64(radioSigned ? 1 : 0)])
+    /// What the radio hears replaces the same transmission from a file. Call it inside a transaction.
+    func save(from: UInt32, packet: UInt32, channel: String, text: String, at date: Date, radioSigned: Bool,
+              fromFile: Bool = false) throws -> Bool {
+        let key = [Int64(from), Int64(packet)]
+        if !fromFile, let old = try rows("SELECT text FROM messages WHERE from_node = ? AND packet = ? AND from_file = 1", key,
+                                         read: { $0.string(0) }).first {
+            // Decisions about other words, or a signature for them, don't carry over.
+            let same = old == text
+            for table in ["reports", "followups"] + (same ? [] : ["signatures", "decisions", "incidents", "apart"]) + ["messages"] {
+                try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", key)
+            }
+            if !same { try run("DELETE FROM apart WHERE other_from = ? AND other_packet = ?", key) }
+        }
+        try run("INSERT OR IGNORE INTO messages VALUES(?,?,?,?,?,?,?)",
+                key + [channel, text, date.timeIntervalSince1970, Int64(radioSigned ? 1 : 0), Int64(fromFile ? 1 : 0)])
         return sqlite3_changes(db) > 0
+    }
+
+    /// The text saved for a transmission, or nil.
+    func savedText(_ key: ReportKey) throws -> String? {
+        try rows("SELECT text FROM messages WHERE from_node = ? AND packet = ?", [Int64(key.from), Int64(key.packet)]) { $0.string(0) }
+            .first ?? nil
+    }
+
+    /// Notes a signature that has been checked against the saved text.
+    func sign(_ key: ReportKey, _ proof: DIA1.Proof, frame: Data) throws {
+        try run("INSERT OR IGNORE INTO signatures VALUES(?,?,?,?,?,?)",
+                [Int64(key.from), Int64(key.packet), proof.publicKey, proof.reportID, proof.observedAt.timeIntervalSince1970, frame])
+    }
+
+    /// What can be handed on from one channel, newest first: reports and follow-ups this phone heard, sent, or can prove.
+    func shareable(channel: String, since: Date) throws -> [ReportsFile.Message] {
+        try rows("""
+            SELECT m.from_node, m.packet, m.received_at, m.text, s.frame FROM messages m \
+            LEFT JOIN signatures s ON s.from_node = m.from_node AND s.packet = m.packet \
+            LEFT JOIN decisions d ON d.from_node = m.from_node AND d.packet = m.packet \
+            LEFT JOIN outgoing o ON o.from_node = m.from_node AND o.packet = m.packet \
+            WHERE m.channel = ? AND m.received_at >= ? AND (m.from_file = 0 OR s.frame IS NOT NULL) \
+            AND d.verdict IS NOT 'declined' AND (o.state IS NULL OR o.state IN ('sent', 'uncertain', 'dismissed')) \
+            AND (EXISTS(SELECT 1 FROM reports r WHERE r.from_node = m.from_node AND r.packet = m.packet) \
+            OR EXISTS(SELECT 1 FROM followups f WHERE f.from_node = m.from_node AND f.packet = m.packet)) \
+            ORDER BY m.received_at DESC LIMIT ?
+            """, [channel, since.timeIntervalSince1970, Int64(ReportsFile.maxMessages)]) {
+            ReportsFile.Message(from: UInt32(truncatingIfNeeded: $0.int(0)), packet: UInt32(truncatingIfNeeded: $0.int(1)),
+                                heard: Date(timeIntervalSince1970: $0.double(2) ?? 0), text: $0.string(3) ?? "", companion: $0.data(4))
+        }
+    }
+
+    /// Channels that have anything to hand on.
+    func channelsWithReports() throws -> [String] {
+        try rows("""
+            SELECT DISTINCT m.channel FROM messages m JOIN reports r ON r.from_node = m.from_node AND r.packet = m.packet \
+            ORDER BY m.channel
+            """) { $0.string(0) ?? "" }
+    }
+
+    func isOutgoing(_ key: ReportKey) throws -> Bool {
+        try !rows("SELECT 1 FROM outgoing WHERE from_node = ? AND packet = ?", [Int64(key.from), Int64(key.packet)]) { $0.int(0) }.isEmpty
     }
 
     func add(_ report: Report) throws {
@@ -303,7 +373,7 @@ final class Store {
     private func followUps(mine: Set<Data>) throws -> [FollowUp.Entry] {
         try rows("""
             SELECT f.from_node, f.packet, f.body, m.channel, m.received_at, n.long_name, s.public_key, c.callsign, c.revoked, \
-            s.report_id, o.state FROM followups f \
+            s.report_id, o.state, m.from_file FROM followups f \
             JOIN messages m ON m.from_node = f.from_node AND m.packet = f.packet \
             LEFT JOIN nodes n ON n.number = f.from_node \
             LEFT JOIN signatures s ON s.from_node = f.from_node AND s.packet = f.packet \
@@ -316,7 +386,8 @@ final class Store {
                                   channel: row.string(3) ?? "", at: Date(timeIntervalSince1970: row.double(4) ?? 0),
                                   senderName: Self.name(row.string(5), from), signerKey: key,
                                   signer: Self.signer(key, callsign: row.string(7), revoked: row.int(8) == 1, mine: mine),
-                                  signedID: row.string(9), delivery: row.string(10).flatMap(OutgoingState.init))
+                                  signedID: row.string(9), delivery: row.string(10).flatMap(OutgoingState.init),
+                                  fromFile: row.int(11) == 1)
         }.compactMap { $0 }
     }
 
@@ -343,7 +414,7 @@ final class Store {
         let all = try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
             r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state, \
-            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until, i.incident, m.channel \
+            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until, i.incident, m.channel, m.from_file \
             FROM reports r JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
             LEFT JOIN nodes n ON n.number = r.from_node \
             LEFT JOIN decisions d ON d.from_node = r.from_node AND d.packet = r.packet \
@@ -373,7 +444,7 @@ final class Store {
                           delivery: row.string(18).flatMap(OutgoingState.init),
                           signerKey: key, signedAt: row.double(20).map { Date(timeIntervalSince1970: $0) },
                           signer: Self.signer(key, callsign: row.string(21), revoked: row.int(22) == 1, mine: mine),
-                          reportID: row.string(23), channel: row.string(26) ?? "")
+                          reportID: row.string(23), channel: row.string(26) ?? "", fromFile: row.int(27) == 1)
         }
         // Newest first, so walk from the oldest: the first copy heard stands for the rest.
         var seen: [String: Int64] = [:]
@@ -383,8 +454,9 @@ final class Store {
             guard let id = report.reportID else { continue }
             copies[id, default: []].append(report.key)
             if let first = seen[id] {
-                // Prefer a copy the owner has already decided on.
-                if report.verdict != nil, all.first(where: { $0.id == first })?.verdict == nil {
+                // Prefer a copy the owner has already decided on, then one this phone's radio heard.
+                let stands = all.first { $0.id == first }
+                if stands?.verdict == nil, report.verdict != nil || (stands?.fromFile == true && !report.fromFile) {
                     repeats.insert(first)
                     seen[id] = report.id
                 } else {
@@ -492,7 +564,7 @@ final class Store {
     func chat(channel: String) throws -> [HeardMessage] {
         try rows("""
             SELECT m.from_node, m.packet, m.text, m.received_at, n.long_name FROM messages m \
-            LEFT JOIN nodes n ON n.number = m.from_node WHERE m.channel = ? \
+            LEFT JOIN nodes n ON n.number = m.from_node WHERE m.channel = ? AND m.from_file = 0 \
             AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.from_node = m.from_node AND r.packet = m.packet) \
             AND NOT EXISTS(SELECT 1 FROM outgoing o WHERE o.from_node = m.from_node AND o.packet = m.packet) \
             ORDER BY m.received_at, m.rowid
@@ -590,8 +662,8 @@ final class Store {
     /// True if something changed. It never touches a decision or a pin.
     @discardableResult
     func matchProofs(from: UInt32, channel: String) throws -> Bool {
-        let frames = try rows("SELECT frame FROM proofs WHERE from_node = ? AND channel = ?", [Int64(from), channel]) { $0.data(0) }
-        let proofs = frames.compactMap { $0.flatMap(DIA1.check) }
+        let frames = try rows("SELECT frame FROM proofs WHERE from_node = ? AND channel = ?", [Int64(from), channel]) { $0.data(0) ?? Data() }
+        let proofs = frames.compactMap { frame in DIA1.check(frame).map { (proof: $0, frame: frame) } }
         guard !proofs.isEmpty else { return false }
         let unsigned = try rows("""
             SELECT m.packet, m.text FROM messages m WHERE m.from_node = ? AND m.channel = ? \
@@ -602,9 +674,8 @@ final class Store {
         var changed = false
         // Damaged characters are saved as "�", so text holding one may not be what was signed.
         for message in unsigned where !message.text.unicodeScalars.contains("\u{FFFD}") {
-            guard let proof = proofs.first(where: { DIA1.matches(message.text, $0) }) else { continue }
-            try run("INSERT OR IGNORE INTO signatures VALUES(?,?,?,?,?)",
-                    [Int64(from), message.packet, proof.publicKey, proof.reportID, proof.observedAt.timeIntervalSince1970])
+            guard let proof = proofs.first(where: { DIA1.matches(message.text, $0.proof) }) else { continue }
+            try sign(ReportKey(from: from, packet: UInt32(truncatingIfNeeded: message.packet)), proof.proof, frame: proof.frame)
             changed = true
         }
         return changed

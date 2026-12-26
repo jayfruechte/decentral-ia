@@ -53,6 +53,21 @@ targets:
           - _meshtastic._tcp
         UIBackgroundModes:
           - bluetooth-central
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Decentral IA reports
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.jayfruechte.decentralia.reports
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.jayfruechte.decentralia.reports
+            UTTypeDescription: Decentral IA reports
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - diareports
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -72,6 +87,8 @@ targets:
       - path: ../docs/message-format/identity-backup-vector.json
         buildPhase: resources
       - path: ../docs/message-format/follow-up-vectors.json
+        buildPhase: resources
+      - path: ../docs/message-format/reports-file-vectors.json
         buildPhase: resources
     settings:
       base:

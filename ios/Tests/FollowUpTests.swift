@@ -207,9 +207,11 @@ final class FollowUpTests: XCTestCase {
         store = nil
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE followups; PRAGMA user_version = 7;", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; PRAGMA user_version = 7;", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
         store = try Store(url: url)
         XCTAssertEqual(try store.reports().first?.followUps.map(\.followUp.details), [vectors.valid[0].details])
+        XCTAssertEqual(try store.shareable(channel: "DSM", since: .distantPast).compactMap(\.companion), [bytes(vectors.report.companion)],
+                       "Signatures build 7 matched can still be handed on")
     }
 }

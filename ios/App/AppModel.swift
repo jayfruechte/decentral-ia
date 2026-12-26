@@ -282,6 +282,54 @@ final class AppModel {
 
     func hasChannel(of report: Report) -> Bool { channels.contains { $0.title == report.channel } }
 
+    // MARK: Reports files
+
+    /// A file someone gave this phone, waiting for the person to look at it.
+    var openedReports: OpenedReports?
+
+    var channelsWithReports: [String] {
+        _ = reports // ask again when the reports change
+        return (try? store?.channelsWithReports()) ?? []
+    }
+
+    /// Writes what this phone can hand on. Nil when there's nothing.
+    func makeReportsFile(channel: String, hours: Int, now: Date = Date()) throws -> (url: URL, count: Int)? {
+        let messages = try store?.shareable(channel: channel, since: now.addingTimeInterval(-Double(hours) * 3600)) ?? []
+        guard !messages.isEmpty else { return nil }
+        let folder = URL.temporaryDirectory.appending(path: "share")
+        try? FileManager.default.removeItem(at: folder) // the last one has been handed over, or wasn't wanted
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: "Reports \(now.formatted(.iso8601.year().month().day())).\(ReportsFile.fileExtension)")
+        try ReportsFile(channel: channel, made: now, messages: messages).encoded().write(to: url, options: .completeFileProtection)
+        return (url, messages.count)
+    }
+
+    /// Reads a file and shows it. Returns what's wrong, if anything is.
+    @discardableResult
+    func open(_ url: URL) -> String? {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            // iOS leaves a copy of an AirDropped file here. It holds locations, so it goes once it's read.
+            if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        }
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            openedReports = OpenedReports(file: try ReportsFile(try handle.read(upToCount: ReportsFile.maxBytes + 1) ?? Data()))
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func add(_ file: ReportsFile, channel: String) throws -> ReportsFile.Outcome {
+        guard let inbox else { return .init() }
+        let outcome = try inbox.add(file, channel: channel)
+        try refresh()
+        return outcome
+    }
+
     // MARK: Identity and contacts
 
     private func loadIdentity() {

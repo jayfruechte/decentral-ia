@@ -4,6 +4,7 @@ struct RootView: View {
     enum Tab { case map, reports, chat, radio }
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.map
+    @State private var openProblem: String?
 
     var body: some View {
         @Bindable var model = model
@@ -17,6 +18,13 @@ struct RootView: View {
                 .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right") }.tag(Tab.chat)
             RadioScreen()
                 .tabItem { Label("Radio", systemImage: "antenna.radiowaves.left.and.right") }.tag(Tab.radio)
+        }
+        // Someone AirDropped a reports file, or it was opened from Files.
+        .onOpenURL { url in openProblem = model.open(url) }
+        .sheet(item: $model.openedReports) { ImportScreen(opened: $0) }
+        .alert("That file couldn't be opened", isPresented: Binding(get: { openProblem != nil }, set: { if !$0 { openProblem = nil } })) {
+        } message: {
+            Text(openProblem ?? "")
         }
         // Old reports leave the map while the app is open, too. This survives the view being redrawn.
         .task {
@@ -531,7 +539,7 @@ extension Report {
     /// What a list row adds about your decision and your own sending.
     var rowStatus: String? {
         // Every row says where it came from and whether you've checked it.
-        let from = signer != nil ? nil : source == .radioSigned ? "Radio-signed" : "Unsigned"
+        let from = signer != nil ? (fromFile ? "From a file" : nil) : sourceLabel
         let parts = [isMine ? "Yours · \(delivery?.label ?? "")" : nil, status, from].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -577,6 +585,7 @@ struct RadioScreen: View {
                 Section {
                     NavigationLink("Signing and contacts") { ContactsScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
+                    NavigationLink("Share and catch up") { CatchUpScreen() }
                 }
                 Section("About") {
                     Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")

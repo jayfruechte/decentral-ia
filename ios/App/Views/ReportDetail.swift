@@ -50,7 +50,13 @@ struct ReportDetail: View {
                 if let signed = report.signedAt {
                     LabeledContent("Signer's time", value: signed.formatted(date: .abbreviated, time: .shortened))
                 }
-                LabeledContent(report.isMine ? "From" : "Radio", value: report.isMine ? "This phone" : report.senderName)
+                LabeledContent(report.isMine ? "From" : "Radio", value: report.isMine ? "This phone" : report.fromFile ? "\(report.senderName), says the file" : report.senderName)
+                if report.fromFile {
+                    Text(report.signerKey == nil
+                        ? "Someone gave you this in a file. Your radio didn't hear it, and the file's maker could have written or changed it."
+                        : "Someone gave you this in a file. The signature proves the words. The file's maker chose the time it was heard.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 LabeledContent(report.isMine ? "Written" : "Heard",
                                value: report.observedAt.formatted(date: .abbreviated, time: .shortened))
                 if let place = report.coordinate {
@@ -203,6 +209,7 @@ extension Report {
 
     var sourceLabel: String {
         if signerKey != nil { return "App-signed" }
+        if fromFile { return "Unsigned, from a file" }
         return source == .radioSigned ? "Radio-signed" : "Unsigned"
     }
 
