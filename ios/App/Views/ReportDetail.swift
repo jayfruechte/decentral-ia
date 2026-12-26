@@ -6,6 +6,7 @@ struct ReportDetail: View {
     @State private var note = ""
     @State private var picking = false
     @State private var grouping = false
+    @State private var updating = false
     @State private var opened: Report?
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -31,6 +32,7 @@ struct ReportDetail: View {
                     Text("This is an unverified message. This app can't summon help. In an emergency, call 911.").font(.callout.bold())
                 }
             }
+            FollowUpSection(report: report, writing: $updating)
             reviewSection(report)
             Section {
                 LabeledContent("Status", value: report.status)
@@ -75,6 +77,7 @@ struct ReportDetail: View {
             PointPicker(start: report.coordinate) { model.pin(report, at: $0) }
         }
         .sheet(isPresented: $grouping) { GroupPicker(report: report) }
+        .sheet(isPresented: $updating) { FollowUpComposer(report: report) }
         .sheet(item: $opened) { ReportDetail(report: $0) }
     }
 

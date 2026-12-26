@@ -27,6 +27,8 @@ final class DemoRadio: RadioLink {
             Sample.position(0xA2, 41.6200, -93.6700, at: now - 20),
             Sample.text("#POWER HERE lines down across the alley", from: 0xA2, id: 105, at: now - 10),
             Sample.text("#POWER HERE", from: 0xA3, id: 106, at: now - 5),
+            Sample.text("Update ROAD @!000000a3-00000068 | One lane open now", from: 0xA2, id: 107, at: now - 4),
+            Sample.text("Ended FIRE @!000000a1-00000065 | Fire's out, crews leaving", from: 0xA1, id: 108, at: now - 3),
         ]
         // -storm YES adds a made-up evening of reports, to try looking back.
         let storm = UserDefaults.standard.bool(forKey: "storm") ? Self.storm(before: now) : []

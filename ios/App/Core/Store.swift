@@ -40,6 +40,13 @@ struct Report: Identifiable, Equatable {
     /// When the signer says they saw it, which isn't when it was heard.
     var signedAt: Date?
     var signer: Signer?
+    /// The signed report ID. Nil unless the signature has checked out.
+    var reportID: String?
+    var channel = ""
+    /// Other transmissions of this same signed report.
+    var repeats: [ReportKey] = []
+    /// What people have added since, oldest first.
+    var followUps: [FollowUp.Entry] = []
 
     /// The message without the report ID that signing adds.
     var displayText: String { DIA1.split(text).body }
@@ -249,6 +256,20 @@ final class Store {
                 try run("PRAGMA user_version = 7")
             }
         }
+        if version < 8 {
+            try transaction {
+                try run("""
+                    CREATE TABLE followups(from_node INTEGER, packet INTEGER, body TEXT, PRIMARY KEY(from_node, packet), \
+                    FOREIGN KEY(from_node, packet) REFERENCES messages(from_node, packet))
+                    """)
+                // Earlier builds kept any they heard as chat.
+                let heard = try rows("SELECT from_node, packet, text FROM messages WHERE text LIKE 'Update %' OR text LIKE 'Ended %'") {
+                    (ReportKey(from: UInt32(truncatingIfNeeded: $0.int(0)), packet: UInt32(truncatingIfNeeded: $0.int(1))), $0.string(2) ?? "")
+                }
+                for (key, text) in heard { try addFollowUp(key, text) }
+                try run("PRAGMA user_version = 8")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -270,6 +291,47 @@ final class Store {
                   report.coordinate?.latitude, report.coordinate?.longitude, reason, report.placeNote])
     }
 
+    /// Notes that a saved message is a follow-up. False if it isn't one.
+    @discardableResult
+    func addFollowUp(_ key: ReportKey, _ text: String) throws -> Bool {
+        let body = DIA1.split(text).body
+        guard FollowUp(body) != nil else { return false }
+        try run("INSERT OR IGNORE INTO followups VALUES(?,?,?)", [Int64(key.from), Int64(key.packet), body])
+        return true
+    }
+
+    private func followUps(mine: Set<Data>) throws -> [FollowUp.Entry] {
+        try rows("""
+            SELECT f.from_node, f.packet, f.body, m.channel, m.received_at, n.long_name, s.public_key, c.callsign, c.revoked, \
+            s.report_id, o.state FROM followups f \
+            JOIN messages m ON m.from_node = f.from_node AND m.packet = f.packet \
+            LEFT JOIN nodes n ON n.number = f.from_node \
+            LEFT JOIN signatures s ON s.from_node = f.from_node AND s.packet = f.packet \
+            LEFT JOIN contacts c ON c.public_key = s.public_key \
+            LEFT JOIN outgoing o ON o.from_node = f.from_node AND o.packet = f.packet
+            """) { row -> FollowUp.Entry? in
+            guard let followUp = FollowUp(row.string(2) ?? "") else { return nil }
+            let from = UInt32(truncatingIfNeeded: row.int(0)), key = row.data(6)
+            return FollowUp.Entry(followUp: followUp, key: ReportKey(from: from, packet: UInt32(truncatingIfNeeded: row.int(1))),
+                                  channel: row.string(3) ?? "", at: Date(timeIntervalSince1970: row.double(4) ?? 0),
+                                  senderName: Self.name(row.string(5), from), signerKey: key,
+                                  signer: Self.signer(key, callsign: row.string(7), revoked: row.int(8) == 1, mine: mine),
+                                  signedID: row.string(9), delivery: row.string(10).flatMap(OutgoingState.init))
+        }.compactMap { $0 }
+    }
+
+    private static func name(_ long: String?, _ node: UInt32) -> String {
+        long.flatMap { $0.isEmpty ? nil : $0 } ?? String(format: "!%08x", node)
+    }
+
+    private static func signer(_ key: Data?, callsign: String?, revoked: Bool, mine: Set<Data>) -> Signer? {
+        guard let key else { return nil }
+        // Revoked comes first: a key you replaced may be in someone else's hands.
+        if let callsign, revoked { return .revoked(callsign) }
+        if mine.contains(key) { return .me }
+        return callsign.map(Signer.contact) ?? .unknown
+    }
+
     func place(_ id: Int64, at place: Coordinate) throws {
         try run("UPDATE reports SET latitude = ?, longitude = ?, review_reason = NULL WHERE id = ?",
                 [place.latitude, place.longitude, id])
@@ -278,11 +340,10 @@ final class Store {
     /// One report per signed report ID: a signed report sent again is the same report, so it can't undo a decline.
     func reports() throws -> [Report] {
         let mine = Set(try myKeys())
-        var reportIDs: [Int64: String] = [:]
         let all = try rows("""
             SELECT r.id, r.from_node, r.packet, r.tag, r.details, m.text, m.received_at, m.radio_signed, r.said_here, \
             r.latitude, r.longitude, r.review_reason, n.long_name, r.place_note, d.verdict, d.note, d.latitude, d.longitude, o.state, \
-            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until, i.incident \
+            s.public_key, s.observed_at, c.callsign, c.revoked, s.report_id, d.keep_until, i.incident, m.channel \
             FROM reports r JOIN messages m ON m.from_node = r.from_node AND m.packet = r.packet \
             LEFT JOIN nodes n ON n.number = r.from_node \
             LEFT JOIN decisions d ON d.from_node = r.from_node AND d.packet = r.packet \
@@ -298,35 +359,29 @@ final class Store {
                 .needsReview(row.string(11) ?? "The location isn't clear")
             }
             let from = UInt32(truncatingIfNeeded: row.int(1))
-            let name = row.string(12) ?? ""
             var moved: Coordinate?
             if let lat = row.double(16), let lon = row.double(17) { moved = Coordinate(latitude: lat, longitude: lon) }
             let key = row.data(19)
-            var signer: Signer?
-            if let key {
-                // Revoked comes first: a key you replaced may be in someone else's hands.
-                if let callsign = row.string(21), row.int(22) == 1 { signer = .revoked(callsign) }
-                else if mine.contains(key) { signer = .me }
-                else if let callsign = row.string(21) { signer = .contact(callsign) }
-                else { signer = .unknown }
-            }
-            if let id = row.string(23) { reportIDs[row.int(0)] = id }
             return Report(id: row.int(0), from: from, packet: UInt32(truncatingIfNeeded: row.int(2)),
                           tag: row.string(3) ?? "", details: row.string(4) ?? "", text: row.string(5) ?? "",
                           observedAt: Date(timeIntervalSince1970: row.double(6) ?? 0),
                           source: row.int(7) == 1 ? .radioSigned : .unsigned, placement: place,
                           saidHere: row.int(8) == 1, placeNote: row.string(13),
-                          senderName: name.isEmpty ? String(format: "!%08x", from) : name,
+                          senderName: Self.name(row.string(12), from),
                           verdict: row.string(14).flatMap(Verdict.init), note: row.string(15) ?? "", movedTo: moved,
                           keepUntil: row.double(24).map { Date(timeIntervalSince1970: $0) }, incident: row.isNull(25) ? nil : row.int(25),
                           delivery: row.string(18).flatMap(OutgoingState.init),
-                          signerKey: key, signedAt: row.double(20).map { Date(timeIntervalSince1970: $0) }, signer: signer)
+                          signerKey: key, signedAt: row.double(20).map { Date(timeIntervalSince1970: $0) },
+                          signer: Self.signer(key, callsign: row.string(21), revoked: row.int(22) == 1, mine: mine),
+                          reportID: row.string(23), channel: row.string(26) ?? "")
         }
         // Newest first, so walk from the oldest: the first copy heard stands for the rest.
         var seen: [String: Int64] = [:]
         var repeats: Set<Int64> = []
+        var copies: [String: [ReportKey]] = [:]
         for report in all.reversed() {
-            guard let id = reportIDs[report.id] else { continue }
+            guard let id = report.reportID else { continue }
+            copies[id, default: []].append(report.key)
             if let first = seen[id] {
                 // Prefer a copy the owner has already decided on.
                 if report.verdict != nil, all.first(where: { $0.id == first })?.verdict == nil {
@@ -339,7 +394,13 @@ final class Store {
                 seen[id] = report.id
             }
         }
-        return all.filter { !repeats.contains($0.id) }
+        let kept = all.filter { !repeats.contains($0.id) }.map { report in
+            guard let id = report.reportID, let others = copies[id], others.count > 1 else { return report }
+            var report = report
+            report.repeats = others.filter { $0 != report.key }
+            return report
+        }
+        return FollowUp.attach(try followUps(mine: mine), to: kept)
     }
 
 
@@ -492,7 +553,7 @@ final class Store {
     /// Call it inside a transaction.
     private func erase(_ item: Outgoing) throws {
         if let from = item.from {
-            for table in ["reports", "decisions", "signatures", "incidents", "apart", "messages"] {
+            for table in ["reports", "followups", "decisions", "signatures", "incidents", "apart", "messages"] {
                 try run("DELETE FROM \(table) WHERE from_node = ? AND packet = ?", [Int64(from), Int64(item.packet)])
             }
             try run("DELETE FROM apart WHERE other_from = ? AND other_packet = ?", [Int64(from), Int64(item.packet)])
@@ -533,8 +594,9 @@ final class Store {
         let proofs = frames.compactMap { $0.flatMap(DIA1.check) }
         guard !proofs.isEmpty else { return false }
         let unsigned = try rows("""
-            SELECT m.packet, m.text FROM messages m JOIN reports r ON r.from_node = m.from_node AND r.packet = m.packet \
-            WHERE m.from_node = ? AND m.channel = ? \
+            SELECT m.packet, m.text FROM messages m WHERE m.from_node = ? AND m.channel = ? \
+            AND (EXISTS(SELECT 1 FROM reports r WHERE r.from_node = m.from_node AND r.packet = m.packet) \
+            OR EXISTS(SELECT 1 FROM followups f WHERE f.from_node = m.from_node AND f.packet = m.packet)) \
             AND NOT EXISTS(SELECT 1 FROM signatures s WHERE s.from_node = m.from_node AND s.packet = m.packet)
             """, [Int64(from), channel]) { (packet: $0.int(0), text: $0.string(1) ?? "") }
         var changed = false

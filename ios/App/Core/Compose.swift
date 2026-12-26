@@ -47,6 +47,13 @@ enum Compose {
         return text
     }
 
+    /// The text to queue for a follow-up, or why it can't be sent.
+    static func checkedFollowUp(_ followUp: FollowUp, limit: Int = maxBytes) throws -> String {
+        guard !followUp.details.isEmpty else { throw Problem.empty }
+        guard bytes(followUp.text) <= limit else { throw Problem.tooLong(bytes(followUp.text), limit) }
+        return followUp.text
+    }
+
     /// The text to queue for a chat message, or why it can't be sent.
     /// Chat carries no location unless the person adds one.
     static func chat(_ message: String, at place: Coordinate?) -> String {

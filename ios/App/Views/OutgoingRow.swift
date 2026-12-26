@@ -13,7 +13,11 @@ struct OutgoingRow: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let stale = item.isStale(at: context.date)
             VStack(alignment: .leading, spacing: 4) {
-                Text(DIA1.split(item.text).body)
+                if let followUp = FollowUp(DIA1.split(item.text).body) {
+                    Text("\(followUp.word == .ended ? "It's over" : "Update"): \(followUp.details)")
+                } else {
+                    Text(DIA1.split(item.text).body)
+                }
                 HStack(alignment: .firstTextBaseline) {
                     // One that was never handed over is plainly "not sent". An uncertain one may have gone.
                     Label(stale && item.state == .waiting ? "Not sent" : item.state.label,
@@ -26,7 +30,7 @@ struct OutgoingRow: View {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
                 buttons(stale: stale)
-                if item.kind == .report, let signature = model.signature(of: item), signature.state != .sent {
+                if item.kind == .report || item.kind == .followUp, let signature = model.signature(of: item), signature.state != .sent {
                     SignatureStatus(report: item, signature: signature)
                 }
             }

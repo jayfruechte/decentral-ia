@@ -45,6 +45,8 @@ enum DIA1 {
 
     /// The coordinates a signed report states. Nil when the text isn't in the strict signed form.
     private static func point(of body: String) -> [Int32]?? {
+        // Coordinates in a follow-up are only words.
+        if FollowUp(body) != nil { return .some(nil) }
         guard let match = body.wholeMatch(of: /#([\p{L}\p{N}_-]+) (NOLOC|(-?\d{1,2}\.\d{2,5}),(-?\d{1,3}\.\d{2,5}))(?: \| .+)?/),
               match.1.lowercased() != "sos" else { return nil }
         guard let lat = match.3, let lon = match.4 else {

@@ -133,7 +133,7 @@ struct HereLimits: Equatable {
 extension Report {
     /// Every word typed has to appear somewhere in the report.
     func matches(_ query: String) -> Bool {
-        let text = [title, details, self.text, senderName, note].joined(separator: " ")
+        let text = ([title, details, self.text, senderName, note] + followUps.map(\.followUp.details)).joined(separator: " ")
         return query.split(separator: " ").allSatisfy { text.localizedCaseInsensitiveContains($0) }
     }
 }

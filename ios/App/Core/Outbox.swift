@@ -1,7 +1,7 @@
 import Foundation
 
-/// In the order they go out. A companion is the signature that follows a report.
-enum OutgoingKind: String, CaseIterable { case report, companion, chat }
+/// In the order they go out. A companion is the signature that follows a report or follow-up.
+enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp }
 
 /// What we know about a message on its way out. None of these says anyone received it.
 enum OutgoingState: String {
@@ -71,13 +71,13 @@ final class Outbox {
 
     /// Queues a signed report and the companion that follows it, together or not at all.
     @discardableResult
-    func add(_ signed: DIA1.Signed, channel: RadioChannel, publicConfirmed: Bool = false,
+    func add(_ signed: DIA1.Signed, as kind: OutgoingKind = .report, channel: RadioChannel, publicConfirmed: Bool = false,
              packet: UInt32 = .random(in: 1...UInt32.max), companionPacket: UInt32 = .random(in: 1...UInt32.max),
              now: Date = Date()) throws -> Int64 {
         guard channel.isPrivate || publicConfirmed else { throw NeedsPublicConfirmation() }
         var id: Int64 = 0
         try store.transaction {
-            id = try store.addOutgoing(kind: .report, channel: channel.title, publicOK: !channel.isPrivate, packet: packet,
+            id = try store.addOutgoing(kind: kind, channel: channel.title, publicOK: !channel.isPrivate, packet: packet,
                                        text: signed.text, at: now)
             _ = try store.addOutgoing(kind: .companion, channel: channel.title, publicOK: !channel.isPrivate,
                                       packet: companionPacket, text: "", at: now, parent: id, data: signed.companion)
@@ -164,7 +164,7 @@ final class Outbox {
 
     /// A signature's 15 minutes run from when its report reached the radio.
     private func startCompanionClock(after report: Outgoing, now: Date = Date()) throws {
-        guard report.kind == .report, report.state == .sent else { return }
+        guard report.kind == .report || report.kind == .followUp, report.state == .sent else { return }
         for var item in try store.outgoing() where item.parent == report.id && item.state == .waiting {
             item.approvedAt = max(item.approvedAt, now)
             try store.update(item)
