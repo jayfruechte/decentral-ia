@@ -900,10 +900,91 @@ textarea {
   margin: 5px 0;
   font-size: 15px;
 }
-.update small, .update summary {
+.update small,
+.update summary {
   color: #435960;
   font-size: 12px;
 }
 .update summary {
   cursor: pointer;
+}
+
+.usefulMarker {
+  background: #fff;
+  color: #22518c;
+  border: 2px solid #40699a;
+  border-radius: 7px;
+  width: 29px;
+  height: 29px;
+  box-shadow: 0 2px 5px #1a354433;
+}
+.maplibregl-marker:has(.pin) {
+  z-index: 1;
+}
+main .place,
+main .tools,
+main .legend {
+  z-index: 2;
+}
+.dialog.useful {
+  width: min(500px, 94vw);
+}
+.useful h2 {
+  font-size: 20px;
+}
+.useful .row {
+  justify-content: space-between;
+}
+.useful input {
+  padding: 10px;
+  border: 1px solid #9daeb4;
+  border-radius: 8px;
+  width: 100%;
+}
+.placeKinds {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0 16px;
+}
+.placeKinds button {
+  border: 1px solid #c2d0db;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.placeKinds button[aria-pressed="true"] {
+  background: #22518c;
+  color: white;
+}
+.placeResults {
+  max-height: 35vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.placeResults button {
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding: 10px 5px;
+}
+.placeResults span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.placeResults small,
+.placesCredit {
+  display: block;
+  color: #455e68;
+  font-size: 12px;
+}
+.placeResults small {
+  background: transparent;
+  padding: 0;
+}
+.placeResults svg {
+  color: #22518c;
+}
+.placeResults button:hover {
+  background: #edf6fa;
 }
