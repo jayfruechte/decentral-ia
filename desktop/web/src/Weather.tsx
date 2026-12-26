@@ -11,7 +11,10 @@ type Alert = {
   counties: string[];
   everywhere: boolean;
   test: boolean;
-  source: "receiver" | "mesh";
+  source: "receiver" | "mesh" | "online";
+  /** Storm outlines, when the Weather Service gave them online. */
+  areas: [number, number][][];
+  unlisted: boolean;
   sent: boolean;
   drill: boolean;
 };
@@ -21,6 +24,7 @@ type Settings = {
   events: string[];
   listen: boolean;
   send: boolean;
+  online: boolean;
 };
 export type WeatherStatus = {
   settings: Settings;
@@ -32,6 +36,8 @@ export type WeatherStatus = {
   last: { title: string; heard: number } | null;
   quiet: boolean;
   alerts: Alert[];
+  checked: number | null;
+  onlineProblem: string;
 };
 type Counties = Record<string, { name: string; rings: [number, number][][] }>;
 const channels = [
@@ -88,7 +94,7 @@ export function Weather({
   const [error, warn] = useState("");
   const [busy, hold] = useState(false);
   const active = status.alerts.filter((a) => !a.test);
-  const drawn = JSON.stringify(active.map((a) => [a.key, a.counties, a.everywhere]));
+  const drawn = JSON.stringify(active.map((a) => [a.key, a.counties, a.everywhere, a.areas]));
 
   useEffect(() => {
     api("weather/counties")
@@ -99,7 +105,7 @@ export function Weather({
     if (!map) return;
     // One outline a county, and a warning beats a watch.
     const worst = new Map<string, string>();
-    for (const a of active)
+    for (const a of active.filter((a) => !a.areas.length))
       for (const c of a.everywhere ? Object.keys(counties) : a.counties)
         if (color(a) === red || !worst.has(c)) worst.set(c, color(a));
     const data = {
@@ -110,12 +116,24 @@ export function Weather({
         .sort((a, b) => Number(a[1] === red) - Number(b[1] === red))
         .map(([c, shade]) => ({
           type: "Feature" as const,
-          properties: { color: shade },
+          properties: { color: shade, storm: false },
           geometry: {
             type: "MultiPolygon" as const,
             coordinates: counties[c].rings.map((ring) => [ring]),
           },
-        })),
+        }))
+        .concat(
+          active
+            .filter((a) => a.areas.length)
+            .map((a) => ({
+              type: "Feature" as const,
+              properties: { color: color(a), storm: true },
+              geometry: {
+                type: "MultiPolygon" as const,
+                coordinates: a.areas.map((ring) => [ring]),
+              },
+            })),
+        ),
     };
     function draw() {
       const source = map!.getSource("weather") as GeoJSONSource | undefined;
@@ -128,7 +146,7 @@ export function Weather({
           id: "weather-fill",
           type: "fill",
           source: "weather",
-          paint: { "fill-color": ["get", "color"], "fill-opacity": 0.03 },
+          paint: { "fill-color": ["get", "color"], "fill-opacity": ["case", ["get", "storm"], 0.15, 0.03] },
         },
         under,
       );
@@ -206,6 +224,8 @@ export function Weather({
                   ? "Practice only, nothing is happening"
                   : a.source === "receiver"
                   ? "Heard on weather radio"
+                  : a.source === "online"
+                  ? "From weather.gov"
                   : "Passed along on the mesh, not verified"}
               </span>
             </div>
@@ -250,6 +270,9 @@ export function Weather({
             <p>
               {names(a)}
               {a.test ? " · Test, not sent" : a.sent ? " · Sent to the mesh" : ""}
+              {a.source === "online" && " · From weather.gov, not sent"}
+              {a.unlisted &&
+                " · weather.gov no longer lists this. It may have been cancelled."}
             </p>
           </div>
         ))}
@@ -287,6 +310,24 @@ export function Weather({
           {status.canSend
             ? "Everyone on your channel gets them. Only the counties and alerts below are sent, and never tests."
             : "Connect a mesh radio to send alerts."}
+        </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={draft.online}
+            onChange={(e) => setDraft({ ...draft, online: e.target.checked })}
+          />{" "}
+          Get storm outlines from weather.gov
+        </label>
+        <p>
+          Asks about all of Iowa once a minute when there's internet. Alerts found
+          only online are shown here and never sent.
+          {status.settings.online &&
+            (status.onlineProblem
+              ? " " + status.onlineProblem
+              : status.checked
+                ? ` Last checked ${time(status.checked)}.`
+                : "")}
         </p>
         <b>Counties</b>
         <div className="chips">
@@ -346,7 +387,8 @@ export function Weather({
           ))}
         </div>
         <p>
-          The map outlines whole counties, not a storm's path. Listening needs
+          Without weather.gov, the map outlines whole counties, not a storm's path.
+          Listening needs
           rtl_fm and multimon-ng installed on this computer.
         </p>
         {error && <p role="alert">{error}</p>}
