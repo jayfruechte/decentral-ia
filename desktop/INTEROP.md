@@ -10,6 +10,12 @@ The desktop follows the repeated intersection decision: it pins 6th & University
 
 Windows and Linux CI use the test mesh and examples pinned at `818b06f`. Two desktop processes exchange Unicode reports through that simulator. This checks both directions of desktop TCP, without running Swift. pytest prefers the repository's shared examples over the offline snapshot. Update the pinned checkout in `.github/workflows/desktop.yml` when the mesh or examples change.
 
+## Offline queue and reconnect
+
+The packaged drill stops the loopback simulator while both desktop stations remain open. Both must detect the disconnect. One station queues a signed report offline. After the simulator restarts, the drill checks that both stations reconnect, the original text survives and the sender hands off both text and companion. A separate message sent after both stations reconnect must arrive at the other station.
+
+The first station to reconnect may send before the other is listening. A simulated handoff alone cannot prove reception. This drill covers TCP reconnect while the station is running. It does not cover hardware queue acknowledgments, Bluetooth or phone background operation.
+
 ## Shared contract
 
 - Use the iPhone project’s `docs/message-format/examples.json` as the common acceptance fixture. A snapshot of the 13 Apache-2.0 examples and their license lives in `tests/message-format/`. Recheck the authoritative file after any protocol change.

@@ -42,7 +42,8 @@ def mesh_drill(command, mesh):
             stack.callback(proc.terminate)
             return proc
 
-        simulator = start([sys.executable, "-X", "utf8", mesh, "--this-computer-only"])
+        mesh_command = [sys.executable, "-X", "utf8", mesh, "--this-computer-only"]
+        simulator = start(mesh_command)
         stations = []
         for _ in range(2):
             port = free_port()
@@ -142,6 +143,65 @@ def mesh_drill(command, mesh):
             assert all(r["status"] == "Pending" for r in rows)
             assert all(bool(r["incident"]) == (index == 1) for r in rows)
         print("Three-source group, revocation and independent review passed")
+        simulator.terminate()
+        simulator.wait(timeout=10)
+        reconnect_drill(stations, post, lambda: start(mesh_command))
+
+
+def reconnect_drill(stations, post, restart):
+    """Lose the TCP mesh while both station processes keep running."""
+
+    def until(index, condition, reason):
+        proc, url = stations[index]
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            state = wait_ready(proc, url + "state")
+            if condition(state):
+                return state
+            time.sleep(0.25)
+        raise AssertionError(f"{reason} (station {index}, {state['status']})")
+
+    for index in range(2):
+        until(
+            index,
+            lambda s: s["status"].startswith(("Reconnecting", "Retrying")),
+            "No disconnect",
+        )
+
+    rid = post(
+        0, "messages", text="#ROAD NOLOC | Offline drill", signed=True, transmit=True
+    )
+
+    def queued_report(state):
+        return next(r for r in state["entries"] if r["id"] == rid)
+
+    initial = until(
+        0, lambda s: queued_report(s)["delivery"] == "Queued", "Missing queued report"
+    )
+    assert queued_report(initial)["phase"] == 0
+    simulator = restart()
+    for index in range(2):
+        until(index, lambda s: s["status"] == "Connected", "No reconnect")
+        assert simulator.poll() is None
+
+    # Either station may reconnect first. Prove reception separately with a
+    # fresh transmission once both are present, never from a local send status.
+    body = "#INFO NOLOC | Return path drill"
+    post(1, "messages", text=body, transmit=True)
+    until(
+        0,
+        lambda s: any(
+            r["origin"] == "Mesh" and r["body"] == body for r in s["entries"]
+        ),
+        "No inbound report after reconnect",
+    )
+    final = until(
+        0, lambda s: queued_report(s)["delivery"] == "Simulated", "Queue did not drain"
+    )
+    assert queued_report(final)["phase"] == 1
+    assert queued_report(final)["body"] == queued_report(initial)["body"]
+    assert len(wait_ready(stations[0][0], stations[0][1] + "sketches")) == 2
+    print("Disconnect, offline signed queue, reconnect and return path passed")
 
 
 def group_drill(api, simulator, revoke):
