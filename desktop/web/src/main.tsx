@@ -46,6 +46,9 @@ import { shows, useFilters } from "./filters";
 import { FilterPanel } from "./FilterPanel";
 import "./style.css";
 
+// The part of a passed-along weather alert meant for software. It covers counties, so it needs no pin.
+const alert = / \[SAME [^\]]+\](?= \[D1:[0-9a-f]{32}\]$|$)/;
+
 function App() {
   const [signing, sign] = useState(false);
   const [data, set] = useState<State>({
@@ -116,7 +119,9 @@ function App() {
     )
       narrow("All");
   }, [filter, history.length, expired.length]);
-  const queue = reports.filter((e) => e.lon === null);
+  const queue = reports.filter(
+    (e) => e.lon === null && !(e.kind === "WEATHER" && alert.test(e.body)),
+  );
   const outbox = entries.filter(
     (e) =>
       e.delivery &&
@@ -464,7 +469,9 @@ function App() {
               <div className="preview">{selected.body}</div>
               <p>
                 {selected.lon == null
-                  ? "Location needs review"
+                  ? alert.test(selected.body)
+                    ? "Covers whole counties"
+                    : "Location needs review"
                   : selected.lat!.toFixed(5) + ", " + selected.lon.toFixed(5)}
               </p>
               <FollowUps
@@ -728,7 +735,7 @@ function App() {
                           <time>{clock(r.created)}</time>
                         </div>
                         <div className="description">
-                          {r.detail || r.location || r.body}
+                          {(r.detail || r.location || r.body).replace(alert, "")}
                         </div>
                         <div className="meta">
                           <span className={"badge " + r.status}>
@@ -744,7 +751,7 @@ function App() {
                               " · "}
                           {r.origin === "File" && "File · "}
                           {r.source}
-                          {r.lon == null && " · Needs location"}
+                          {r.lon == null && !alert.test(r.body) && " · Needs location"}
                           {r.delivery && " · " + r.delivery}
                         </div>
                       </div>

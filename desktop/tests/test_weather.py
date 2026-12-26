@@ -125,10 +125,21 @@ def test_sends_once_and_only_whats_chosen():
     w.heard(live(counties="-019049"))
     for test in weather.TESTS:
         w.heard(live(test, issuer="K" + test))
-    w.heard(live(ago=7200))
-    w.heard(live(ago=3 * 86400, length="9900"))
-    assert "clock looks wrong" in w.problem
     assert len(queued(w)) == 1
+
+
+@pytest.mark.parametrize("off", [-3 * 86400, -7200, 7200, 20 * 3600, 40 * 86400])
+def test_a_wrong_clock_never_holds_back_a_warning(off):
+    w = station()
+    right = time.time()
+    header = live()
+    w.heard(header, right + off)
+    assert "clock looks wrong" in w.problem
+    alert = read_header(header, right)
+    assert queued(w) == [write_message(alert, ["019153"], alert.start)]
+    until = w.db.execute("select urgent from entries").fetchone()[0]
+    assert until == pytest.approx(right + off + 45 * 60)
+    assert w.active(right + off)
     w.heard(live("SVR"))
     assert w.problem == "" and len(queued(w)) == 2
 
@@ -174,6 +185,68 @@ def test_someone_else_sent_it_first():
     assert [a["source"] for a in w.active()] == ["receiver"]
 
 
+def passed(line, counties, drill=False):
+    return write_message(read_header(line, time.time()), counties, time.time(), drill)
+
+
+def test_another_station_covers_other_counties():
+    line = live(counties="-019153-019049")
+    w = station()
+    signed = passed(line, ["019049"]) + " [D1:" + "a" * 32 + "]"
+    w.store.add(signed, "Mesh", "9/1")
+    w.store.add(passed(line, ["019153"], drill=True), "Mesh", "9/2")
+    w.heard(line)
+    assert len(queued(w)) == 1
+
+    reader = station(False)
+    reader.store.add(signed, "Mesh", "9/1")
+    reader.store.add(queued(w)[0], "Mesh", "8/1")
+    only = reader.active()
+    assert [a["counties"] for a in only] == [["019049", "019153"]]
+
+    signed = passed(line, ["019153"]) + " [D1:" + "a" * 32 + "]"
+    other = station()
+    other.store.add(signed, "Mesh", "9/1")
+    other.heard(line)
+    assert not queued(other)
+
+
+def test_counties_that_did_not_fit_are_counted():
+    every = sorted(COUNTIES)[:31]
+    line = live("FFW", counties="".join("-" + c for c in every))
+    reader = station(False)
+    reader.store.add(passed(line, every), "Mesh", "9/1")
+    first = reader.active()[0]
+    assert len(first["counties"]) + first["more"] == 31 and first["more"] > 20
+    reader.store.add(passed(line, every[-2:]), "Mesh", "8/1")
+    both = reader.active()[0]
+    assert len(both["counties"]) + both["more"] == 31
+
+
+def test_mistyped_day_is_not_an_alert():
+    reader = station(False)
+    reader.store.add(passed(live(ago=3 * 86400, length="9900"), ["019153"]), "Mesh", "9/1")
+    assert not reader.active()
+
+
+def test_shows_what_really_happened_to_it():
+    w = station()
+    w.heard(live())
+    assert w.active()[0]["sent"] == "Queued"
+    # The radio was away for a while. A warning still in effect goes out late.
+    w.db.execute("update entries set created=created-1200")
+    assert w.store.dispatch(lambda body: "Refused")
+    assert w.active()[0]["sent"] == "Refused"
+
+
+def test_my_counties_and_warnings_come_first():
+    w = station()
+    w.heard(live("TOA", length="0100"))
+    w.heard(live("SVR", counties="-019001", length="0015"))
+    w.heard(live("TOR", length="0600"))
+    assert [a["event"] for a in w.active()] == ["TOR", "TOA", "SVR"]
+
+
 def test_mesh_alerts_end_and_can_be_declined():
     message = write_message(read_header(live(), time.time()), ["019153"], time.time())
     w = station(False)
@@ -189,6 +262,10 @@ def test_silence_is_reported(monkeypatch):
     w.configure(Settings(listen=True))
     assert w.info()["status"] == "Not listening"
     assert "Install rtl_fm and multimon-ng" in w.problem
+    assert not w.info()["quiet"]
+    # Turned on over a week ago and never heard a thing.
+    w.since -= 10 * 86400
+    assert w.info()["quiet"]
     w.heard(live("RWT"))
     assert not w.info()["quiet"]
     w.db.execute("update weather_alerts set heard=heard-10*86400")
@@ -200,12 +277,20 @@ def test_receiver_pipeline(tmp_path, monkeypatch):
     """Pretend programs: sound goes in, a line comes out, then the receiver is unplugged."""
     (tmp_path / "rtl_fm").write_text("#!/bin/sh\nhead -c 9000 /dev/zero\nsleep 1\n")
     (tmp_path / "multimon-ng").write_text(
-        f"#!/bin/sh\nhead -c 4410 >/dev/null\necho 'EAS: {live()}'\ncat >/dev/null\n"
+        f"#!/bin/sh\nhead -c 4410 >/dev/null\necho 'EAS: BAD'\necho 'EAS: {live()}'\ncat >/dev/null\n"
     )
     for name in ("rtl_fm", "multimon-ng"):
         (tmp_path / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
     w = station()
+    real = w.decoded
+
+    def sometimes(line):
+        if "BAD" in line:
+            raise RuntimeError
+        real(line)
+
+    w.decoded = sometimes
     w.configure(Settings(listen=True, send=True))
     try:
         for state in ("Listening", "Not listening"):
@@ -246,7 +331,7 @@ def test_practice_alerts_never_reach_a_real_radio():
     assert app.post("/api/weather/drill", json=line).json() is True
     state = app.get("/api/state").json()
     assert any("| DRILL Tornado Warning" in e["body"] for e in state["entries"])
-    assert state["weather"]["alerts"][0]["sent"]
+    assert state["weather"]["alerts"][0]["sent"] == "Queued"
     assert state["weather"]["alerts"][0]["drill"]
     other = station(False)
     body = next(e["body"] for e in state["entries"] if "DRILL" in e["body"])
@@ -322,7 +407,7 @@ def test_storm_outline_joins_the_radio_alert():
     w.online.check()
     storm, other = sorted(w.active(), key=lambda a: a["source"] != "receiver")
     assert (storm["source"], storm["areas"]) == ("receiver", [SQUARE])
-    assert (other["source"], other["sent"]) == ("online", False)
+    assert (other["source"], other["sent"]) == ("online", "")
     assert len(queued(w)) == 1
     # Cancelled early: still shown, with a note.
     w.online.get = lambda: dict(features=[])

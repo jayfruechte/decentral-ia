@@ -60,4 +60,4 @@ Then:
     sudo loginctl enable-linger $USER
     systemctl --user enable --now decentral-ia
 
-A Pi keeps time from the internet. With no internet after a power cut its clock can be wrong, and the station won't pass alerts along until it's right. A clock battery fixes that.
+A Pi keeps time from the internet. With no internet after a power cut its clock can be wrong. Alerts still go out with the right end time, and the app warns you about the clock. A clock battery fixes that.

@@ -100,7 +100,7 @@ def fetch():
     with requests.get(
         FEED,
         headers={
-            "User-Agent": "DecentralIA station",
+            "User-Agent": "weather-alert-reader/1.0",
             "Accept": "application/geo+json",
         },
         timeout=15,
@@ -184,7 +184,8 @@ class Online:
                 everywhere=False,
                 test=False,
                 source="online",
-                sent=False,
+                sent="",
+                more=0,
                 drill=False,
                 areas=o["areas"],
                 unlisted=False,

@@ -15,7 +15,9 @@ type Alert = {
   /** Storm outlines, when the Weather Service gave them online. */
   areas: [number, number][][];
   unlisted: boolean;
-  sent: boolean;
+  /** Delivery state, or empty if it wasn't for sending. */
+  sent: string;
+  more: number;
   drill: boolean;
 };
 type Settings = {
@@ -170,8 +172,16 @@ export function Weather({
   const names = (a: Alert) =>
     a.everywhere
       ? "All of Iowa"
-      : a.counties.map((c) => counties[c]?.name ?? c).join(", ") ||
-        "Outside Iowa";
+      : (a.counties.map((c) => counties[c]?.name ?? c).join(", ") ||
+          "Outside Iowa") + (a.more ? ` +${a.more} more` : "");
+  const delivery = (a: Alert) =>
+    !a.sent
+      ? ""
+      : ["Handed to radio", "Simulated"].includes(a.sent)
+        ? " · Sent to the mesh"
+        : ["Queued", "Approved", "Sending"].includes(a.sent)
+          ? " · Waiting to send"
+          : ` · Sending: ${a.sent}`;
   async function save() {
     hold(true);
     warn("");
@@ -269,7 +279,7 @@ export function Weather({
             until {time(a.until)}
             <p>
               {names(a)}
-              {a.test ? " · Test, not sent" : a.sent ? " · Sent to the mesh" : ""}
+              {a.test ? " · Test, not sent" : delivery(a)}
               {a.source === "online" && " · From weather.gov, not sent"}
               {a.unlisted &&
                 " · weather.gov no longer lists this. It may have been cancelled."}
