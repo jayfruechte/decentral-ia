@@ -1,0 +1,43 @@
+name: iPhone tests
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'docs/message-format/**', 'tools/map/**', '.github/workflows/iphone.yml']
+  pull_request:
+    paths: ['ios/**', 'docs/message-format/**', 'tools/map/**', '.github/workflows/iphone.yml']
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run the tests in a simulator
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          # Any iPhone will do. Runner images change which ones they have.
+          phone=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          phones = [(r, d["name"], d["udid"]) for r, ds in runtimes.items() if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")]
+          print(max(phones)[2])')
+          xcodebuild -project DecentralIA.xcodeproj -scheme DecentralIA -destination "id=$phone" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -resultBundlePath "$RUNNER_TEMP/tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "error:|Test Case.*failed|Executed|TEST "
+      - name: Keep the log if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-test-log
+          path: ${{ runner.temp }}/test.log
+          retention-days: 7
