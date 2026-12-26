@@ -264,6 +264,23 @@ final class MapPackageTests: XCTestCase {
         XCTAssertEqual(streets.places(where: "42nd St", crosses: "Ingersoll Ave").count, 1)
     }
 
+    func testUsefulPlaces() throws {
+        let useful = UsefulPlaces.bundled
+        XCTAssertNotNil(useful.date)
+        for kind in UsefulPlace.Kind.allCases { XCTAssertGreaterThan(useful.places.filter { $0.kind == kind }.count, 5, kind.title) }
+        XCTAssertEqual(Set(useful.places).count, useful.places.count, "The list needs each to be different")
+        XCTAssertTrue(useful.places.allSatisfy { HomeArea(center: HomeArea.desMoines.center, radius: 60_000).contains($0.coordinate) })
+        XCTAssertNil(Set(UsefulPlace.Kind.allCases.map(\.symbol)).intersection(Category.allCases.map(\.symbol)).first, "They mustn't look like reports")
+        let downtown = Coordinate(latitude: 41.5898, longitude: -93.6343)
+        let nearest = useful.nearest(to: downtown, [.hospital])
+        XCTAssertEqual(nearest.first?.place.name, "Iowa Methodist Medical Center")
+        XCTAssertEqual(nearest.map(\.miles), nearest.map(\.miles).sorted())
+        func link(_ phone: String) -> String? { UsefulPlace(kind: .library, lat: 41, lon: -93, phone: phone).phoneLink?.absoluteString }
+        XCTAssertEqual(link("+1 515-555-0100"), "tel:+15155550100")
+        XCTAssertEqual(link("(515) 555-0100"), "tel:+15155550100")
+        XCTAssertNil(link("911"))
+    }
+
     func testStylePointsOnlyAtThisPhone() throws {
         let style = try String(contentsOf: MapPackage.style(), encoding: .utf8)
         XCTAssertFalse(style.contains("http"))

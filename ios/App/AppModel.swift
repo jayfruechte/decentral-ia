@@ -33,6 +33,13 @@ final class AppModel {
     /// Reports whose pins are on top of one another, to pick from.
     var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
+    let places = UsefulPlaces.bundled
+    /// Kinds of useful places drawn on the map. None until someone asks.
+    var shownPlaces = Set((UserDefaults.standard.stringArray(forKey: "shownPlaces") ?? []).compactMap(UsefulPlace.Kind.init)) {
+        didSet { UserDefaults.standard.set(shownPlaces.map(\.rawValue).sorted(), forKey: "shownPlaces") }
+    }
+    var openPlace: UsefulPlace?
+    var mapFocus: MapFocus?
     var lifetimes = Lifetimes.load() {
         didSet {
             lifetimes.save()

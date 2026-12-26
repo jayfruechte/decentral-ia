@@ -53,6 +53,7 @@ struct MapScreen: View {
     var openRadio: () -> Void
     @State private var composing = false
     @State private var filtering = false
+    @State private var finding = false
     /// What to do once an unfinished drawing is discarded; nil when not asking.
     @State private var afterDiscarding: (() -> Void)?
 
@@ -60,7 +61,9 @@ struct MapScreen: View {
         @Bindable var model = model
         OfflineMap(reports: model.pins, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
-                   lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) })
+                   lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) },
+                   places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
+                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus)
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
                 Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
@@ -75,6 +78,7 @@ struct MapScreen: View {
                 VStack(spacing: 10) {
                     mapButton(model.filter.isOn ? "Filters are on" : "Filters",
                               model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") { filtering = true }
+                    mapButton("Useful places", model.shownPlaces.isEmpty ? "building.2" : "building.2.fill") { finding = true }
                     mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
                         model.lookingBack = nil
                         if model.measuring == nil { model.measuring = [] } else { stopMeasuring() }
@@ -100,6 +104,14 @@ struct MapScreen: View {
             .onDisappear { model.lookingBack = nil }
             .onChange(of: phase) { if phase == .background { model.lookingBack = nil } }
             .sheet(isPresented: $filtering) { FilterScreen() }
+            .sheet(isPresented: $finding) { UsefulPlacesScreen() }
+            .sheet(item: $model.openPlace) { place in
+                NavigationStack {
+                    UsefulPlaceDetail(place: place) { model.openPlace = nil }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.openPlace = nil } } }
+                }
+                .presentationDetents([.medium, .large])
+            }
             .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .overlay(alignment: .bottomLeading) { MapCredit() }
             .overlay(alignment: .bottomTrailing) {
