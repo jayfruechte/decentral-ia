@@ -23,6 +23,7 @@ A report is a plain text message on a shared channel, so people can read and typ
 **What a receiver does**
 - Known tag with any text after it: a report. If the place isn't clear, a person must review it. The receiver must not guess.
 - Street names that cross in more than one place: if exactly one of them is within 10 km of central Des Moines (41.59, -93.625), pin that one and note on the report that the names also cross in another town. Otherwise a person must review it. So `6th & University` is pinned, and `14th & Grand` goes to review.
+- Maps of other places can be added. Streets in them count as further places a crossing could be, and never move the 10 km area. Only the map's owner can change where that area is. So adding a map may send a crossing to review, but never pins it in a different town.
 - Unknown tag: a report only if the place is a coordinate, crossing or `HERE`, or the message contains ` | `.
 - A tag with nothing after it, or a tag later in the message: ordinary chat.
 - `#SOS`, even alone: shown prominently as an unverified distress message.
@@ -38,3 +39,12 @@ A small signed companion message follows each signed report. Until it arrives an
 
 ## Identity backup (proposed)
 [Encrypted identity backup](identity-backup.md) describes the file that lets a person restore their signing key in either app. It is never sent by radio.
+
+## Follow-ups (proposed)
+[Follow-ups](follow-ups.md) add news to a report already sent, such as "fire's out". They're readable text that doesn't start with `#`.
+
+## Reports file (proposed)
+[A reports file](reports-file.md) lets someone catch up from a person nearby without a radio. It is never sent by radio.
+
+## Bitcoin transaction relay (proposed)
+[Bitcoin transaction relay](bitcoin-relay.md) carries a transaction a wallet has already signed to someone who can submit it. Neither app holds keys or signs.
