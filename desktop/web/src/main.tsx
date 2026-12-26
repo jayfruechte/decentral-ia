@@ -39,6 +39,7 @@ import {
   type State,
 } from "./model";
 import { Categories } from "./Categories";
+import { Sync } from "./Sync";
 import { Contacts, displayKey } from "./Contacts";
 import { MapHistory } from "./MapHistory";
 import { reportSearch } from "./search";
@@ -837,6 +838,7 @@ function App() {
             save={(payload) => request("expiry", payload, () => {})}
           />
           <Categories list={data.categories ?? []} refresh={refresh} />
+          <Sync demo={data.demo} temporary={data.testMesh} refresh={refresh} />
           <strong>New HERE reports</strong>
           {[
             [30, 60, 120, 300],

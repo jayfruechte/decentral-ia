@@ -16,6 +16,9 @@ NETWORKS = [
 ]
 
 
+own_address = testmesh.own_address
+
+
 class PhoneDrill:
     PORT = 4403
     MAX_PEERS = 8

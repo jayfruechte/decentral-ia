@@ -10,6 +10,7 @@ from .contacts import Contacts
 from .maps import Maps
 from .bitcoin import Relay
 from .categories import Categories
+from .sync import Sync
 
 
 class Store:
@@ -82,6 +83,7 @@ class Store:
             self.db.execute(
                 "create index if not exists aliases_by_packet on transmissions(packet)"
             )
+            self.sync = Sync(self)
             # Packet IDs correlate replies on this connection only.
             self.db.execute(
                 "create temp table awaiting (pid integer primary key, rid integer unique)"
