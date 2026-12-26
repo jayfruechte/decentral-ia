@@ -36,25 +36,66 @@ def mesh_drill(command, mesh):
     """Send through the real TCP adapter between two independent station processes."""
     with ExitStack() as stack:
 
-        def start(args):
-            proc = subprocess.Popen(args, cwd=mesh.parent, stdin=subprocess.PIPE)
+        def start(args, stdout=None):
+            proc = subprocess.Popen(
+                args, cwd=mesh.parent, stdin=subprocess.PIPE, stdout=stdout
+            )
             stack.callback(proc.wait, timeout=15)
             stack.callback(proc.terminate)
             return proc
 
-        mesh_command = [sys.executable, "-X", "utf8", mesh, "--this-computer-only"]
-        simulator = start(mesh_command)
+        # Never join a developer's running iPhone simulator on port 4403.
+        mesh_port = str(free_port())
+        mesh_command = [
+            sys.executable,
+            "-X",
+            "utf8",
+            "-u",
+            mesh,
+            "--this-computer-only",
+            "--port",
+            mesh_port,
+        ]
+
+        def start_mesh():
+            # Wait for this child's post-bind announcement, not just a port
+            # accepting connections. A bind failure must not reach other users.
+            log = stack.enter_context(tempfile.TemporaryFile())
+            proc = start(mesh_command, stdout=log)
+            for _ in range(100):
+                if proc.poll() is not None:
+                    break
+                if log.tell():
+                    log.seek(0)
+                    first = log.readline()
+                    log.seek(0, 2)
+                    if f"127.0.0.1, port {mesh_port}.".encode() in first:
+                        return proc
+                time.sleep(0.1)
+            raise RuntimeError("Isolated simulator failed to start")
+
+        simulator = start_mesh()
         stations = []
         for _ in range(2):
             port = free_port()
             url = f"http://127.0.0.1:{port}/api/"
-            proc = start([*command, "--test-mesh", "--browser", "--port", str(port)])
+            proc = start(
+                [
+                    *command,
+                    "--test-mesh",
+                    "--test-mesh-port",
+                    mesh_port,
+                    "--browser",
+                    "--port",
+                    str(port),
+                ]
+            )
             for _ in range(60):
                 state = wait_ready(proc, url + "state")
                 assert state["testMesh"] and state["channel"] == 1
+                assert simulator.poll() is None
                 if state["status"] == "Connected":
                     break
-                assert simulator.poll() is None
                 time.sleep(0.5)
             else:
                 raise RuntimeError(state["status"])
@@ -145,7 +186,7 @@ def mesh_drill(command, mesh):
         print("Three-source group, revocation and independent review passed")
         simulator.terminate()
         simulator.wait(timeout=10)
-        reconnect_drill(stations, post, lambda: start(mesh_command))
+        reconnect_drill(stations, post, start_mesh)
 
 
 def reconnect_drill(stations, post, restart):

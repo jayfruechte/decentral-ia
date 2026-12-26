@@ -149,3 +149,12 @@ def test_here_limits(tmp_path):
         assert s.entries()[0]["lat"] is None
     s.place_here(9, -93.62, 41.6, time.time() - 80, 200)
     assert s.entries()[0]["lat"] == 41.6
+
+
+def test_custom_test_port_requires_loopback():
+    with pytest.raises(ValueError):
+        make_app(":memory:", uri="tcp:example", mesh_port=5001)
+    with pytest.raises(ValueError):
+        make_app(":memory:", test_mesh=True, drill=object(), mesh_port=5001)
+    with pytest.raises(ValueError):
+        make_app(":memory:", test_mesh=True, mesh_port=65536)

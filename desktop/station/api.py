@@ -77,7 +77,20 @@ class Change(BaseModel):
     lat: float | None = None
 
 
-def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None):
+def make_app(
+    path,
+    uri=None,
+    channel=0,
+    demo=False,
+    test_mesh=False,
+    drill=None,
+    *,
+    mesh_port=None,
+):
+    if mesh_port is not None and (
+        not test_mesh or drill or not 1 <= mesh_port <= 65535
+    ):
+        raise ValueError("Custom mesh ports are loopback only")
     if test_mesh:
         if demo or uri:
             raise ValueError("Test mesh requires an isolated workspace")
@@ -99,7 +112,7 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
             )
             if i in (0, 2):
                 store.update(rid, "Verified")
-    radio = Radio(store, uri, channel, test_mesh)
+    radio = Radio(store, uri, channel, test_mesh, mesh_port=mesh_port)
 
     @asynccontextmanager
     async def lifespan(app):

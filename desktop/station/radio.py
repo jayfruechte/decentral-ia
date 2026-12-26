@@ -66,7 +66,7 @@ class QueueObserver:
             return True
 
 
-def connect(uri):
+def connect(uri, *, mesh_port=None):
     kind, address = uri.split(":", 1)
     if kind == "usb":
         from meshtastic.serial_interface import SerialInterface
@@ -81,6 +81,10 @@ def connect(uri):
         class ObservedTCPInterface(QueueObserver, TCPInterface):
             pass
 
+        if mesh_port is not None:
+            if address != "127.0.0.1":
+                raise ValueError("Loopback only")
+            return ObservedTCPInterface(address, portNumber=mesh_port, timeout=20)
         return ObservedTCPInterface(address, timeout=20)
     if kind == "ble":
         from meshtastic.ble_interface import BLEInterface
@@ -93,7 +97,8 @@ def connect(uri):
 
 
 class Radio:
-    def __init__(self, store, uri, channel, test_mesh=False):
+    def __init__(self, store, uri, channel, test_mesh=False, *, mesh_port=None):
+        self.mesh_port = mesh_port
         self.test_mesh = test_mesh
         self.coverage = Coverage(
             store, bool(uri and uri.startswith(("ble:", "usb:")) and not test_mesh)
@@ -265,7 +270,11 @@ class Radio:
             device = None
             try:
                 self.lost.clear()
-                device = connect(self.uri)
+                device = (
+                    connect(self.uri, mesh_port=self.mesh_port)
+                    if self.mesh_port
+                    else connect(self.uri)
+                )
                 ch = device.localNode.channels[self.channel]
                 if (
                     not ch.role
