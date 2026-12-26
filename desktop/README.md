@@ -82,6 +82,12 @@ Expiry starts off. Open **Station details → Report expiry** to set a duration 
 
 **Group sources** counts your own reports once, distinct contact and other signing keys, and remaining radios without app signatures. When a signature arrives, the same radio no longer counts separately. Revoked keys and reports with no identifiable sender are listed as excluded. Radio numbers only help deduplicate within this group. A source count cannot tell you how many people witnessed an event. Grouping never verifies a report.
 
+## Useful places
+
+Choose **Places** at the top left of the offline map. Search by name or address, or select categories to show blue square markers. The list shows up to 25 matches nearest the map center when the list opened. Open a result for coordinates and any listed contact details. **Show on map** centers the map. **Hide all** removes the markers. Markers pause during placement and measurement. Listings do not create incidents, report availability or confirm that a location is staffed.
+
+The bundled [places data](web/src/useful.json) comes from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The December 25, 2026 [iPhone export](https://github.com/jayfruechte/decentral-ia/blob/a739ce7/ios/App/Resources/Map/useful.json) contains 235 entries. The desktop map covers 220 of them. To refresh from a local export, run `python scripts/import_places.py /path/to/useful.json` in desktop, then rebuild the web app.
+
 ## Report follow-ups
 
 Open a report and choose **Add follow-up**. Choose **Update** for more information or **Ended** to say you think the incident is over. Review the text and byte count. Unlock Contacts first to sign. Saving stays local unless you select **Queue for radio**. A report needs a signed ID or a known transmission number for someone to reference it. Demo reports have simulated packet numbers.

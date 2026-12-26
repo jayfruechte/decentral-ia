@@ -309,5 +309,32 @@ with sync_playwright() as p:
     for name in ("First window route", "Second window route"):
         other.locator(".savedItem").filter(has_text=name).wait_for()
     other.close()
+    # Useful places are offline map data, never incident records.
+    places = browser.new_page(viewport={"width": 960, "height": 650})
+    places.set_default_timeout(8000)
+    places.goto(sys.argv[1])
+    places.locator('canvas[data-ready="true"]').wait_for()
+    state_url = sys.argv[1].rstrip("/") + "/api/state"
+    initial = places.request.get(state_url).json()["entries"]
+    launch = places.get_by_role("button", name="Useful places")
+    launch.click()
+    directory = places.get_by_role("dialog", name="Useful places")
+    directory.get_by_role("button", name="Fire stations", exact=True).click()
+    directory.get_by_label("Search useful places").fill("2715 Dean")
+    result = directory.locator(".placeResults button")
+    result.wait_for()
+    assert result.count() == 1 and "Des Moines Fire Department" in result.inner_text()
+    assert directory.evaluate("el => el.scrollWidth <= el.clientWidth")
+    result.click()
+    places.get_by_text("41.59091, -93.56400").wait_for()
+    places.get_by_role("button", name="Show on map", exact=True).click()
+    places.locator(".usefulMarker").first.wait_for()
+    assert places.request.get(state_url).json()["entries"] == initial
+    launch.click()
+    directory.get_by_role("button", name="Hide all").click()
+    places.keyboard.press("Escape")
+    places.locator(".usefulMarker").first.wait_for(state="detached")
+    assert launch.evaluate("el => document.activeElement === el")
+    places.close()
     print("UI drill passed")
     browser.close()

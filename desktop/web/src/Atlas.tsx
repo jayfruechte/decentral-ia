@@ -1,3 +1,4 @@
+import { Places } from "./Places";
 import { areaLabel, closed, geometry } from "./areas";
 import { PrivateMap, type Sketch } from "./PrivateMap";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -13,7 +14,6 @@ import {
   Plus,
   Minus,
   LocateFixed,
-  MapPinned,
   Layers,
   Ruler,
 } from "lucide-react";
@@ -435,10 +435,7 @@ export function Atlas({
           ))}
         </div>
       )}
-      <div className="place">
-        <MapPinned size={17} />
-        Des Moines, IA <span>Offline map</span>
-      </div>
+      <Places map={map} paused={placing || adding || !!path} />
       {map && (
         <PrivateMap
           map={map}
