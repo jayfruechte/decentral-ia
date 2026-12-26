@@ -157,6 +157,7 @@ class Radio:
         heard = timestamp(packet.get("rxTime"), now)
         if d.get("portnum") in ("PRIVATE_APP", PORT):
             self.store.companion(sender, d.get("payload"))
+            self.store.relay.receive(sender, d.get("payload"), heard)
             return
         if d.get("portnum") == "POSITION_APP":
             pos = d.get("position", {})
@@ -233,6 +234,7 @@ class Radio:
             device.answers.clear()
         for pid, result in answers:
             self.store.settle(pid, result)
+            self.store.relay.settle(pid, result)
 
     def handoff(self, payload, timeout=8):
         self.sent_ref = None
@@ -303,7 +305,10 @@ class Radio:
                     self.status = "Connected"
                     if time.monotonic() >= next_send:
                         started = time.monotonic()
-                        if self.store.dispatch(self.handoff, lambda: self.sent_ref):
+                        # Parts of a Bitcoin transaction wait for everything else.
+                        if self.store.dispatch(
+                            self.handoff, lambda: self.sent_ref
+                        ) or self.store.relay.dispatch(self.handoff):
                             next_send = started + 10
             except (Exception, SystemExit) as exc:
                 self.status = "Retrying · " + type(exc).__name__
@@ -311,6 +316,7 @@ class Radio:
                 if self.device is not None:
                     self.settle()
                     self.store.end_session()
+                    self.store.relay.end_session()
                 with self._lock:
                     self.device = None
                     self._early.clear()

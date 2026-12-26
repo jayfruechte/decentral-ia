@@ -160,6 +160,16 @@ By default saving is local. Check **Queue for radio** explicitly to allow transm
 
 Hardware acceptance remains open. With firmware 2.7.26 test each transport, lost connection and reconnection, disabled channel, inbound and outbound Unicode, duplicates and wrong-channel isolation on separate radios. Do not treat node numbers as identities.
 
+## Bitcoin transactions
+
+Choose the **₿** button to pass along a transaction someone's wallet has **already signed**, from a person without internet to one who has it. The station never asks for, makes or holds a key, never signs or changes a transaction, and never submits one. Nothing is paid until a person submits it.
+
+**To send:** copy the signed transaction from your wallet as hex, paste it, pick the network and choose **Check it**. Compare the transaction ID, amounts and addresses with your wallet, then **Send by radio**. It goes out in up to 16 parts, after any reports, signatures and chat. Everyone on the channel can see it, submit it and link it to your radio, and you can't take it back.
+
+**To submit one you received:** open it, choose **Copy the transaction**, and paste it into a wallet or node that can broadcast a raw transaction. Then tell the sender in chat, because their app can't know. If parts are missing, the list says which, and the sender can send just those again.
+
+The station checks that a transaction is complete, not whether its signatures are valid, its coins are unspent or its fee is enough. Unfinished transfers are dropped after 24 hours. See the [shared format](../docs/message-format/bitcoin-relay.md). Not yet tried with real radios.
+
 ## Tests and packaging
 
 ```sh

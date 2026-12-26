@@ -8,6 +8,7 @@ from .protocol import interpret
 from . import signing as sig
 from .contacts import Contacts
 from .maps import Maps
+from .bitcoin import Relay
 
 
 class Store:
@@ -29,6 +30,7 @@ class Store:
             )
             self.maps = Maps(self.db)
             self.contacts = Contacts(self.db)
+            self.relay = Relay(self.db, self.lock)
             self.db.execute(
                 "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
             )
