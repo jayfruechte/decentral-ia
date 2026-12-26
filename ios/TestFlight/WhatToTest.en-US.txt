@@ -1,4 +1,4 @@
-Build 8 of Decentral IA adds updates to reports, catching up from someone nearby, useful places, maps of other counties, a radio coverage map, and passing along signed Bitcoin transactions. Steps 23 to 28 are new. No radio needed for this test.
+Build 9 of Decentral IA lets you name your own report categories and share them with your group. Steps 29 to 31 are new. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -28,5 +28,8 @@ Build 8 of Decentral IA adds updates to reports, catching up from someone nearby
 26. AirDrop a .diamap file to the iPhone and open it. The new county should appear on the map. See Radio tab, Maps.
 27. Radio tab, Radio coverage: read what it keeps, then delete it. Recording needs a real radio over Bluetooth.
 28. Radio tab, Bitcoin transactions: this only carries a transaction your wallet already signed. Use a test network transaction, never real money. Nothing is paid until someone submits it.
+29. Radio tab, Your categories: add one with a name, a short tag, an icon and a color. Send a report with it.
+30. Your categories: scan the QR code from another phone or the desktop app with the camera. Check what's in it, then add it.
+31. Filters: turn your category off and on. Then delete it: its reports should stay, shown by their tag.
 
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.
