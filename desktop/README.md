@@ -192,6 +192,8 @@ python tests/ui.py http://127.0.0.1:8168
 python scripts/package.py
 ```
 
+Station details shows the version, build time and commit of a packaged app. The icon comes from `scripts/make-icon.swift`.
+
 Build on each target OS. PyInstaller emits a local app bundle on macOS and a directory with an executable on Windows or Linux. The Mac build is ad hoc signed for local development only. The macOS and Windows ZIPs and Linux tarball are in `dist/`. The packaging test runs the demo from an extracted archive, exercises the map and review UI in Chromium, checks the Windows WebView2 window on Windows, and exchanges two reports through the iPhone team's simulated mesh. On macOS it verifies the extracted bundle signature and runs Chromium and a separate WebKit window against the bundled executable. WebKit checks report pins, Look back, Station details and the private panel. When visible, it checks map rendering and simulates Enter on the focused ruler. The Windows window test places a ruler point, opens Station details, presses Escape and undoes the point. Run with the screen unlocked for that check. The two stations also check that a private note and area stay on the originating station. To repeat it from a clean build, run `python tests/packaged.py ../tools/testmesh/testmesh.py` with the path adjusted to the iPhone checkout. The packaging drill picks a separate loopback port for its simulator and leaves port 4403 available for the iPhone. These tests do not exercise real USB or Bluetooth devices.
 
 ## Map data and licensing
