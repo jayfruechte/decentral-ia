@@ -55,6 +55,12 @@ For a signed check, create a disposable test identity in Contacts, send a signed
 
 The desktop can also run `python run.py --test-mesh` using its normal launcher. This mode is separate from `--demo`, which has no radio at all. The standalone comparison is for the iPhone preview’s current SQLite schema.
 
+## Follow-ups
+
+Desktop tests pin the Apache-2.0 [follow-up examples at a38518a](https://github.com/jayfruechte/decentral-ia/blob/a38518a/docs/message-format/follow-up-vectors.json) under `tests/message-format`. Run `python -m pytest tests/test_followups.py` to test the text, signatures, alias persistence and eight attachment cases. The two-station drill sends a signed Ended response to the other station’s unsigned report after reconnect.
+
+With an iPhone simulator that supports follow-ups, add a signed update from desktop and repeat `--require-signed`. This checks the iPhone's stored follow-up body and proof. Open the original on the phone to check visual placement separately. An older database has no followups table.
+
 ## Remaining checks
 
 Check the reverse direction separately with a signed report composed on iPhone. Exercise real firmware 2.7.26, Bluetooth reconnect with the phone locked, airtime, packet loss and the 2.8 signature flag separately. Neither a passing simulator drill nor an unsigned report establishes that a person received or verified a message.

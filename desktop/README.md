@@ -82,6 +82,14 @@ Expiry starts off. Open **Station details → Report expiry** to set a duration 
 
 **Group sources** counts your own reports once, distinct contact and other signing keys, and remaining radios without app signatures. When a signature arrives, the same radio no longer counts separately. Revoked keys and reports with no identifiable sender are listed as excluded. Radio numbers only help deduplicate within this group. A source count cannot tell you how many people witnessed an event. Grouping never verifies a report.
 
+## Report follow-ups
+
+Open a report and choose **Add follow-up**. Choose **Update** for more information or **Ended** to say you think the incident is over. Review the text and byte count. Unlock Contacts first to sign. Saving stays local unless you select **Queue for radio**. A report needs a signed ID or a known transmission number for someone to reference it. Demo reports have simulated packet numbers.
+
+A standard client can send `Update ROAD @!da5a1234-9f8e7d6c | One lane open` using a report’s actual radio and packet numbers. Older clients see chat. On desktop, a unique match appears under the original report. Missing or ambiguous matches stay in Chat. New reports and signatures can change where an update belongs. Search in Reports includes attached text.
+
+An update cannot move a pin, add a source, verify a report or close it. A matching signer means the keys match. Check the contact separately. Coordinates in a follow-up are plain text.
+
 ## Filters, history and chat location
 
 **Look back** is the clock button on the map. Scrub or play the last hour, six hours, day or week. A pin appears when the station heard the report and disappears after its expiry. The time range stays fixed while you explore. The amber bar counts later mapped reports, including new arrivals. Distress pins remain visible. Lists, filters, reviews, corrected positions and private drawings reflect current information. Choose **Return to live** to see the latest map. Switching tabs or leaving the window also ends playback. No extra history is stored.
@@ -96,7 +104,7 @@ Open Contacts, choose a callsign and a unique passphrase of at least 12 characte
 
 Exchange the public QR image or contact text. Choose a photo or paste the text in Contacts. Compare the full public key directly with the person before confirming. Revoke a lost key locally and confirm a replacement separately. Revocation does not change the channel key or recall received traffic.
 
-While unlocked, New report signs automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Both apps follow the [DIA1 format](../docs/message-format/DIA1.md). Signing between them has been checked on the test mesh, not with real radios.
+While unlocked, New report and Add follow-up sign automatically. A signed report reserves 38 of 165 UTF-8 bytes for its ID. The station sends readable text first, then a 152-byte companion. Locking stops new signatures. Previously queued packets remain queued. A missing companion leaves the text usable. App-signed indicates a matching signature, including for unknown or revoked keys. It never changes a map owner's decision. Signatures do not prevent replay. Both apps follow the [DIA1 format](../docs/message-format/DIA1.md). Signing between them has been checked on the test mesh, not with real radios.
 
 To replace a lost signing key, lock signing, select **Replace lost key**, and type **REPLACE** with a fresh passphrase. This permanently replaces the local key and cancels pending messages signed by it. It cannot recall earlier packets or revoke trust on other devices. Ask contacts to revoke the old key and confirm the new QR independently. Rotate any compromised channel key separately.
 

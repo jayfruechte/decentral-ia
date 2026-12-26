@@ -18,10 +18,11 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from qrcode.image.pure import PyPNGImage
 
 from .protocol import interpret
+from . import followups
 
 PORT = 256
 FRAME = struct.Struct(">4s32s8sIii32s")
-SUFFIX = re.compile(r" \[D1:([0-9a-f]{32})\]\Z")
+SUFFIX = followups.SUFFIX
 MISSING = -2147483648
 CONTACT = b"Decentral IA contact v1\0"
 PREFIX = "DIA1:"
@@ -98,6 +99,8 @@ def identifier(pk, nonce):
 
 
 def coords(text):
+    if followups.parse(text):
+        return MISSING, MISSING
     m = re.match(
         r"^#[\w-]+ (NOLOC|-?\d{1,2}\.\d{2,5},-?\d{1,3}\.\d{2,5})(?: \| .+)?\Z", text
     )

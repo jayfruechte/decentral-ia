@@ -15,6 +15,7 @@ export function reportSearch(query: string, title: (kind: string) => string) {
         entry.location,
         entry.callsign,
         entry.review,
+        entry.followUps?.map((f) => f.details).join(" "),
       ].join(" "),
     );
     return terms.every((term) => text.includes(term));

@@ -1,3 +1,4 @@
+import { FollowUps } from "./FollowUps";
 import {
   Grouping,
   sourceTotal,
@@ -103,7 +104,7 @@ function App() {
     tab === "Archive"
       ? entries.filter((e) => e.status === "Declined")
       : tab === "Chat"
-        ? entries.filter((e) => e.kind === "CHAT")
+        ? entries.filter((e) => e.kind === "CHAT" && !e.parent)
         : tab === "Outbox"
           ? outbox
           : tab === "Review"
@@ -421,6 +422,15 @@ function App() {
                   ? "Location needs review"
                   : selected.lat!.toFixed(5) + ", " + selected.lon.toFixed(5)}
               </p>
+              <FollowUps
+                key={selected.id}
+                report={selected}
+                entries={entries}
+                signing={signing}
+                radio={data.radio}
+                busy={busy}
+                submit={(payload, done) => request("messages", payload, done)}
+              />
               {selected.review && <p>Your note: {selected.review}</p>}
               {!!selected.moved && (
                 <button
@@ -682,6 +692,11 @@ function App() {
                           {r.sources
                             ? "Grouped · " + sourceTotal(r.sources) + " · "
                             : ""}
+                          {r.followUps &&
+                            r.followUps.length +
+                              " update" +
+                              (r.followUps.length === 1 ? "" : "s") +
+                              " · "}
                           {r.source}
                           {r.lon == null && " · Needs location"}
                           {r.delivery && " · " + r.delivery}

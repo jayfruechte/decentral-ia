@@ -15,6 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 export type Entry = {
+  target?: string;
+  parent?: number;
+  followUps?: { id: number; word: string; details: string }[];
   incident?: number;
   sources?: {
     mine: boolean;

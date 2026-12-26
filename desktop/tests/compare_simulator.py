@@ -21,12 +21,15 @@ def check_signed(phone, rows):
             raise SystemExit(
                 f"Signed send incomplete: desktop entry {entry['id']} ({entry['delivery']})"
             )
-        matches = phone.execute(
-            """select r.latitude, r.longitude, r.details, s.public_key, s.observed_at
-               from messages m join reports r using(from_node,packet)
-               join signatures s using(from_node,packet) where m.text=?""",
-            (entry["body"],),
-        ).fetchall()
+        if entry.get("kind") == "CHAT":
+            query = """select null, null, f.body, s.public_key, s.observed_at
+                from messages m join followups f using(from_node,packet)
+                join signatures s using(from_node,packet) where m.text=?"""
+        else:
+            query = """select r.latitude, r.longitude, r.details, s.public_key, s.observed_at
+                from messages m join reports r using(from_node,packet)
+                join signatures s using(from_node,packet) where m.text=?"""
+        matches = phone.execute(query, (entry["body"],)).fetchall()
         expected = (
             entry["lat"],
             entry["lon"],
