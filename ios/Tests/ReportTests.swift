@@ -428,3 +428,18 @@ final class DamagedMessageTests: XCTestCase {
         }
     }
 }
+
+/// Alerts a station passes along from weather radio. See docs/message-format/weather-alerts.json.
+final class WeatherAlertTests: XCTestCase {
+    func testReadsAsAReportWithoutAPlace() throws {
+        for text in [
+            "#WEATHER NOLOC | Tornado Warning until 8:00 PM: Dallas, Polk [SAME TOR 1520015+0045 KDMX-NWS 019049 019153]",
+            "#WEATHER NOLOC | Tornado Watch until Mon 3:15 AM: Polk [SAME TOA 1520015+0800 KDMX-NWS 019153]",
+        ] {
+            let report = try XCTUnwrap(ReportParser(streets: ReportTests.streets).parse(text))
+            XCTAssertEqual(report.category, .weather)
+            XCTAssertEqual(report.location, .withheld)
+            XCTAssertEqual(report.details, String(text.dropFirst("#WEATHER NOLOC | ".count)))
+        }
+    }
+}
