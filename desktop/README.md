@@ -56,7 +56,7 @@ Start the station with `--phone-drill` on a trusted network. This explicitly ope
 - Linux – `./'Decentral IA' --phone-drill`
 - From source – `python run.py --phone-drill`
 
-If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv4 address after the flag. On iPhone, allow Local Network access and open Radio → Wi-Fi. Enter the address shown in the desktop footer, tap Connect and select Test Mesh on channel 1. Keep the app open. The peer count shows connected remote clients. A connection does not guarantee receipt.
+If the station picks the wrong adapter, supply your computer's private Wi-Fi IPv4 address after the flag. On iPhone, allow Local Network access and open Radio → Wi-Fi. Enter the address shown in the desktop footer, tap Connect and select Test Mesh on channel 1. Keep the app open. The count shows remote clients that completed setup. The station accepts up to eight remote connections including those still connecting, and reserves a separate connection for itself. A connection does not guarantee receipt.
 
 In New report choose Info, click a map point, enter “Wi-Fi drill only”, check Queue for radio and send. Check the phone for the same point. Older iPhone builds can read the text but may show the trailing ID and label it Unsigned. Disconnect the phone and exit the desktop station to stop hosting. The desktop drill database disappears on exit. The phone may retain received messages.
 
