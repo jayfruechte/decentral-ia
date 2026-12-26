@@ -18,6 +18,9 @@ for suffix in (".js", ".mjs"):
     mimetypes.add_type("text/javascript", suffix)
 mimetypes.add_type("text/css", ".css")
 
+VERSION = ROOT / "version.txt"
+VERSION = VERSION.read_text(encoding="utf-8") if VERSION.exists() else "from source"
+
 SAMPLES = [
     "#WEATHER 41.6102,-93.6475 | Strong winds near Drake",
     "#POWER 41.5815,-93.6515 | Streetlights out",
@@ -170,6 +173,7 @@ def make_app(
             "lifetimes": store.lifetimes(),
             "categories": store.categories.listing(),
             "limits": store.limits,
+            "version": VERSION,
             "status": radio.status,
             "channel": channel,
             "demo": demo,

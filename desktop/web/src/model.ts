@@ -76,6 +76,7 @@ export type State = {
   bitcoin?: { received: number; waiting: number };
   regions?: import("./Regions").Region[];
   mapHome?: string;
+  version?: string;
   lifetimes?: Record<string, number>;
   categories?: Custom[];
   limits?: [number, number];

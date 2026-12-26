@@ -1,9 +1,24 @@
 """Run after npm run build from the desktop directory."""
 
-import sys
 import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from PyInstaller.__main__ import run
+
+VERSION = "0.1.0"
+commit = subprocess.run(
+    ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True
+).stdout.strip()
+changed = subprocess.run(
+    ["git", "status", "--porcelain", "."], capture_output=True, text=True
+).stdout.strip()
+# Shown in Station details, so two copies can be told apart.
+stamp = f"{VERSION} · built {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC"
+stamp += f" · {commit or 'unknown'}{' plus changes' if changed else ''}"
+Path("build").mkdir(exist_ok=True)
+Path("build/version.txt").write_text(stamp, encoding="utf-8")
 
 args = [
     "--noconfirm",
@@ -14,6 +29,10 @@ args = [
     "--windowed",
     "--name",
     "Decentral IA",
+    "--icon",
+    str(Path("icon/icon.icns" if sys.platform == "darwin" else "icon/icon.ico").resolve()),
+    "--add-data",
+    "build/version.txt:.",
     "--add-data",
     "web/dist:web/dist",
     "--add-data",
@@ -51,12 +70,14 @@ if sys.platform == "darwin":
     args += ["--osx-bundle-identifier", "org.decentralia.desktop"]
 run(args + ["run.py"])
 if sys.platform == "darwin":
-    import platform, plistlib, subprocess
+    import platform, plistlib
 
     app = Path("dist/Decentral IA.app")
     path = app / "Contents/Info.plist"
     info = plistlib.loads(path.read_bytes())
     info.update(
+        CFBundleShortVersionString=VERSION,
+        CFBundleVersion=f"{datetime.now(timezone.utc):%Y%m%d.%H%M}",
         NSBluetoothAlwaysUsageDescription="Connect to your local mesh radio.",
         NSBluetoothPeripheralUsageDescription="Connect to your local mesh radio.",
         NSLocalNetworkUsageDescription="Connect to your radio over your local network.",
