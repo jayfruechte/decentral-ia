@@ -5,6 +5,7 @@ from threading import Event, RLock, Thread
 
 from google.protobuf.unknown_fields import UnknownFieldSet
 from .signing import PORT
+from .coverage import Coverage
 
 
 def radio_signed(packet):
@@ -94,6 +95,10 @@ def connect(uri):
 class Radio:
     def __init__(self, store, uri, channel, test_mesh=False):
         self.test_mesh = test_mesh
+        self.coverage = Coverage(
+            store, bool(uri and uri.startswith(("ble:", "usb:")) and not test_mesh)
+        )
+        self.ready_at = None
         self.store, self.uri, self.channel = store, uri, channel
         self.status = "Connecting" if uri else "Local only"
         self.stop = Event()
@@ -116,6 +121,7 @@ class Radio:
     def _activate(self, device):
         with self._lock:
             self.positions.clear()
+            self.ready_at = time.monotonic()
             self.device = device
             while self._early:
                 self.receive(*self._early.popleft())
@@ -131,10 +137,18 @@ class Radio:
             or packet.get("to") != 0xFFFFFFFF
         ):
             return
+        now = time.time()
+        if (
+            self.ready_at is not None
+            and interface.localNode.nodeNum
+            and not self.lost.is_set()
+        ):
+            self.coverage.record(
+                packet, interface, now, time.monotonic() - self.ready_at
+            )
         d = packet.get("decoded", {})
         if d.get("emoji"):
             return
-        now = time.time()
         heard = timestamp(packet.get("rxTime"), now)
         if d.get("portnum") in ("PRIVATE_APP", PORT):
             self.store.companion(sender, d.get("payload"))

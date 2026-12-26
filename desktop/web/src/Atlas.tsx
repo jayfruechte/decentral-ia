@@ -1,3 +1,4 @@
+import { Coverage, type CoverageStatus } from "./Coverage";
 import { Regions, metro, type Region } from "./Regions";
 import type { Place } from "./Places";
 import { Places } from "./Places";
@@ -150,6 +151,9 @@ function Pin({
   );
 }
 export function Atlas({
+  coverage,
+  demo,
+  connection,
   regions,
   home,
   refresh,
@@ -164,6 +168,9 @@ export function Atlas({
   center: moved,
   temporary,
 }: {
+  coverage?: CoverageStatus;
+  demo: boolean;
+  connection: string;
   regions: Region[];
   home: string;
   refresh: () => Promise<void>;
@@ -460,6 +467,15 @@ export function Atlas({
           onPlaces={setExtras}
         />
         <Places extra={extras} map={map} paused={placing || adding || !!path} />
+        {coverage && (
+          <Coverage
+            map={map}
+            status={coverage}
+            refresh={refresh}
+            demo={demo}
+            connection={connection}
+          />
+        )}
       </div>
       {map && (
         <PrivateMap

@@ -1014,3 +1014,56 @@ main .legend {
 .regionDialog .actions {
   flex-wrap: wrap;
 }
+.coverageButton {
+  border-left: 1px solid var(--border);
+  padding-left: 9px;
+}
+.coverageButton b {
+  color: var(--accent);
+}
+.signalKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  margin-top: 12px;
+}
+.signalKey div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.signalKey i,
+.cellList i {
+  width: 11px;
+  height: 11px;
+  display: block;
+  border-radius: 3px;
+}
+.mapKey {
+  position: absolute;
+  background: white;
+  box-shadow: 0 2px 10px #152b3c26;
+  top: 100%;
+  left: 0;
+  padding: 9px;
+  border-radius: 8px;
+  width: max-content;
+  max-width: 340px;
+  transform: translateY(44px);
+}
+main:has(.privatePanel, .measure, .timeline, .legend) .mapKey {
+  display: none;
+}
+.cellList {
+  max-height: 140px;
+  overflow: auto;
+  margin: 10px 0;
+}
+.cellList button {
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding: 7px;
+  width: 100%;
+  justify-content: start;
+}

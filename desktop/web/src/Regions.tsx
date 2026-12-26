@@ -130,7 +130,11 @@ export function Regions({
         for (const layer of layers(id))
           map!.addLayer(
             layer,
-            map!.getLayer("measure-fill") ? "measure-fill" : undefined,
+            map!.getLayer("radio-grid")
+              ? "radio-grid"
+              : map!.getLayer("measure-fill")
+                ? "measure-fill"
+                : undefined,
           );
       }
     }
