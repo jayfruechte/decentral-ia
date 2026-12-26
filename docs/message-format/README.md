@@ -40,6 +40,9 @@ A small signed companion message follows each signed report. Until it arrives an
 ## Identity backup (proposed)
 [Encrypted identity backup](identity-backup.md) describes the file that lets a person restore their signing key in either app. It is never sent by radio.
 
+## Custom categories (proposed)
+[Custom categories](custom-categories.md) let a group name its own tags. Reports are sent the same way; only the names, icons and colors are shared, by QR code or text.
+
 ## Follow-ups (proposed)
 [Follow-ups](follow-ups.md) add news to a report already sent, such as "fire's out". They're readable text that doesn't start with `#`.
 
