@@ -32,7 +32,13 @@ with sync_playwright() as p:
         page.mouse.click(750, 410)
         if width == 1000:
             page.mouse.click(800, 360)
-        page.get_by_title("Station details").click()
+        station = page.get_by_role("button", name="Station details")
+        station.click()
+        dialog = page.get_by_role("dialog", name="Station details")
+        dialog.wait_for()
+        assert dialog.evaluate(
+            "el => el.matches(':modal') && el.contains(document.activeElement)"
+        )
         page.locator(".heading h2").filter(has_text="Incident feed").wait_for()
         warning = page.locator(".dialog p").filter(has_text="cannot summon help")
         warning.scroll_into_view_if_needed()
@@ -40,6 +46,10 @@ with sync_playwright() as p:
             const r = el.getBoundingClientRect();
             return el.contains(document.elementFromPoint(r.left+10, r.bottom-8));
         }""")
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="hidden")
+        assert station.evaluate("el => el === document.activeElement")
+        page.locator(".measure").wait_for()
     page.set_viewport_size({"width": 1260, "height": 800})
     page.reload()
     page.locator('canvas[data-ready="true"]').wait_for()
@@ -73,6 +83,9 @@ with sync_playwright() as p:
     page.get_by_text("Only match within 10 km", exact=False).wait_for()
     page.mouse.click(760, 450)
     page.get_by_placeholder("What did you observe?").fill("UI drill")
+    station.click()
+    dialog.get_by_role("button", name="Close", exact=True).click()
+    assert page.get_by_placeholder("What did you observe?").input_value() == "UI drill"
     report = page.locator("button.item").filter(has_text="UI drill")
     page.get_by_text("Add to drill").click()
     report.get_by_text("Pending", exact=True).wait_for()
