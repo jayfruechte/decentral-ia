@@ -404,6 +404,9 @@ main:has(.mapCross) .place {
   padding: 16px;
   font-size: 13px;
   line-height: 26px;
+  max-width: 260px;
+  max-height: calc(100% - 60px);
+  overflow-y: auto;
 }
 .credit {
   position: absolute;
@@ -630,11 +633,13 @@ textarea {
   display: block;
   margin: 6px 0;
 }
+.transfer label.check,
 .filterpanel label.check {
   display: flex;
   gap: 8px;
   align-items: center;
 }
+.transfer label.check input,
 .filterpanel label.check input {
   width: auto;
 }
@@ -1066,6 +1071,50 @@ main:has(.privatePanel, .measure, .timeline, .legend) .mapKey {
   padding: 7px;
   width: 100%;
   justify-content: start;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.choices button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: white;
+  color: var(--ink);
+}
+.choices button[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.categoryRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.categoryRow > span:first-child {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: white;
+}
+.categoryRow > div {
+  flex: 1;
+}
+.transfer img {
+  display: block;
+  width: min(100%, 320px);
+  margin: 8px auto;
+  image-rendering: pixelated;
 }
 .transferButton {
   color: #e0f3ee;

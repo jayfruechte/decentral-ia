@@ -369,7 +369,7 @@ with sync_playwright() as p:
     places.get_by_role("button", name="Share reports").click()
     places.get_by_text("Prepare file").click()
     with places.expect_download() as download:
-        places.locator(".transfer .primary").click()
+        places.locator(".transfer[open] .primary").click()
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "test.diareports"
         download.value.save_as(path)
@@ -400,6 +400,45 @@ with sync_playwright() as p:
     assert not places.request.get(state_url.replace("state", "bitcoin")).json()[
         "relays"
     ]
+    places.keyboard.press("Escape")
+    # Name a category, send with it, share it as a QR code and read that back.
+    places.get_by_role("button", name="New report").first.click()
+    places.get_by_role("button", name="Your categories").first.click()
+    mine = places.get_by_role("dialog", name="Your categories")
+    mine.get_by_role("button", name="Add a category").click()
+    mine.get_by_label("Name", exact=True).fill("Community garden")
+    mine.get_by_label("Tag", exact=True).fill("road")
+    mine.get_by_role("button", name="Save").click()
+    mine.get_by_role("alert").filter(has_text="already used").wait_for()
+    mine.get_by_label("Tag", exact=True).fill("garden")
+    mine.get_by_role("button", name="garden", exact=True).click()
+    places.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-category.png")
+    mine.get_by_role("button", name="Save").click()
+    mine.get_by_text("#GARDEN").wait_for()
+    mine.get_by_role("button", name="Show the code").click()
+    picture = mine.get_by_alt_text("Your categories as a QR code")
+    data = picture.get_attribute("src").split(",")[1]
+    mine.get_by_label("Photo of a QR code").set_input_files(
+        dict(name="code.png", mimeType="image/png", buffer=base64.b64decode(data))
+    )
+    mine.get_by_text("You already have this one.").wait_for()
+    assert mine.get_by_role("button", name="Add these").is_disabled()
+    assert mine.evaluate("el => el.scrollWidth <= el.clientWidth")
+    places.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-share.png")
+    mine.get_by_role("button", name="Close your categories").click()
+    places.locator(".form select").first.select_option("GARDEN")
+    places.get_by_label("Location", exact=True).fill("41.60000,-93.62500")
+    places.get_by_label("Description").fill("Hose is broken")
+    places.get_by_role("button", name="Add to drill").click()
+    places.get_by_role("button", name="Community garden marker").wait_for()
+    places.screenshot(path=Path(tempfile.gettempdir()) / "decentral-ia-garden.png")
+    # Deleting it leaves the report under its tag.
+    places.on("dialog", lambda d: d.accept())
+    places.get_by_role("button", name="New report").first.click()
+    places.get_by_role("button", name="Your categories").first.click()
+    mine.get_by_role("button", name="Edit Community garden").click()
+    mine.get_by_role("button", name="Delete").click()
+    places.get_by_role("button", name="#GARDEN marker").wait_for()
     places.close()
     print("UI drill passed")
     browser.close()

@@ -6,7 +6,7 @@ from .protocol import TAGS, distance
 HOURS = (0, 1, 3, 6, 12, 24, 72, 168)
 
 
-def set_expiry(db, hours, category, rid):
+def set_expiry(db, hours, category, rid, custom=()):
     if hours is not None and hours not in HOURS:
         raise ValueError("Invalid report duration.")
     if rid is not None:
@@ -19,7 +19,7 @@ def set_expiry(db, hours, category, rid):
             ).rowcount
         ):
             raise ValueError("Choose an ordinary report.")
-    elif category in (TAGS - {"SOS"}) | {"ALL", "OTHER"}:
+    elif category in (TAGS - {"SOS"}) | {"ALL", "OTHER", *custom}:
         if hours is None:
             db.execute("delete from lifetimes where category=?", (category,))
         else:
@@ -70,14 +70,14 @@ def sources(group, own):
     )
 
 
-def annotate(rows, policy, now, own):
+def annotate(rows, policy, now, own, custom=()):
     groups = {}
     for r in rows:
         if r["kind"] in ("CHAT", "SOS"):
             continue
         if r["incident"]:
             groups.setdefault(r["incident"], []).append(r)
-        category = r["kind"] if r["kind"] in TAGS else "OTHER"
+        category = r["kind"] if r["kind"] in TAGS or r["kind"] in custom else "OTHER"
         hours = policy.get(category, policy.get("ALL", 0))
         end = r["keep_until"]
         if end is None and hours:

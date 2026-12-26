@@ -13,6 +13,24 @@ import {
   MapPin,
   Siren,
   type LucideIcon,
+  Utensils,
+  Leaf,
+  TreePine,
+  PawPrint,
+  Wrench,
+  Users,
+  Building2,
+  GraduationCap,
+  BookOpen,
+  Heart,
+  Star,
+  Flag,
+  Eye,
+  Phone,
+  Bike,
+  Bus,
+  Trash2,
+  Snowflake,
 } from "lucide-react";
 export type Entry = {
   target?: string;
@@ -59,6 +77,7 @@ export type State = {
   regions?: import("./Regions").Region[];
   mapHome?: string;
   lifetimes?: Record<string, number>;
+  categories?: Custom[];
   limits?: [number, number];
   entries: Entry[];
   status: string;
@@ -87,7 +106,67 @@ export const types: Record<
   SOS: { label: "SOS · Unverified", icon: Siren, color: "#bf2543" },
 };
 export const category = (kind: string) =>
-  types[kind] || { ...types.INFO, label: kind };
+  types[kind] || {
+    ...types.INFO,
+    label: kind.startsWith("#") ? kind : "#" + kind,
+  };
+
+/** A category the owner named. Icons and colors are in custom-categories.json. */
+export type Custom = { tag: string; icon: string; color: string; name: string };
+export const icons: Record<string, LucideIcon> = {
+  pin: MapPin,
+  food: Utensils,
+  garden: Leaf,
+  tree: TreePine,
+  pet: PawPrint,
+  tool: Wrench,
+  people: Users,
+  building: Building2,
+  school: GraduationCap,
+  book: BookOpen,
+  heart: Heart,
+  star: Star,
+  flag: Flag,
+  eye: Eye,
+  phone: Phone,
+  bike: Bike,
+  bus: Bus,
+  trash: Trash2,
+  snow: Snowflake,
+};
+export const colors: Record<string, string> = {
+  gray: "#545C66",
+  green: "#2E7345",
+  teal: "#15707A",
+  blue: "#1C6B9E",
+  purple: "#6B529E",
+  pink: "#B32B5C",
+  brown: "#7A4E2D",
+  orange: "#A85400",
+};
+const builtIn = new Set(Object.keys(types));
+/** Puts the owner's categories beside the built-in ones, everywhere those are listed. */
+export function nameCategories(list: Custom[]) {
+  for (const k of Object.keys(types)) if (!builtIn.has(k)) delete types[k];
+  for (const c of list)
+    types[c.tag] = {
+      label: c.name,
+      icon: icons[c.icon] ?? MapPin,
+      color: colors[c.color] ?? colors.gray,
+    };
+}
+
+/** Native windows may not offer the clipboard to a page, so fall back to copying a text box. */
+export async function copyText(value: string, boxId: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    const box = document.getElementById(boxId) as HTMLTextAreaElement | null;
+    box?.select();
+    return !!box && document.execCommand("copy");
+  }
+}
 export const clock = (n: number) =>
   new Date(n * 1000).toLocaleTimeString("en-US", {
     hour: "numeric",

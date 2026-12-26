@@ -11,7 +11,7 @@ type Identity = Partial<Person> & {
 };
 import { displayKey, IdentityFile } from "./IdentityFile";
 export { displayKey };
-async function scan(file: File) {
+export async function scan(file: File) {
   if (file.size > 8000000) throw Error("Choose a smaller QR image.");
   const url = URL.createObjectURL(file);
   try {
