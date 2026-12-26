@@ -47,28 +47,22 @@ final class AddedMapTests: XCTestCase {
 
     func testRefusesBadFilesAndKeepsWhatWasThere() throws {
         let good = try library.add(file)
-        let bad = [
-            "UPDATE metadata SET value = '../../x' WHERE name = 'dia_id'",
-            "UPDATE metadata SET value = 'desmoines' WHERE name = 'dia_id'",
-            "UPDATE metadata SET value = '2' WHERE name = 'dia_version'",
-            "DELETE FROM metadata WHERE name = 'dia_version'",
-            "UPDATE metadata SET value = 'nan,1,2,3' WHERE name = 'bounds'",
-            "UPDATE metadata SET value = '-120,20,-60,60' WHERE name = 'bounds'",
-            "UPDATE metadata SET value = '10,10,12' WHERE name = 'center'",
-            "UPDATE metadata SET value = '-93,42,-93.5,41' WHERE name = 'bounds'",
-            "UPDATE metadata SET value = '-91.8,41.8,-91.3,42.3' WHERE name = 'bounds'",
-            "DROP TABLE files",
-            "DELETE FROM files WHERE name = 'useful.json'",
-            "UPDATE files SET data = x'789c00' WHERE name = 'streets.json'",
-            "DELETE FROM tiles",
-            "UPDATE tiles SET zoom_level = 40 WHERE rowid = 5",
-            "DROP INDEX tile_index; UPDATE tiles SET tile_column = -1 WHERE rowid = 5",
-            "UPDATE tiles SET tile_data = 'text' WHERE rowid = 5",
-            "UPDATE tiles SET tile_data = zeroblob(2000000) WHERE rowid = 5",
-            "UPDATE tiles SET tile_data = x'1f8b0800000000000000ffffffffffffffffffffffff' WHERE rowid = 5",
-            "ALTER TABLE tiles RENAME TO t; CREATE VIEW tiles AS SELECT * FROM t",
-        ]
-        for sql in bad { XCTAssertThrowsError(try library.add(changed(sql)), sql) }
+        struct Cases: Decodable {
+            struct Case: Decodable { var name: String, sql: String, accept: Bool }
+            var cases: [Case]
+        }
+        let shared = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "cases", withExtension: "json"))))
+        XCTAssertGreaterThan(shared.cases.count, 25)
+        for item in shared.cases {
+            // Good ones go in a library of their own, so this one shows whether a bad file touched what was there.
+            let file = try changed(item.sql)
+            if item.accept {
+                XCTAssertNoThrow(try MapLibrary(folder: folder.appending(path: UUID().uuidString)).add(file), item.name)
+            } else {
+                XCTAssertThrowsError(try library.add(file), item.name)
+                XCTAssertEqual(library.all(), [good], item.name)
+            }
+        }
         let text = folder.appending(path: "x.diamap")
         try Data("not a map".utf8).write(to: text)
         XCTAssertThrowsError(try library.add(text))
