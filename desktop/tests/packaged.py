@@ -131,6 +131,46 @@ def mesh_drill(command, mesh):
                 r["body"].startswith("#SUPPLIES ") for r in rows
             )
         print("Two-way packaged test mesh and private map isolation passed")
+        group_drill(
+            stations[1][1],
+            simulator,
+            lambda: contact(1, action="revoke", pk=peer["pk"]),
+        )
+        for index, (proc, url) in enumerate(stations):
+            rows = wait_ready(proc, url + "state")["entries"]
+            assert len(rows) == 3
+            assert all(r["status"] == "Pending" for r in rows)
+            assert all(bool(r["incident"]) == (index == 1) for r in rows)
+        print("Three-source group, revocation and independent review passed")
+
+
+def group_drill(api, simulator, revoke):
+    """Combine a local report, a signed contact and a simulated standard client."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=os.getenv("BROWSER_PATH"),
+            args=["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+        )
+        page = browser.new_page(viewport={"width": 960, "height": 650})
+        page.goto(api.removesuffix("api/"))
+        page.locator("button.item").filter(has_text="Café drill 1").click()
+        group = page.get_by_role("button", name="Group them", exact=True)
+        group.click()
+        sources = page.locator(".groupSources")
+        sources.get_by_text("you · 1 contact", exact=True).wait_for()
+        simulator.stdin.write(b"#SUPPLIES 41.58638,-93.67435 | Third source drill\n")
+        simulator.stdin.flush()
+        group.click()
+        sources.get_by_text("3 sources", exact=True).wait_for()
+        sources.get_by_text(
+            "you · 1 contact · 1 radio without an app key", exact=True
+        ).wait_for()
+        revoke()
+        sources.get_by_text("Excluded 1 revoked key", exact=True).wait_for()
+        sources.get_by_text("2 sources", exact=True).wait_for()
+        browser.close()
 
 
 def windows_window(exe):
