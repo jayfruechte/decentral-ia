@@ -53,7 +53,7 @@ struct FollowUpRow: View {
                 Label("Reported over", systemImage: "flag.checkered").font(.subheadline.bold())
             }
             Text(entry.followUp.details).textSelection(.enabled)
-            Text("\(report.author(of: entry)) · \(entry.at.formatted(date: .abbreviated, time: .shortened))")
+            Text("\(report.author(of: entry))\(entry.signerKey != nil && report.author(of: entry) == "You" ? ", signed" : "") · \(entry.at.formatted(date: .abbreviated, time: .shortened))")
                 .font(.caption).foregroundStyle(.secondary)
             if let item = model.outgoing.first(where: { $0.packet == entry.key.packet && $0.from == entry.key.from }) {
                 if item.state != .sent { Text(item.state.label).font(.caption).foregroundStyle(.secondary) }

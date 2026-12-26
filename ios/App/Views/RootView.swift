@@ -493,7 +493,7 @@ struct HistoryScreen: View {
 
     var body: some View {
         List {
-            if !model.expired.isEmpty { Section("Expired") { rows(model.expired) } }
+            if !model.expired.isEmpty { Section("Off the map") { rows(model.expired) } }
             if !model.filteredOut.isEmpty { Section("Left out by your filters") { rows(model.filteredOut) } }
         }
         .overlay {
