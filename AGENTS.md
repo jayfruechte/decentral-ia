@@ -22,10 +22,10 @@ Two apps share this repository. Each is its own workstream:
 
 ## Where things stand (2026-12-25)
 
-Both apps receive and send reports and chat, sign reports (DIA1), exchange QR contacts, search and filter, keep private notes, lines and areas, look back, group and expire reports, add follow-ups, list useful places offline, add maps of other counties, map radio coverage, hand reports over as a file, and pass along signed Bitcoin transactions. They exchange signed reports over the test mesh.
+Both apps receive and send reports and chat, sign reports (DIA1), exchange QR contacts, search and filter, keep private notes, lines and areas, look back, group and expire reports, add follow-ups, list useful places offline, add maps of other counties, map radio coverage, hand reports over as a file, pass along signed Bitcoin transactions, and add custom categories. They exchange signed reports over the test mesh.
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
-Custom categories are being built in both apps, with the owner's OK. They follow [docs/message-format/custom-categories.md](docs/message-format/custom-categories.md) and change nothing sent by radio.
+Both apps let people name their own categories. They follow [docs/message-format/custom-categories.md](docs/message-format/custom-categories.md) and change nothing sent by radio.
 
 Ask the owner before starting sync, internet relays or sending SOS.
