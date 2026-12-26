@@ -27,7 +27,7 @@ export function FollowUps({
   const messages = new Map(entries.map((r) => [r.id, r]));
   if (!report.followUps && !report.target) return null;
   return (
-    <section className="updates" aria-label="Report follow-ups">
+    <div role="region" className="updates" aria-label="Report follow-ups">
       {report.followUps?.map((f) => {
         const e = messages.get(f.id)!;
         const author = e.revoked
@@ -40,7 +40,7 @@ export function FollowUps({
             <b>{f.word === "Ended" ? "Reported ended" : "Update"}</b> ·{" "}
             {new Date(e.created * 1000).toLocaleString()}
             <p>{f.details}</p>
-            <small>
+            <small style={{ background: "transparent", padding: 0 }}>
               {e.signer ? author : e.source}
               {e.signer &&
                 report.signer &&
@@ -133,6 +133,6 @@ export function FollowUps({
             Add follow-up
           </button>
         ))}
-    </section>
+    </div>
   );
 }

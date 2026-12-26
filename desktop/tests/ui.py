@@ -140,6 +140,9 @@ with sync_playwright() as p:
     save.click()
     page.locator(".update").filter(has_text="Same signer").wait_for()
     page.get_by_text("Reported ended", exact=True).wait_for()
+    assert page.locator(".updates").evaluate(
+        "el => el.offsetHeight < 350 && el.scrollWidth <= el.clientWidth"
+    )
     page.get_by_text("Pending", exact=True).first.wait_for()
     # Hide a category, find it under History, then bring everything back.
     page.get_by_role("button", name="Reports", exact=True).click()
