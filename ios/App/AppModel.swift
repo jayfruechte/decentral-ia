@@ -209,6 +209,7 @@ final class AppModel {
             inbox = Inbox(store: store, streets: index)
             bundledStreets = index
             loadMaps()
+            coverage = try store.coverage()
             inbox?.limits = hereLimits
             let outbox = Outbox(store: store)
             try outbox.recover()
@@ -354,6 +355,71 @@ final class AppModel {
     }
 
     func hasChannel(of report: Report) -> Bool { channels.contains { $0.title == report.channel } }
+
+    // MARK: Radio coverage
+
+    private(set) var coverage: [CoverageCell] = []
+    var showingCoverage = UserDefaults.standard.bool(forKey: "showCoverage") {
+        didSet { UserDefaults.standard.set(showingCoverage, forKey: "showCoverage") }
+    }
+    /// Off until someone turns it on.
+    var recordingCoverage = UserDefaults.standard.bool(forKey: "recordCoverage") {
+        didSet {
+            UserDefaults.standard.set(recordingCoverage, forKey: "recordCoverage")
+            followLocation(onScreen: true)
+        }
+    }
+    private let whereabouts = LocationProvider()
+    @ObservationIgnored private var readySince: Date?
+
+    /// Follows the phone's position only while recording and on screen.
+    func followLocation(onScreen: Bool) {
+        if recordingCoverage, onScreen { whereabouts.start() } else { whereabouts.stop() }
+    }
+
+    var coverageProblem: String? {
+        if radio === network { return "Your radio is connected by Wi-Fi, so nothing is being recorded." }
+        guard case .connected = link else { return "Connect a radio to start." }
+        switch whereabouts.authorization {
+        case .denied, .restricted: return "Location access is off for this app. Turn it on in Settings."
+        default: break
+        }
+        if whereabouts.isApproximate { return "Precise Location is off for this app. Turn it on in Settings." }
+        return whereabouts.last == nil ? "Finding your position…" : nil
+    }
+
+    private func noteCoverage(_ packet: MeshPacket) throws {
+        guard recordingCoverage, radio !== network, let store else { return }
+        let now = Date()
+        whereabouts.refreshIfAgeing(at: now)
+        guard let place = whereabouts.here(at: now),
+              let heard = CoverageCell.Heard(packet, myNode: myNode, connectedFor: readySince.map(now.timeIntervalSince) ?? 0, now: now) else { return }
+        let new = CoverageCell(place), known = coverage.firstIndex { $0.row == new.row && $0.column == new.column }
+        var cell = known.map { coverage[$0] } ?? new
+        cell.add(heard, on: CoverageCell.day(now))
+        try store.save(cell)
+        if let known { coverage[known] = cell } else { coverage.append(cell) }
+    }
+
+    func deleteCoverage() {
+        perform("It couldn't be deleted") {
+            try store?.deleteCoverage()
+            coverage = []
+            showingCoverage = false
+        }
+    }
+
+    #if DEBUG
+    /// Something to look at in the simulator, which never hears a radio.
+    func addDemoCoverage() {
+        for i in 0..<40 {
+            var cell = CoverageCell(Coordinate(latitude: 41.5700 + Double(i % 8) * CoverageCell.height, longitude: -93.6500 + Double(i / 8 + i % 3) * CoverageCell.width))
+            cell.add(.init(direct: i % 5 != 4, signal: 4 - Double(i % 8) * 3), on: "2026-12-25")
+            try? store?.save(cell)
+        }
+        coverage = (try? store?.coverage()) ?? []
+    }
+    #endif
 
     // MARK: Bitcoin
 
@@ -615,6 +681,7 @@ final class AppModel {
         do {
             switch message {
             case .packet(let packet):
+                try noteCoverage(packet)
                 let changed = try inbox.receive(packet, channel: channel)
                 if changed || packet.text != nil { try refresh() }
             case .node(let node): try inbox.receive(node)
@@ -623,6 +690,7 @@ final class AppModel {
                 chooseChannel()
                 try refresh()
                 radio.configured()
+                readySince = Date()
                 pump()
             case .myNode(let number):
                 myNode = number

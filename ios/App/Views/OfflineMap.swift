@@ -22,6 +22,7 @@ struct OfflineMap: UIViewRepresentable {
     var places: [UsefulPlace] = []
     var openPlace: (UsefulPlace) -> Void = { _ in }
     var focus: MapFocus?
+    var coverage: [CoverageCell] = []
     /// Added maps. The map is drawn again when they change.
     var maps: [AddedMap] = []
 
@@ -59,6 +60,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.show(notes, on: map)
         context.coordinator.draw(lines, measuring, on: map)
         context.coordinator.show(places, on: map)
+        context.coordinator.show(coverage, on: map)
         context.coordinator.move(to: focus, on: map)
     }
 
@@ -117,7 +119,9 @@ struct OfflineMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             shownPlaces = []
+            shownCoverage = []
             show(parent.places, on: mapView)
+            show(parent.coverage, on: mapView)
         }
 
         func show(_ places: [UsefulPlace], on map: MLNMapView) {
@@ -153,6 +157,33 @@ struct OfflineMap: UIViewRepresentable {
             names.textHaloWidth = NSExpression(forConstantValue: 1.5)
             names.minimumZoomLevel = 13
             style.addLayer(names)
+        }
+
+        private static let coverageLayer = "coverage"
+        private var shownCoverage: [CoverageCell] = []
+
+        /// Colored squares, under the roads and everything else.
+        func show(_ cells: [CoverageCell], on map: MLNMapView) {
+            guard cells != shownCoverage, let style = map.style else { return }
+            shownCoverage = cells
+            for strength in CoverageCell.Strength.allCases {
+                let name = Self.coverageLayer + "-" + strength.rawValue
+                let shape = MLNShapeCollectionFeature(shapes: cells.filter { $0.strength == strength }.map { cell in
+                    let corners = cell.corners.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                    return MLNPolygonFeature(coordinates: corners, count: UInt(corners.count))
+                })
+                if let source = style.source(withIdentifier: name) as? MLNShapeSource {
+                    source.shape = shape
+                    continue
+                }
+                let source = MLNShapeSource(identifier: name, shape: shape)
+                style.addSource(source)
+                let layer = MLNFillStyleLayer(identifier: name, source: source)
+                layer.fillColor = NSExpression(forConstantValue: strength.color)
+                layer.fillOpacity = NSExpression(forConstantValue: 0.45)
+                layer.fillAntialiased = NSExpression(forConstantValue: false)
+                if let roads = style.layer(withIdentifier: "road-edge") { style.insertLayer(layer, below: roads) } else { style.addLayer(layer) }
+            }
         }
 
         func move(to focus: MapFocus?, on map: MLNMapView) {

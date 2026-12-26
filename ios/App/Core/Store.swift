@@ -300,6 +300,15 @@ final class Store {
                 try run("PRAGMA user_version = 10")
             }
         }
+        if version < 11 {
+            try transaction {
+                try run("""
+                    CREATE TABLE coverage(cell_row INTEGER, cell_column INTEGER, direct INTEGER, relayed INTEGER, signal REAL, day TEXT, \
+                    PRIMARY KEY(cell_row, cell_column))
+                    """)
+                try run("PRAGMA user_version = 11")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -666,6 +675,23 @@ final class Store {
 
     /// Takes one row out of the queue. Call it inside a transaction.
     func drop(_ item: Outgoing) throws { try run("DELETE FROM outgoing WHERE id = ?", [item.id]) }
+
+    // MARK: Radio coverage
+
+    func save(_ cell: CoverageCell) throws {
+        try run("INSERT OR REPLACE INTO coverage VALUES(?,?,?,?,?,?)",
+                [Int64(cell.row), Int64(cell.column), Int64(cell.direct), Int64(cell.relayed), cell.signal, cell.day])
+    }
+
+    func coverage() throws -> [CoverageCell] {
+        try rows("SELECT cell_row, cell_column, direct, relayed, signal, day FROM coverage ORDER BY 1, 2") { row in
+            var cell = CoverageCell(row: Int(row.int(0)), column: Int(row.int(1)))
+            (cell.direct, cell.relayed, cell.signal, cell.day) = (Int(row.int(2)), Int(row.int(3)), row.double(4), row.string(5) ?? "")
+            return cell
+        }
+    }
+
+    func deleteCoverage() throws { try run("DELETE FROM coverage") }
 
     // MARK: Bitcoin transactions passing through
 

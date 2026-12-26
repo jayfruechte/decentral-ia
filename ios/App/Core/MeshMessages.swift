@@ -92,6 +92,12 @@ struct MeshPacket {
     var radioSigned = false
     var port = 0
     var payload = Data()
+    /// How the last radio in the chain was heard: signal-to-noise and strength. Strength is 0 if it wasn't by radio.
+    var snr: Float = 0
+    var rssi: Int32 = 0
+    var hopLimit: UInt32 = 0
+    var hopStart: UInt32 = 0
+    var viaInternet = false
     /// Not 0 for an emoji reaction to another message.
     var emoji: UInt32 = 0
 
@@ -107,6 +113,11 @@ struct MeshPacket {
             case 4: if let d = value.data { try readBody(d) }
             case 6: id = value.uint32 ?? 0
             case 7: receivedAt = value.uint32 ?? 0
+            case 8: snr = Float(bitPattern: value.uint32 ?? 0)
+            case 9: hopLimit = value.uint32 ?? 0
+            case 12: rssi = Int32(bitPattern: value.uint32 ?? 0)
+            case 14: viaInternet = value.bool
+            case 15: hopStart = value.uint32 ?? 0
             case 22: radioSigned = value.bool
             default: break
             }

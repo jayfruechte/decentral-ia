@@ -235,7 +235,7 @@ final class FollowUpTests: XCTestCase {
         store = nil
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; DROP TABLE relays; DROP TABLE relay_parts; PRAGMA user_version = 7;", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; DROP TABLE relays; DROP TABLE relay_parts; DROP TABLE coverage; PRAGMA user_version = 7;", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
         store = try Store(url: url)
         XCTAssertEqual(try store.reports().first?.followUps.map(\.followUp.details), [vectors.valid[0].details])

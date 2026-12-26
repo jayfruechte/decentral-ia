@@ -1,7 +1,7 @@
 import CoreLocation
 import Observation
 
-/// The phone's position, only while a report is being written.
+/// The phone's position, only while something on screen needs it or coverage is being recorded.
 @MainActor @Observable
 final class LocationProvider: NSObject {
     /// What your own position must meet. Not adjustable: it goes out under your name.
@@ -19,6 +19,12 @@ final class LocationProvider: NSObject {
         guard let last, !isApproximate, now.timeIntervalSince(last.timestamp) <= Self.maxAge,
               last.horizontalAccuracy >= 0, last.horizontalAccuracy <= Self.maxUncertainty else { return nil }
         return Coordinate(latitude: last.coordinate.latitude, longitude: last.coordinate.longitude)
+    }
+
+    /// Where the phone is at this moment. A moving phone's position is out of date much sooner.
+    func here(at now: Date = Date()) -> Coordinate? {
+        guard let last, let place = fix(at: now) else { return nil }
+        return now.timeIntervalSince(last.timestamp) <= 15 || (0..<1).contains(last.speed) ? place : nil
     }
 
     /// What to tell the person when there's no usable fix.

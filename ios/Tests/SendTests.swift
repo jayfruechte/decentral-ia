@@ -574,7 +574,7 @@ final class LifetimeTests: XCTestCase {
         // Build 5's database had no such column.
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "ALTER TABLE decisions DROP COLUMN keep_until; DROP TABLE incidents; DROP TABLE apart; DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; DROP TABLE relays; DROP TABLE relay_parts; PRAGMA user_version = 5;", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "ALTER TABLE decisions DROP COLUMN keep_until; DROP TABLE incidents; DROP TABLE apart; DROP TABLE followups; ALTER TABLE messages DROP COLUMN from_file; ALTER TABLE signatures DROP COLUMN frame; DROP TABLE relays; DROP TABLE relay_parts; DROP TABLE coverage; PRAGMA user_version = 5;", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
         for _ in 1...2 {
             let upgraded = try Store(url: url)

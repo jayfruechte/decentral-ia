@@ -77,7 +77,8 @@ struct MapScreen: View {
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
                    lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
-                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus, maps: model.maps)
+                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus,
+                   coverage: model.showingCoverage ? model.coverage : [], maps: model.maps)
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
                 Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
@@ -127,7 +128,21 @@ struct MapScreen: View {
                 .presentationDetents([.medium, .large])
             }
             .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
-            .overlay(alignment: .bottomLeading) { MapCredit() }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if model.showingCoverage, !model.coverage.isEmpty, model.measuring == nil, model.lookingBack == nil {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("My radio heard others here").bold()
+                            CoverageLegend()
+                            Button("Hide") { model.showingCoverage = false }.frame(minHeight: 30)
+                        }
+                        .font(.caption).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(8).frame(maxWidth: 190, alignment: .leading)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8)).padding(.leading, 6)
+                    }
+                    MapCredit()
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if model.measuring == nil, model.lookingBack == nil {
                 Button("Report", systemImage: "plus") { composing = true }
@@ -615,6 +630,7 @@ struct RadioScreen: View {
                     NavigationLink("Share and catch up") { CatchUpScreen() }
                     NavigationLink("Bitcoin transactions") { BitcoinScreen() }
                     NavigationLink("Maps") { MapsScreen(show: showMap) }
+                    NavigationLink("Radio coverage") { CoverageScreen(show: showMap) }
                 }
                 Section("About") {
                     Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")
