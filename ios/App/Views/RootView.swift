@@ -95,7 +95,7 @@ struct MapScreen: View {
                         .background(.regularMaterial, in: Capsule())
                     if model.lookingBack == nil, !model.weatherAlerts.isEmpty {
                         // Beside the buttons on the right.
-                        WeatherBanner().frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12).padding(.trailing, 62)
+                        WeatherBanner().frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12).padding(.trailing, 70)
                     }
                 }
                 .padding(.top, 8)
@@ -553,6 +553,7 @@ struct ArchiveScreen: View {
 
 struct ReportRow: View {
     var report: Report
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -587,7 +588,7 @@ struct ReportRow: View {
                     Text(status).font(.caption).foregroundStyle(.secondary)
                 }
                 if let alert = report.weatherAlert {
-                    Text(alert.end > .now ? "In effect" : "Ended").font(.caption).foregroundStyle(.secondary)
+                    Text(alert.end > model.now ? "In effect" : "Ended").font(.caption).foregroundStyle(.secondary)
                 } else if report.coordinate == nil, case .needsReview(let why) = report.placement {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }

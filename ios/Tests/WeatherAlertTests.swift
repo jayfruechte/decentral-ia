@@ -44,7 +44,7 @@ final class WeatherAlertTests: XCTestCase {
         XCTAssertEqual(alert.places, "Dallas, Polk")
         XCTAssertTrue(alert.isWarning)
         XCTAssertFalse(alert.isDrill)
-        XCTAssertEqual(try report(tornado).displayText, "#WEATHER NOLOC | Tornado Warning until 8:00 PM: Dallas, Polk")
+        XCTAssertEqual(try report(tornado).displayText, "Tornado Warning until 8:00 PM: Dallas, Polk")
         // Signing puts an ID after the brackets.
         XCTAssertEqual(try report(tornado + " [D1:" + String(repeating: "a", count: 32) + "]").weatherAlert, alert)
         let drill = try XCTUnwrap(WeatherAlert(tornado.replacingOccurrences(of: "| T", with: "| DRILL T"), heard: heard))
@@ -82,6 +82,7 @@ final class WeatherAlertTests: XCTestCase {
         XCTAssertEqual(both.map(\.alert.places), ["Adair, Adams, Polk +2 more"])
         // A practice copy never joins a real one.
         let drill = try report(tornado.replacingOccurrences(of: "| T", with: "| DRILL T"), id: 4)
+        XCTAssertEqual(WeatherAlert.active([drill, try report(watch, id: 5)], at: heard).map(\.report.id), [5, 4])
         XCTAssertEqual(WeatherAlert.active([drill, try report(tornado, id: 5)], at: heard).count, 2)
     }
 

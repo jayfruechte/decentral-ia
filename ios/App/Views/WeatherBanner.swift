@@ -11,11 +11,14 @@ extension WeatherAlert {
 /// Weather alerts in effect, over the map.
 struct WeatherBanner: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let alerts = model.weatherAlerts
+        // Leave room for the map when the text is large.
+        let shown = textSize.isAccessibilitySize ? 1 : 2
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(alerts.prefix(2), id: \.alert.key) { alert, report in
+            ForEach(alerts.prefix(shown), id: \.alert.key) { alert, report in
                 Button { model.selected = report } label: {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(alert.color).accessibilityHidden(true)
@@ -32,8 +35,8 @@ struct WeatherBanner: View {
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
             }
-            if alerts.count > 2 {
-                Text("\(alerts.count - 2) more in Reports").font(.caption).padding(6)
+            if alerts.count > shown {
+                Text("\(alerts.count - shown) more in Reports").font(.caption).padding(6)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
             }
         }

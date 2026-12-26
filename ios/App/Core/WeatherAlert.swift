@@ -81,13 +81,14 @@ struct WeatherAlert: Equatable {
         .min { abs($0.timeIntervalSince(heard)) < abs($1.timeIntervalSince(heard)) }
     }
 
-    /// The words, without the part meant for software.
+    /// `#WEATHER NOLOC | Tornado Warning until 8:00 PM: Polk [SAME …]` without the parts meant for software.
     static func words(_ text: String) -> String {
         guard let part = text.range(of: " [SAME ", options: .backwards) else { return text }
-        return String(text[..<part.lowerBound])
+        let words = text[..<part.lowerBound]
+        return String(words.range(of: " | ").map { words[$0.upperBound...] } ?? words)
     }
 
-    /// Alerts in effect, each once, most urgent first.
+    /// Alerts in effect, each once. Real ones first, then the most urgent.
     static func active(_ reports: [Report], at now: Date) -> [(alert: WeatherAlert, report: Report)] {
         var found: [(alert: WeatherAlert, report: Report)] = []
         for report in reports where !report.isDeclined {
@@ -99,7 +100,10 @@ struct WeatherAlert: Equatable {
                 found.append((alert, report))
             }
         }
-        return found.sorted { $0.alert.isWarning != $1.alert.isWarning ? $0.alert.isWarning : $0.alert.end < $1.alert.end }
+        return found.sorted {
+            if $0.alert.isDrill != $1.alert.isDrill { return !$0.alert.isDrill }
+            return $0.alert.isWarning != $1.alert.isWarning ? $0.alert.isWarning : $0.alert.end < $1.alert.end
+        }
     }
 }
 
