@@ -179,3 +179,16 @@ Build on each target OS. PyInstaller emits a local app bundle on macOS and a dir
 The bundled street map and intersection index are derived from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Source is the [Geofabrik Iowa extract](https://download.geofabrik.de/north-america/us/iowa.html), replication date 2026-12-23. Rebuild with `python -m pip install osmium==4.4.0` and `python -m scripts.build_map data/iowa.osm.pbf` after placing an Iowa PBF there. The script selects road and landscape features in the metro area. It omits some complex geometries, approximates river widths and is unsuitable for navigation.
 
 Desktop code is GPL-3.0. See [LICENSE](LICENSE). The web client uses MapLibre GL JS, React, Lucide and Inter. The runtime uses FastAPI, Uvicorn, pywebview and the Meshtastic Python library. Review all third-party licenses before redistribution. Meshtastic® is a registered trademark of Meshtastic LLC. This project is not affiliated with or endorsed by Meshtastic.
+
+### Catch up by file
+
+Open **Share**, choose a time window and prepare a `.diareports` download.
+Anyone with this unencrypted file can read the original reports, locations
+and follow-ups. Chat, declined reports, personal edits and unsigned imports
+stay out. Use the browser interface for downloads if your native shell blocks them.
+
+Open the matching channel workspace on the receiving computer. Choose the
+file under **Share**, review the counts and confirm. The channel name and
+packet metadata are claims. Desktop checks the original signatures, queues
+HERE for review and never transmits imports. A later radio copy takes precedence.
+See the [shared format](../docs/message-format/reports-file.md).

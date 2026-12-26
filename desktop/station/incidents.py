@@ -39,6 +39,10 @@ def sources(group, own):
     for row in group:
         key = row["signer"]
         radio = row["packet"].partition("/")[0] if row["packet"] else None
+        if row["origin"] == "File":
+            if not key:
+                continue
+            radio = None
         if key:
             if radio:
                 with_key.add(radio)
