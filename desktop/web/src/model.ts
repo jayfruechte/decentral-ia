@@ -73,6 +73,7 @@ export type Entry = {
 };
 export type State = {
   coverage?: import("./Coverage").CoverageStatus;
+  weather?: import("./Weather").WeatherStatus;
   bitcoin?: { received: number; waiting: number };
   regions?: import("./Regions").Region[];
   mapHome?: string;

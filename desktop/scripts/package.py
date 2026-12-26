@@ -39,6 +39,8 @@ args = [
     "data/metro.json.gz:data",
     "--add-data",
     "data/junctions.json.gz:data",
+    "--add-data",
+    "data/counties.json:data",
     # radio.py imports each transport directly. Keep all message definitions,
     # but avoid bundling the radio library's test data and unrelated CLI tools.
     "--collect-submodules",

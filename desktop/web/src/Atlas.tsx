@@ -1,4 +1,5 @@
 import { Coverage, type CoverageStatus } from "./Coverage";
+import { Weather, type WeatherStatus } from "./Weather";
 import { Regions, metro, type Region } from "./Regions";
 import type { Place } from "./Places";
 import { Places } from "./Places";
@@ -152,6 +153,7 @@ function Pin({
 }
 export function Atlas({
   coverage,
+  weather,
   demo,
   connection,
   regions,
@@ -169,6 +171,7 @@ export function Atlas({
   temporary,
 }: {
   coverage?: CoverageStatus;
+  weather?: WeatherStatus;
   demo: boolean;
   connection: string;
   regions: Region[];
@@ -467,6 +470,7 @@ export function Atlas({
           onPlaces={setExtras}
         />
         <Places extra={extras} map={map} paused={placing || adding || !!path} />
+        {weather && <Weather map={map} status={weather} refresh={refresh} />}
         {coverage && (
           <Coverage
             map={map}

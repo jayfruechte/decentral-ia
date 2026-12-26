@@ -52,6 +52,8 @@ class Store:
                 ("incident", "integer"),
                 ("keep_until", "real"),
                 ("phase", "integer default 0"),
+                # When a weather alert ends. It goes first, and never after this.
+                ("urgent", "real"),
             ]:
                 if col not in columns:
                     self.db.execute(f"alter table entries add column {col} {kind}")
@@ -112,6 +114,7 @@ class Store:
         radio_signed=False,
         signed=False,
         damaged=None,
+        urgent=None,
     ):
         now = now or time.time()
         # A replacement glyph can cost three bytes for one damaged byte on air.
@@ -208,6 +211,10 @@ class Store:
                 ),
             ).lastrowid
 
+            if urgent is not None:
+                self.db.execute(
+                    "update entries set urgent=? where id=?", (urgent, rid)
+                )
             if frame:
                 self._attach(rid, text, frame)
             elif suffix and packet and damaged is None:
@@ -408,8 +415,12 @@ class Store:
                 "update entries set delivery='Stale' where delivery='Queued' and created<?",
                 (time.time() - 900,),
             )
+            self.db.execute(
+                "update entries set delivery='Stale' where delivery in ('Queued','Approved') and urgent<?",
+                (time.time(),),
+            )
             r = self.db.execute(
-                "select * from entries where delivery in ('Queued','Approved') order by kind='CHAT',phase,id limit 1"
+                "select * from entries where delivery in ('Queued','Approved') order by urgent is null,kind='CHAT',phase,id limit 1"
             ).fetchone()
             if not r:
                 return False

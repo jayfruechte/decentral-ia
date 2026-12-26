@@ -1170,3 +1170,60 @@ main:has(.privatePanel, .measure, .timeline, .legend) .mapKey {
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+.coverageButton .failing {
+  color: #c0262d;
+}
+.weatherBanner {
+  position: fixed;
+  z-index: 3;
+  right: 70px;
+  bottom: 34px;
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
+.weatherBanner div {
+  display: flex;
+  gap: 9px;
+  align-items: start;
+  background: white;
+  border-left: 5px solid;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px #152b3c26;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.weatherBanner b,
+.weatherBanner span {
+  color: var(--ink);
+  font-weight: 400;
+}
+.weatherBanner b {
+  font-weight: 700;
+}
+.weatherDialog > label {
+  display: block;
+  margin: 10px 0;
+}
+.weatherWarning {
+  background: #fff4dc;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.weatherEvents {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 8px 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 14px;
+}
+.chips button {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 4px 10px;
+}

@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import sketches, maps, coverage, reports_file, bitcoin, categories
+from . import sketches, maps, coverage, reports_file, bitcoin, categories, weather
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -116,14 +116,17 @@ def make_app(
             if i in (0, 2):
                 store.update(rid, "Verified")
     radio = Radio(store, uri, channel, test_mesh, mesh_port=mesh_port)
+    listener = weather.Weather(store, bool(uri), demo or test_mesh)
 
     @asynccontextmanager
     async def lifespan(app):
         try:
             radio.start()
+            listener.start()
             yield
         finally:
             radio.stop.set()
+            listener.stop()
             if drill is not None:
                 drill.close()
 
@@ -153,6 +156,7 @@ def make_app(
     categories.register(app, store.categories)
     maps.register(app, store)
     coverage.register(app, radio, demo)
+    weather.register(app, listener)
 
     @app.get("/api/map")
     def basemap():
@@ -173,6 +177,7 @@ def make_app(
             "lifetimes": store.lifetimes(),
             "categories": store.categories.listing(),
             "limits": store.limits,
+            "weather": listener.info(),
             "version": VERSION,
             "status": radio.status,
             "channel": channel,

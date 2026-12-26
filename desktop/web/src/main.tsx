@@ -800,6 +800,7 @@ function App() {
         </aside>
         <MapHistory
           coverage={data.coverage}
+          weather={data.weather}
           demo={data.demo}
           connection={data.status}
           regions={data.regions ?? []}

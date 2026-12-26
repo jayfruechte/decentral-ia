@@ -34,6 +34,9 @@ Software that sends reports should use coordinates, not `HERE`.
 
 [examples.json](examples.json) lists messages and how to read them. Every implementation should pass it.
 
+## Weather alerts (experimental)
+A station with a weather radio receiver can pass National Weather Service alerts along as ordinary `#WEATHER NOLOC` reports: [weather-alerts.md](weather-alerts.md).
+
 ## Signatures
 A small signed companion message follows each signed report. Until it arrives and is checked, the report is Unsigned. Both apps use [DIA1](DIA1.md). It hasn't been measured on real radios yet.
 
