@@ -52,3 +52,17 @@ def test_require_phone_proof():
         check_signed(phone, [row, skipped])
         with pytest.raises(SystemExit, match="Send"):
             check_signed(phone, [skipped])
+
+    phone.executescript("""
+        create table followups(from_node,packet,body);
+        insert into followups values (1,2,'Update ROAD @08197e811ba5cc7c | Clear');
+    """)
+    update = row | {
+        "kind": "CHAT",
+        "lat": None,
+        "lon": None,
+        "detail": "Update ROAD @08197e811ba5cc7c | Clear",
+    }
+    check_signed(phone, [row, update])
+    with pytest.raises(SystemExit, match="Missing"):
+        check_signed(phone, [row, update | {"detail": "different"}])

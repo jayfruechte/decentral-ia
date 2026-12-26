@@ -1,4 +1,4 @@
-from . import incidents
+from . import incidents, followups
 import hashlib
 import sqlite3
 import threading
@@ -69,6 +69,9 @@ class Store:
             self.db.execute(
                 "update entries set delivery='Uncertain' where delivery='Sending'"
             )
+            self.db.execute(
+                "create table if not exists transmissions (rid integer, packet text, primary key(rid,packet))"
+            )
             # Packet IDs correlate replies on this connection only.
             self.db.execute(
                 "create temp table awaiting (pid integer primary key, rid integer unique)"
@@ -124,11 +127,17 @@ class Store:
             if (
                 packet
                 and suffix
-                and self.db.execute(
-                    "select 1 from entries where body=? and packet like ? and damaged is ?",
-                    (text, packet.split("/")[0] + "/%", damaged),
-                ).fetchone()
+                and (
+                    prior := self.db.execute(
+                        "select id from entries where body=? and packet like ? and damaged is ?",
+                        (text, packet.split("/")[0] + "/%", damaged),
+                    ).fetchone()
+                )
             ):
+                self.db.execute(
+                    "insert or ignore into transmissions values(?,?)",
+                    (prior[0], packet),
+                )
                 return
             if (
                 packet
@@ -236,7 +245,7 @@ class Store:
             rows = [
                 dict(r)
                 for r in self.db.execute(
-                    "select e.id,incident,keep_until,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
+                    "select e.id,e.damaged is not null as damaged,incident,keep_until,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,review,moved,signer,observed,phase,c.name as callsign,c.revoked from entries e left join contacts c on e.signer=c.pk order by e.id desc"
                 )
             ]
             for r in rows:
@@ -248,6 +257,11 @@ class Store:
                         or (r["callsign"] is not None and not r["revoked"])
                     )
                 )
+            followups.attach(
+                rows, self.db.execute("select rid, packet from transmissions")
+            )
+            for r in rows:
+                del r["damaged"]
             incidents.annotate(rows, self.lifetimes(), time.time(), own)
             if selected is not None:
                 for row in rows:
@@ -341,7 +355,7 @@ class Store:
                 (state, 1 if companion else r["phase"], r["id"]),
             )
 
-    def dispatch(self, send):
+    def dispatch(self, send, packet_ref=None):
         with self.lock, self.db:
             self.db.execute(
                 "update entries set delivery='Stale' where delivery='Queued' and created<?",
@@ -368,6 +382,17 @@ class Store:
                 state = "Refused"
         finally:
             with self.lock, self.db:
+                if packet_ref and not r["phase"] and state != "Refused":
+                    packet = packet_ref()
+                    if packet and r["kind"] != "CHAT":
+                        self.db.execute(
+                            "insert or ignore into transmissions values(?,?)",
+                            (r["id"], packet),
+                        )
+                        self.db.execute(
+                            "update entries set packet=coalesce(packet,?) where id=?",
+                            (packet, r["id"]),
+                        )
                 if pending:
                     self.db.execute(
                         "insert or replace into awaiting values(?,?)",

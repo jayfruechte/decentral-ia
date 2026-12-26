@@ -203,6 +203,22 @@ def reconnect_drill(stations, post, restart):
     assert len(wait_ready(stations[0][0], stations[0][1] + "sketches")) == 2
     print("Disconnect, offline signed queue, reconnect and return path passed")
 
+    original = next(r for r in final["entries"] if r["body"] == body)
+    reply = "Ended " + original["target"] + " | Return path clear"
+    post(0, "messages", text=reply, signed=True, transmit=True)
+    remote = until(
+        1,
+        lambda s: any(
+            r["origin"] == "Mesh" and r["body"].startswith(reply) and r["signer"]
+            for r in s["entries"]
+        ),
+        "Missing signed follow-up",
+    )
+    target = next(r for r in remote["entries"] if r["body"] == body)
+    assert target["status"] == "Pending" and not target["lat"]
+    assert target["followUps"][0]["word"] == "Ended"
+    print("Signed follow-up to an unsigned radio transmission passed")
+
 
 def group_drill(api, simulator, revoke):
     """Combine a local report, a signed contact and a simulated standard client."""

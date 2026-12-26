@@ -91,7 +91,12 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
         if uri:
             raise ValueError("Demo cannot transmit")
         for i, text in enumerate(SAMPLES):
-            rid = store.add(text, "Drill", now=time.time() - (len(SAMPLES) - i) * 95)
+            rid = store.add(
+                text,
+                "Drill",
+                packet=f"1/{i + 1}",
+                now=time.time() - (len(SAMPLES) - i) * 95,
+            )
             if i in (0, 2):
                 store.update(rid, "Verified")
     radio = Radio(store, uri, channel, test_mesh)

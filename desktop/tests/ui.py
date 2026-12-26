@@ -129,6 +129,21 @@ with sync_playwright() as p:
     page.locator("button.item").filter(has_text="Signed drill").get_by_text(
         "App-signed", exact=False
     ).wait_for()
+    page.locator("button.item").filter(has_text="Signed drill").click()
+    page.get_by_role("button", name="Add follow-up").click()
+    page.get_by_label("Follow-up type").select_option("Ended")
+    details = page.get_by_label("Follow-up details")
+    details.fill("é" * 80)
+    save = page.get_by_role("button", name="Save locally")
+    assert save.is_disabled()
+    details.fill("Lane reopened")
+    save.click()
+    page.locator(".update").filter(has_text="Same signer").wait_for()
+    page.get_by_text("Reported ended", exact=True).wait_for()
+    assert page.locator(".updates").evaluate(
+        "el => el.offsetHeight < 350 && el.scrollWidth <= el.clientWidth"
+    )
+    page.get_by_text("Pending", exact=True).first.wait_for()
     # Hide a category, find it under History, then bring everything back.
     page.get_by_role("button", name="Reports", exact=True).click()
     page.get_by_text("Filters", exact=True).click()

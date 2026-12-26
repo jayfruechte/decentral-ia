@@ -216,6 +216,7 @@ class Radio:
             self.store.settle(pid, result)
 
     def handoff(self, payload, timeout=8):
+        self.sent_ref = None
         device = self.device
         self.settle()
         packet = (
@@ -223,6 +224,9 @@ class Radio:
             if isinstance(payload, bytes)
             else device.sendText(payload, channelIndex=self.channel)
         )
+        node = getattr(getattr(device, "localNode", None), "nodeNum", None)
+        if node and packet and packet.id and isinstance(payload, str):
+            self.sent_ref = f"{node}/{packet.id}"
         if self.test_mesh:
             return "Simulated"
         if not packet or not packet.id:
@@ -276,7 +280,7 @@ class Radio:
                     self.status = "Connected"
                     if time.monotonic() >= next_send:
                         started = time.monotonic()
-                        if self.store.dispatch(self.handoff):
+                        if self.store.dispatch(self.handoff, lambda: self.sent_ref):
                             next_send = started + 10
             except (Exception, SystemExit) as exc:
                 self.status = "Retrying · " + type(exc).__name__

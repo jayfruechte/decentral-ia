@@ -883,3 +883,27 @@ textarea {
   border-radius: 9px 9px 9px 0;
   box-shadow: 0 2px 6px #0d252e40;
 }
+
+.updates {
+  border-block: 1px solid var(--border);
+  padding: 10px 0;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.update {
+  border-left: 3px solid var(--accent);
+  padding: 5px 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.update p {
+  margin: 5px 0;
+  font-size: 15px;
+}
+.update small, .update summary {
+  color: #435960;
+  font-size: 12px;
+}
+.update summary {
+  cursor: pointer;
+}

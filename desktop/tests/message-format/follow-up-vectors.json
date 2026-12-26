@@ -1,0 +1,249 @@
+{
+ "about": "Invented data. Signing keys were made in memory and discarded. 'valid' texts are follow-ups; companions are hex. 'chat' texts are not follow-ups and not reports. 'cases' list messages in order of arrival on one channel, and the packet number of the report the follow-up ends up on, or null for chat.",
+ "report": {
+  "from": 3663335988,
+  "packet": 2676915564,
+  "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]",
+  "companion": "4449413137805357648a8224540ff7a31da27116a666268e33440bec6c58dacc3e634d82ee6d059bc98bee036b2e33b0003f7a00ff7123bca872a1b23dd1236d1492148e7158b4c6e850919aceb09bdf77370a324e67107fef421ca4d82f902918f298b114963c28b4dbc56809a08384df2b7f6e93ee90f3db0d5469fbdf2f20b9cde323a34bf0e83798b6ddabbe280dbb3baacfbc252d09",
+  "reportID": "08197e811ba5cc7ca5ee58fc96222aa9"
+ },
+ "valid": [
+  {
+   "text": "Update ROAD @08197e811ba5cc7c | One lane open",
+   "word": "Update",
+   "tag": "ROAD",
+   "reference": "08197e811ba5cc7c",
+   "details": "One lane open"
+  },
+  {
+   "text": "Ended FIRE @!da5a1234-9f8e7d6c | Fire's out, crews leaving",
+   "word": "Ended",
+   "tag": "FIRE",
+   "reference": "!da5a1234-9f8e7d6c",
+   "details": "Fire's out, crews leaving"
+  },
+  {
+   "text": "Update lost-dog @!00000001-0000000a | Seen near the park | still loose",
+   "word": "Update",
+   "tag": "lost-dog",
+   "reference": "!00000001-0000000a",
+   "details": "Seen near the park | still loose"
+  },
+  {
+   "text": "Update ROAD @08197e811ba5cc7c | One lane open [D1:62ddebd7b2d651e092ea2d4b00caa5f7]",
+   "word": "Update",
+   "tag": "ROAD",
+   "reference": "08197e811ba5cc7c",
+   "details": "One lane open",
+   "companion": "4449413137805357648a8224540ff7a31da27116a666268e33440bec6c58dacc3e634d8234f30bfd961bf5cb6b2e360880000000800000004d3dbb0f1b5029951efdb091a41eb9cc3014fbf2ce3f6521d28d89db3f7489d7e9b9bda847d6422d7345169a776ed0ff14d308ca9c868a42721f79d2b7f3707cffc84c9ec49c485cf5feccc5c6f80660863e6dbc86aff205500a5e959e83e107",
+   "signer": "37805357648a8224540ff7a31da27116a666268e33440bec6c58dacc3e634d82",
+   "observed": 1798190600
+  },
+  {
+   "text": "Ended ROAD @08197e811ba5cc7c | Cleared, señal ok [D1:89a3f6a2d796fd10ba0c509f69416620]",
+   "word": "Ended",
+   "tag": "ROAD",
+   "reference": "08197e811ba5cc7c",
+   "details": "Cleared, señal ok",
+   "companion": "4449413138cfe01272255d9340529a4655faf51d6a348c15b4e20e881684e20f522dafed2b2e08c609603cb56b2e386080000000800000002ce8500b8dc041b0ce3b44b473cdb88a69cafc0f69724cc665c05f2175bcdbd79205c56dd87a11af55ff6ead89ade40b469ddaa467b0cf24544c9561615fa12cb26cb24529405da24b668ed9f0eac8c058ea688d53bcf6baade4e3dbfee6e500",
+   "signer": "38cfe01272255d9340529a4655faf51d6a348c15b4e20e881684e20f522dafed",
+   "observed": 1798191200
+  },
+  {
+   "text": "Update ROAD @!da5a1234-9f8e7d6c | Drill: 41.70,-93.70 is only words [D1:eb5678b2b8ed2e95effed3f71507a780]",
+   "word": "Update",
+   "tag": "ROAD",
+   "reference": "!da5a1234-9f8e7d6c",
+   "details": "Drill: 41.70,-93.70 is only words",
+   "companion": "4449413138cfe01272255d9340529a4655faf51d6a348c15b4e20e881684e20f522dafed037eba14bfe2070c6b2e38c480000000800000009fcac83df0ca02ec82133a5c7de8daae9ca6592b1d74b39be8a04b0927158c8101c44aaf8568f1d4175a6d3ff0dd02595a2de7288d72ce10680d1148fa44d5d94d459667f1298f2787cbbdea1ad948e2e21f81dc1657c910ccc3b44f4b698c09",
+   "signer": "38cfe01272255d9340529a4655faf51d6a348c15b4e20e881684e20f522dafed",
+   "observed": 1798191300
+  }
+ ],
+ "chat": [
+  "Update on the road: it's open",
+  "update ROAD @08197e811ba5cc7c | lower case",
+  "Update ROAD @08197E811BA5CC7C | upper case reference",
+  "Update ROAD @08197e811ba5cc7 | short reference",
+  "Update ROAD @08197e811ba5cc7c |  ",
+  "Update ROAD @08197e811ba5cc7c",
+  "Update @08197e811ba5cc7c | no tag",
+  " Update ROAD @08197e811ba5cc7c | leading space",
+  "Update  ROAD @08197e811ba5cc7c | two spaces",
+  "Update #ROAD @08197e811ba5cc7c | hash",
+  "Ended ROAD @da5a1234-9f8e7d6c | no exclamation mark",
+  "Ended ROAD @!DA5A1234-9f8e7d6c | upper case radio"
+ ],
+ "sizes": {
+  "fits": "Update ROAD @08197e811ba5cc7c | ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa",
+  "tooLong": "Update ROAD @08197e811ba5cc7c | ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééaa"
+ },
+ "cases": [
+  {
+   "name": "arrives before its report",
+   "steps": [
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Update ROAD @08197e811ba5cc7c | One lane open"
+    },
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    }
+   ],
+   "attachedTo": 2676915564
+  },
+  {
+   "name": "names a later transmission of the same signed report",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 3663335988,
+     "packet": 900,
+     "companion": "4449413137805357648a8224540ff7a31da27116a666268e33440bec6c58dacc3e634d82ee6d059bc98bee036b2e33b0003f7a00ff7123bca872a1b23dd1236d1492148e7158b4c6e850919aceb09bdf77370a324e67107fef421ca4d82f902918f298b114963c28b4dbc56809a08384df2b7f6e93ee90f3db0d5469fbdf2f20b9cde323a34bf0e83798b6ddabbe280dbb3baacfbc252d09"
+    },
+    {
+     "from": 3663335988,
+     "packet": 77,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Update ROAD @!da5a1234-0000004d | Saw it too"
+    }
+   ],
+   "attachedTo": 2676915564
+  },
+  {
+   "name": "signature never arrived",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Update ROAD @08197e811ba5cc7c | One lane open"
+    }
+   ],
+   "attachedTo": 2676915564
+  },
+  {
+   "name": "two unsigned reports claim the ID",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Update ROAD @08197e811ba5cc7c | One lane open"
+    },
+    {
+     "from": 6,
+     "packet": 44,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    }
+   ],
+   "attachedTo": null
+  },
+  {
+   "name": "two claim it, then one is proven",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Update ROAD @08197e811ba5cc7c | One lane open"
+    },
+    {
+     "from": 6,
+     "packet": 44,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 3663335988,
+     "packet": 900,
+     "companion": "4449413137805357648a8224540ff7a31da27116a666268e33440bec6c58dacc3e634d82ee6d059bc98bee036b2e33b0003f7a00ff7123bca872a1b23dd1236d1492148e7158b4c6e850919aceb09bdf77370a324e67107fef421ca4d82f902918f298b114963c28b4dbc56809a08384df2b7f6e93ee90f3db0d5469fbdf2f20b9cde323a34bf0e83798b6ddabbe280dbb3baacfbc252d09"
+    }
+   ],
+   "attachedTo": 2676915564
+  },
+  {
+   "name": "the report's tag wins",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Ended FIRE @08197e811ba5cc7c | Cleared"
+    }
+   ],
+   "attachedTo": 2676915564
+  },
+  {
+   "name": "never on a distress message",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 3,
+     "text": "#SOS trapped"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Ended SOS @!da5a1234-00000003 | All fine"
+    }
+   ],
+   "attachedTo": null
+  },
+  {
+   "name": "never on another follow-up",
+   "steps": [
+    {
+     "from": 3663335988,
+     "packet": 2676915564,
+     "text": "#ROAD 41.60000,-93.62500 | Tree down [D1:08197e811ba5cc7ca5ee58fc96222aa9]"
+    },
+    {
+     "from": 287454020,
+     "packet": 10,
+     "text": "Update ROAD @08197e811ba5cc7c | One lane open"
+    },
+    {
+     "from": 287454020,
+     "packet": 11,
+     "text": "Update ROAD @!11223344-0000000a | Reply"
+    }
+   ],
+   "attachedTo": 2676915564,
+   "attachedPackets": [
+    10
+   ]
+  }
+ ],
+ "wrongCompanion": {
+  "why": "The companion is valid, but for other words. The follow-up stays unsigned.",
+  "text": "Update ROAD @08197e811ba5cc7c | Two lanes open [D1:62ddebd7b2d651e092ea2d4b00caa5f7]",
+  "companion": "4449413137805357648a8224540ff7a31da27116a666268e33440bec6c58dacc3e634d8234f30bfd961bf5cb6b2e360880000000800000004d3dbb0f1b5029951efdb091a41eb9cc3014fbf2ce3f6521d28d89db3f7489d7e9b9bda847d6422d7345169a776ed0ff14d308ca9c868a42721f79d2b7f3707cffc84c9ec49c485cf5feccc5c6f80660863e6dbc86aff205500a5e959e83e107"
+ }
+}
