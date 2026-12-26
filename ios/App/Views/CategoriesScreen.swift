@@ -105,7 +105,7 @@ private struct CategoryEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name, like Community garden", text: $category.name)
+                    TextField("Name, like Community garden", text: $category.name, axis: .vertical)
                     if isNew {
                         TextField("Tag, like GARDEN", text: $category.tag).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     } else {
