@@ -11,6 +11,8 @@ struct WeatherAlert: Equatable {
     /// Six-digit county codes, as sent.
     var counties: [String]
     var isDrill: Bool
+    /// How many more counties the message had no room to name.
+    var more = 0
 
     static let names = [
         "TOR": "Tornado Warning", "SVR": "Severe Thunderstorm Warning", "FFW": "Flash Flood Warning", "EWW": "Extreme Wind Warning",
@@ -26,13 +28,24 @@ struct WeatherAlert: Equatable {
     static let tests: Set = ["RWT", "RMT", "NPT", "DMO"]
 
     /// The same alert, whoever sent it and whichever counties they passed along.
-    var key: String { "\(event)/\(Int(start.timeIntervalSince1970))/\(Int(end.timeIntervalSince(start)))/\(issuer)" }
+    var key: String { "\(isDrill)/\(event)/\(Int(start.timeIntervalSince1970))/\(Int(end.timeIntervalSince(start)))/\(issuer)" }
     var title: String { (isDrill ? "DRILL · " : "") + (Self.names[event] ?? "Weather alert (\(event))") }
     /// Something is happening or about to. Watches and statements are less urgent.
     var isWarning: Bool { title.hasSuffix("Warning") || event == "EVI" }
 
     /// Names of the counties we know. Codes elsewhere are left out.
-    var places: String { counties.compactMap { County.all[$0]?.name }.joined(separator: ", ") }
+    var places: String {
+        let names = counties.compactMap { County.all[$0]?.name }.joined(separator: ", ")
+        return more > 0 && !names.isEmpty ? "\(names) +\(more) more" : names
+    }
+
+    /// Stations name different counties of the same alert.
+    func combined(with other: WeatherAlert) -> WeatherAlert {
+        var all = self
+        all.counties = Set(counties).union(other.counties).sorted()
+        all.more = [self, other].map { $0.more - Set(all.counties).subtracting($0.counties).count }.reduce(0, max)
+        return all
+    }
 
     /// `text` is a report without any `[D1:…]`.
     init?(_ text: String, heard: Date) {
@@ -40,7 +53,9 @@ struct WeatherAlert: Equatable {
               let match = text.firstMatch(of: /\ \[SAME ([A-Z]{3}) (\d{3})(\d{2})(\d{2})\+(\d{2})([0-5]\d) (\S{1,8})((?: \d{6}){1,31})\]$/),
               let day = Int(match.2), let hour = Int(match.3), let minute = Int(match.4),
               let hours = Int(match.5), let minutes = Int(match.6), hours + minutes > 0,
-              let start = Self.start(day: day, hour: hour, minute: minute, near: heard) else { return nil }
+              let start = Self.start(day: day, hour: hour, minute: minute, near: heard),
+              // Nobody passes along an alert from another day. It's mistyped or made up.
+              abs(start.timeIntervalSince(heard)) <= 86400 else { return nil }
         event = String(match.1)
         guard !Self.tests.contains(event) else { return nil }
         self.start = start
@@ -49,6 +64,7 @@ struct WeatherAlert: Equatable {
         // A first digit other than 0 means part of a county. Show the whole one.
         counties = match.8.split(separator: " ").map { "0" + $0.dropFirst() }
         isDrill = text.contains("| DRILL ")
+        if let left = text[..<match.range.lowerBound].firstMatch(of: /\+(\d{1,2}) more$/) { more = Int(left.1) ?? 0 }
     }
 
     /// The year isn't sent. Take the one that puts the start closest to when it was heard.
@@ -73,14 +89,17 @@ struct WeatherAlert: Equatable {
 
     /// Alerts in effect, each once, most urgent first.
     static func active(_ reports: [Report], at now: Date) -> [(alert: WeatherAlert, report: Report)] {
-        var seen: Set<String> = []
-        return reports.compactMap { report -> (alert: WeatherAlert, report: Report)? in
-            if report.isDeclined { return nil }
-            if case .revoked? = report.signer { return nil }
-            guard let alert = report.weatherAlert, alert.end > now, seen.insert(alert.key).inserted else { return nil }
-            return (alert, report)
+        var found: [(alert: WeatherAlert, report: Report)] = []
+        for report in reports where !report.isDeclined {
+            if case .revoked? = report.signer { continue }
+            guard let alert = report.weatherAlert, alert.end > now else { continue }
+            if let i = found.firstIndex(where: { $0.alert.key == alert.key }) {
+                found[i].alert = found[i].alert.combined(with: alert)
+            } else {
+                found.append((alert, report))
+            }
         }
-        .sorted { $0.alert.isWarning != $1.alert.isWarning ? $0.alert.isWarning : $0.alert.end < $1.alert.end }
+        return found.sorted { $0.alert.isWarning != $1.alert.isWarning ? $0.alert.isWarning : $0.alert.end < $1.alert.end }
     }
 }
 

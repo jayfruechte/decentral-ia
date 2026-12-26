@@ -72,6 +72,23 @@ final class WeatherAlertTests: XCTestCase {
         XCTAssertTrue(WeatherAlert.active([again], at: heard).isEmpty)
     }
 
+    func testStationsNameDifferentCounties() throws {
+        func copy(_ words: String, _ codes: String, _ id: Int64) throws -> Report {
+            try report("#WEATHER NOLOC | Flash Flood Warning until 10:15 PM: \(words) [SAME FFW 1520015+0300 KDMX-NWS \(codes)]", id: id)
+        }
+        let first = try copy("Adair, Adams +3 more", "019001 019003", 1)
+        XCTAssertEqual(first.weatherAlert?.places, "Adair, Adams +3 more")
+        let both = WeatherAlert.active([first, try copy("Polk", "019153", 2)], at: heard)
+        XCTAssertEqual(both.map(\.alert.places), ["Adair, Adams, Polk +2 more"])
+        // A practice copy never joins a real one.
+        let drill = try report(tornado.replacingOccurrences(of: "| T", with: "| DRILL T"), id: 4)
+        XCTAssertEqual(WeatherAlert.active([drill, try report(tornado, id: 5)], at: heard).count, 2)
+    }
+
+    func testMistypedDayIsNotAnAlert() {
+        XCTAssertNil(WeatherAlert(tornado.replacingOccurrences(of: "152", with: "252"), heard: heard))
+    }
+
     func testOutlines() throws {
         let alerts = try [watch, tornado].map { try XCTUnwrap(WeatherAlert($0, heard: heard)) }
         XCTAssertEqual(AlertOutline.outlines(alerts), [
