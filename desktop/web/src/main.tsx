@@ -739,6 +739,7 @@ function App() {
           selected={selected?.expired ? undefined : selected}
           pick={pick}
           onPoint={point}
+          reviewing={placing}
           placing={placing || compose}
           center={middle}
         />

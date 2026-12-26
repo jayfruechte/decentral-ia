@@ -341,6 +341,13 @@ export function PrivateMap({
                       : "Line name"
                 }
                 disabled={busy}
+                aria-label={
+                  draft.kind === "note"
+                    ? "Private note text"
+                    : closed(draft.points)
+                      ? "Area name"
+                      : "Line name"
+                }
                 value={draft.title}
                 onChange={(e) => edit({ ...draft, title: e.target.value })}
               />
@@ -399,6 +406,7 @@ export function PrivateMap({
               )}
               <div className="row">
                 <input
+                  aria-label="Find on my map"
                   placeholder="Find on my map"
                   value={query}
                   onChange={(e) => search(e.target.value)}

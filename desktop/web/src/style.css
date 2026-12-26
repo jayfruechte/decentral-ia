@@ -331,6 +331,36 @@ main {
   position: absolute;
   inset: 0;
 }
+.mapKeyboard,
+.mapCross {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.mapCross {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #132f39;
+  filter: drop-shadow(0 0 2px white) drop-shadow(0 0 1px white);
+}
+.mapKeyboard {
+  top: 14px;
+  left: 20px;
+  max-width: calc(100% - 95px);
+  padding: 6px 10px;
+  color: white;
+  background: #102e39;
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mapKeyboard div {
+  display: block;
+}
+main:has(.mapCross) .place {
+  visibility: hidden;
+}
 .placing canvas {
   cursor: crosshair !important;
 }
