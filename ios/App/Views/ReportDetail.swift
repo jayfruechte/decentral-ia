@@ -32,6 +32,11 @@ struct ReportDetail: View {
                     Text("This is an unverified message. This app can't summon help. In an emergency, call 911.").font(.callout.bold())
                 }
             }
+            if let alert = report.weatherAlert {
+                // Other stations may have named more counties. A declined copy speaks only for itself.
+                let all = report.isDeclined ? nil : model.weatherAlerts.first { $0.alert.key == alert.key }?.alert
+                WeatherAlertSection(alert: all ?? alert)
+            }
             FollowUpSection(report: report, writing: $updating)
             reviewSection(report)
             Section {

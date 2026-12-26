@@ -52,8 +52,11 @@ struct Report: Identifiable, Equatable {
     /// The owner's name and icon for this tag. The app fills it in; nothing about it is stored with the report.
     var custom: CustomCategory?
 
-    /// The message without the report ID that signing adds.
-    var displayText: String { DIA1.split(text).body }
+    /// The message without the parts meant for software.
+    var displayText: String {
+        let body = DIA1.split(text).body
+        return weatherAlert == nil ? body : WeatherAlert.words(body)
+    }
     var category: Category { Category(tag: tag) }
     var receivedCoordinate: Coordinate? { if case .placed(let c) = placement { c } else { nil } }
     var coordinate: Coordinate? { movedTo ?? receivedCoordinate }

@@ -134,7 +134,11 @@ final class AppModel {
 
     private var active: [Report] { reports.filter { !$0.isDeclined && !lifetimes.isExpired($0, at: now) } }
     private var current: [Report] { active.filter(filter.shows) }
-    var toReview: [Report] { current.filter { $0.coordinate == nil } }
+    /// Weather alerts cover whole counties, so they never need a pin.
+    var toReview: [Report] { current.filter { $0.coordinate == nil && $0.weatherAlert == nil } }
+    var alertReports: [Report] { current.filter { $0.coordinate == nil && $0.weatherAlert != nil } }
+    /// In effect now. Filters don't hide these.
+    var weatherAlerts: [(alert: WeatherAlert, report: Report)] { WeatherAlert.active(reports, at: now) }
     var onMap: [Report] { current.filter { $0.coordinate != nil } }
     /// Set while the map shows an earlier moment. Lists always show now.
     var lookingBack: LookBack?

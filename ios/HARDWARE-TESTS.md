@@ -46,3 +46,12 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 - [ ] Check `THIRD_PARTY_NOTICES.md` against what ships.
 - [ ] Check Apple's rules for apps that handle cryptocurrency against the Bitcoin relay.
 - [ ] Check the name, icon and store text for other people's marks.
+
+## Weather alerts (experimental)
+Needs a computer or Raspberry Pi with a USB radio receiver, a 162 MHz antenna and a Meshtastic radio: see [raspberry-pi.md](../docs/raspberry-pi.md).
+
+- [ ] The station decodes the weekly test, usually Wednesday around 11 AM or 7 PM, and doesn't send it.
+- [ ] The weather radio still decodes while the LoRa radio next to it is sending.
+- [ ] A real watch or warning reaches the iPhone, with the right counties and end time. Note how long it took.
+- [ ] Unplugging the receiver shows a problem on the station within a minute.
+- [ ] After a restart without internet, the station warns about its clock and still sends.

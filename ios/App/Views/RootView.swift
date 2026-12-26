@@ -83,15 +83,22 @@ struct MapScreen: View {
                    lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
                    openPlace: { model.openPlace = $0 }, focus: model.mapFocus,
-                   coverage: model.showingCoverage ? model.coverage : [], maps: model.maps)
+                   coverage: model.showingCoverage ? model.coverage : [], maps: model.maps,
+                   alerts: model.lookingBack == nil ? AlertOutline.outlines(model.weatherAlerts.map(\.alert)) : [])
             .ignoresSafeArea(edges: .top)
             .overlay(alignment: .top) {
-                Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2) // leave room for the map
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(.top, 8)
+                VStack(spacing: 8) {
+                    Button(action: openRadio) { LinkLabel(state: model.link).font(.subheadline.weight(.medium)) }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // leave room for the map
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(.regularMaterial, in: Capsule())
+                    if model.lookingBack == nil, !model.weatherAlerts.isEmpty {
+                        // Beside the buttons on the right.
+                        WeatherBanner().frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12).padding(.trailing, 70)
+                    }
+                }
+                .padding(.top, 8)
             }
             .overlay(alignment: .topTrailing) {
                 // In one stack, so they can't overlap when the text is large.
@@ -366,6 +373,7 @@ struct ReportsScreen: View {
     private var history: [Report] { model.expired + model.filteredOut }
     private var toReview: [Report] { model.toReview.filter { $0.matches(query) } }
     private var onMap: [Report] { model.onMap.filter { $0.matches(query) } }
+    private var alerts: [Report] { model.alertReports.filter { $0.matches(query) } }
 
     var body: some View {
         NavigationStack {
@@ -380,6 +388,13 @@ struct ReportsScreen: View {
                         Text("Sending")
                     }
                 }
+                if !alerts.isEmpty {
+                    Section("Weather alerts") {
+                        ForEach(alerts) { report in
+                            Button { opened = report } label: { ReportRow(report: report) }
+                        }
+                    }
+                }
                 if !toReview.isEmpty {
                     Section("Needs a location") {
                         ForEach(toReview) { report in
@@ -387,7 +402,7 @@ struct ReportsScreen: View {
                         }
                     }
                 }
-                if !query.isEmpty, toReview.isEmpty, onMap.isEmpty {
+                if !query.isEmpty, toReview.isEmpty, onMap.isEmpty, alerts.isEmpty {
                     Text("Nothing on the map or waiting matches. History and Archive aren't searched.").foregroundStyle(.secondary)
                 }
                 if !onMap.isEmpty {
@@ -538,6 +553,7 @@ struct ArchiveScreen: View {
 
 struct ReportRow: View {
     var report: Report
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -571,7 +587,9 @@ struct ReportRow: View {
                 if let status = report.rowStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)
                 }
-                if report.coordinate == nil, case .needsReview(let why) = report.placement {
+                if let alert = report.weatherAlert {
+                    Text(alert.end > model.now ? "In effect" : "Ended").font(.caption).foregroundStyle(.secondary)
+                } else if report.coordinate == nil, case .needsReview(let why) = report.placement {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
             }

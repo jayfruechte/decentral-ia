@@ -257,7 +257,10 @@ final class SyncTests: XCTestCase {
         try await settled()
     }
 
-    func testEditedOnBothThenALostReplyMakesNoThirdCopy() async throws {
+    func testEditedOnBothThenALostReplyMakesNoThirdCopy() async throws { try await loseReplyAfterBothEdited(copyID: "0") }
+    func testEditedOnBothThenALostReplyMakesNoThirdCopyInTheOtherOrder() async throws { try await loseReplyAfterBothEdited(copyID: "f") }
+
+    private func loseReplyAfterBothEdited(copyID: String) async throws {
         try addNote("One")
         try await sync()
         try edit("One", to: "Phone")
@@ -265,8 +268,12 @@ final class SyncTests: XCTestCase {
         desktop.loseReply = true
         _ = try? await sync()
         XCTAssertEqual(desktop.marks.count, 2)
+        // IDs are random. The leftover copy may sort before or after the note.
+        let copy = try XCTUnwrap(desktop.marks.firstIndex { $0.title == "Phone" })
+        desktop.marks[copy].uid = String(repeating: copyID, count: 32)
         try await sync()
         XCTAssertEqual(titles, ["Desktop", "Phone"])
+        XCTAssertEqual(desktop.marks.count, 2)
         try await settled()
     }
 
