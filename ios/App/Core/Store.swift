@@ -286,6 +286,20 @@ final class Store {
                 try run("PRAGMA user_version = 9")
             }
         }
+        if version < 10 {
+            try transaction {
+                try run("""
+                    CREATE TABLE relay_parts(from_node INTEGER, channel TEXT, network INTEGER, transfer BLOB, count INTEGER, part INTEGER, \
+                    data BLOB, heard_at REAL, PRIMARY KEY(from_node, channel, network, transfer, count, part))
+                    """)
+                // Whole transactions. Ones this phone sent have no from_node.
+                try run("""
+                    CREATE TABLE relays(id INTEGER PRIMARY KEY AUTOINCREMENT, from_node INTEGER, channel TEXT, network INTEGER, \
+                    transfer BLOB, raw BLOB, at REAL)
+                    """)
+                try run("PRAGMA user_version = 10")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -648,6 +662,101 @@ final class Store {
 
     func attempts() throws -> [Date] {
         try rows("SELECT at FROM sends ORDER BY at") { Date(timeIntervalSince1970: $0.double(0) ?? 0) }
+    }
+
+    /// Takes one row out of the queue. Call it inside a transaction.
+    func drop(_ item: Outgoing) throws { try run("DELETE FROM outgoing WHERE id = ?", [item.id]) }
+
+    // MARK: Bitcoin transactions passing through
+
+    static let unfinishedRelays = 20
+    static let unfinishedRelayAge: TimeInterval = 24 * 3600
+    private static let keptRelays = 50
+
+    /// Saves one part, and the whole transaction once the last one is in. True if there's something new to show.
+    func save(_ frame: RelayFrame, from: UInt32, channel: String, at date: Date) throws -> Bool {
+        let network = Int64(frame.network.rawValue), key: [Any?] = [Int64(from), channel, network, frame.transfer]
+        let same = "from_node = ? AND channel = ? AND network = ? AND transfer = ?"
+        var changed = false
+        try transaction {
+            try run("DELETE FROM relay_parts WHERE heard_at < ?", [date.timeIntervalSince1970 - Self.unfinishedRelayAge])
+            // A part sent again after it all arrived isn't a new transaction.
+            guard try rows("SELECT 1 FROM relays WHERE \(same)", key, read: { $0.int(0) }).isEmpty else { return }
+            let group = key + [Int64(frame.count)]
+            let saved = try rows("SELECT data FROM relay_parts WHERE \(same) AND count = ? AND part = ?", group + [Int64(frame.part)]) { $0.data(0) }
+            if let saved = saved.first {
+                guard saved != frame.data else { return }
+                // Two versions of one part: there's no telling which is right.
+                try run("DELETE FROM relay_parts WHERE \(same) AND count = ?", group)
+                changed = true
+                return
+            }
+            try run("INSERT INTO relay_parts VALUES(?,?,?,?,?,?,?,?)", group + [Int64(frame.part), frame.data, date.timeIntervalSince1970])
+            changed = true
+            let parts = try rows("SELECT data FROM relay_parts WHERE \(same) AND count = ? ORDER BY part", group) { $0.data(0) ?? Data() }
+            guard parts.count == frame.count else { return try dropOldestParts() }
+            try run("DELETE FROM relay_parts WHERE \(same) AND count = ?", group)
+            guard let whole = RelayFrame.join(parts, transfer: frame.transfer) else { return }
+            try run("INSERT INTO relays(from_node, channel, network, transfer, raw, at) VALUES(?,?,?,?,?,?)", key + [whole.raw, date.timeIntervalSince1970])
+            try run("DELETE FROM relays WHERE from_node IS NOT NULL AND id NOT IN (SELECT id FROM relays WHERE from_node IS NOT NULL ORDER BY id DESC LIMIT ?)", [Int64(Self.keptRelays)])
+        }
+        return changed
+    }
+
+    private func dropOldestParts() throws {
+        let groups = try rows("""
+            SELECT from_node, channel, network, transfer, count FROM relay_parts GROUP BY 1, 2, 3, 4, 5 ORDER BY MAX(heard_at) DESC, MAX(rowid) DESC
+            """) { [$0.int(0), $0.string(1), $0.int(2), $0.data(3), $0.int(4)] as [Any?] }
+        for group in groups.dropFirst(Self.unfinishedRelays) {
+            try run("DELETE FROM relay_parts WHERE from_node = ? AND channel = ? AND network = ? AND transfer = ? AND count = ?", group)
+        }
+    }
+
+    /// Remembers one this phone sends. Call it inside a transaction.
+    func addSentRelay(_ relay: BitcoinTransaction, network: BitcoinNetwork, channel: String, at date: Date) throws {
+        let key: [Any?] = [channel, Int64(network.rawValue), RelayFrame.transfer(of: relay.raw)]
+        guard try rows("SELECT 1 FROM relays WHERE from_node IS NULL AND channel = ? AND network = ? AND transfer = ?", key, read: { $0.int(0) }).isEmpty else { return }
+        try run("INSERT INTO relays(channel, network, transfer, raw, at) VALUES(?,?,?,?,?)", key + [relay.raw, date.timeIntervalSince1970])
+    }
+
+    /// Newest first.
+    func relays() throws -> [Relay] {
+        try rows("""
+            SELECT r.id, r.from_node, r.channel, r.network, r.raw, r.at, n.long_name FROM relays r \
+            LEFT JOIN nodes n ON n.number = r.from_node ORDER BY r.id DESC
+            """) { row -> Relay? in
+            guard let network = BitcoinNetwork(rawValue: UInt8(truncatingIfNeeded: row.int(3))),
+                  let transaction = try? BitcoinTransaction(row.data(4) ?? Data()) else { return nil }
+            let from = row.isNull(1) ? nil : UInt32(truncatingIfNeeded: row.int(1))
+            return Relay(id: row.int(0), network: network, channel: row.string(2) ?? "", transaction: transaction,
+                         at: Date(timeIntervalSince1970: row.double(5) ?? 0), from: from,
+                         senderName: from.map { Self.name(row.string(6), $0) } ?? "")
+        }.compactMap { $0 }
+    }
+
+    func partialRelays(now: Date = Date()) throws -> [PartialRelay] {
+        try rows("""
+            SELECT p.from_node, p.channel, p.network, hex(p.transfer), p.count, group_concat(p.part), MAX(p.heard_at), n.long_name \
+            FROM relay_parts p LEFT JOIN nodes n ON n.number = p.from_node WHERE p.heard_at >= ? \
+            GROUP BY p.from_node, p.channel, p.network, p.transfer, p.count ORDER BY MAX(p.heard_at) DESC
+            """, [now.timeIntervalSince1970 - Self.unfinishedRelayAge]) { row in
+            PartialRelay(id: [row.string(0), row.string(1), row.string(2), row.string(3), row.string(4)].map { $0 ?? "" }.joined(separator: "/"),
+                         senderName: Self.name(row.string(7), UInt32(truncatingIfNeeded: row.int(0))), count: Int(row.int(4)),
+                         have: Set((row.string(5) ?? "").split(separator: ",").compactMap { Int($0) }),
+                         lastHeard: Date(timeIntervalSince1970: row.double(6) ?? 0))
+        }
+    }
+
+    /// Removes one from the list, and any of its parts still waiting to go.
+    func delete(_ relay: Relay) throws {
+        try transaction {
+            if relay.from == nil {
+                for item in try outgoing() where item.kind == .relay && item.channel == relay.channel && item.state != .sending {
+                    if let frame = item.data.flatMap(RelayFrame.init), frame.transfer == relay.transfer, frame.network == relay.network { try drop(item) }
+                }
+            }
+            try run("DELETE FROM relays WHERE id = ?", [relay.id])
+        }
     }
 
     // MARK: Signatures and contacts

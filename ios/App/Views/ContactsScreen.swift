@@ -147,7 +147,7 @@ struct ContactsScreen: View {
         }
     }
 
-    private static func qr(_ text: String) -> UIImage? {
+    static func qr(_ text: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         guard let output = filter.outputImage?.transformed(by: .init(scaleX: 8, y: 8)),
@@ -201,7 +201,9 @@ private struct ConfirmContact: View {
     }
 }
 
-private struct ScanSheet: View {
+struct ScanSheet: View {
+    /// Codes for something else are ignored, and the camera keeps looking.
+    var accepts: (String) -> Bool = { $0.hasPrefix("DIA1:") }
     var found: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
@@ -223,7 +225,7 @@ private struct ScanSheet: View {
                 } else if AVCaptureDevice.default(for: .video) == nil {
                     ContentUnavailableView("No camera here", systemImage: "camera", description: Text("Paste the code instead."))
                 } else if access == .authorized {
-                    Scanner(found: found).ignoresSafeArea(edges: .bottom)
+                    Scanner(accepts: accepts, found: found).ignoresSafeArea(edges: .bottom)
                 } else if access == .notDetermined {
                     ProgressView()
                         .task {
@@ -243,11 +245,13 @@ private struct ScanSheet: View {
 }
 
 private struct Scanner: UIViewRepresentable {
+    var accepts: (String) -> Bool
     var found: (String) -> Void
 
     final class Preview: UIView, AVCaptureMetadataOutputObjectsDelegate {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         let session = AVCaptureSession()
+        var accepts: ((String) -> Bool)?
         var found: ((String) -> Void)?
         private let queue = DispatchQueue(label: "scanner")
 
@@ -270,7 +274,7 @@ private struct Scanner: UIViewRepresentable {
         func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
                             from connection: AVCaptureConnection) {
             guard let code = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue,
-                  code.hasPrefix("DIA1:"), let found else { return }
+                  accepts?(code) == true, let found else { return }
             self.found = nil // once is enough
             found(code)
         }
@@ -278,6 +282,7 @@ private struct Scanner: UIViewRepresentable {
 
     func makeUIView(context: Context) -> Preview {
         let view = Preview()
+        view.accepts = accepts
         view.found = found
         view.start()
         return view

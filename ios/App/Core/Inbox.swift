@@ -29,8 +29,11 @@ final class Inbox {
             try store.rename(packet.from, long: node.longName, short: node.shortName)
             return !node.longName.isEmpty
         case DIA1.port:
-            guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast,
-                  DIA1.check(packet.payload) != nil else { return false }
+            guard let channel, packet.channel == channel.index, packet.to == MeshPacket.broadcast else { return false }
+            if let frame = RelayFrame(packet.payload) {
+                return try channel.isPrivate && store.save(frame, from: packet.from, channel: channel.title, at: heardAt)
+            }
+            guard DIA1.check(packet.payload) != nil else { return false }
             try store.save(proof: packet.payload, from: packet.from, channel: channel.title)
             return try store.matchProofs(from: packet.from, channel: channel.title)
         default:

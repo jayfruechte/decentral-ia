@@ -1,7 +1,8 @@
 import Foundation
 
 /// In the order they go out. A companion is the signature that follows a report or follow-up.
-enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp }
+/// A relay is part of someone's Bitcoin transaction, which waits for everything else.
+enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp, relay }
 
 /// What we know about a message on its way out. None of these says anyone received it.
 enum OutgoingState: String {
@@ -83,6 +84,27 @@ final class Outbox {
                                       packet: companionPacket, text: "", at: now, parent: id, data: signed.companion)
         }
         return id
+    }
+
+    struct NeedsPrivateChannel: Error {}
+
+    /// Queues a transaction, or just some of its parts again. Parts already waiting or sent are replaced.
+    func add(_ relay: BitcoinTransaction, network: BitcoinNetwork, parts: Set<Int>? = nil, channel: RadioChannel,
+             now: Date = Date()) throws {
+        guard channel.isPrivate else { throw NeedsPrivateChannel() }
+        let frames = RelayFrame.split(relay, network: network).filter { parts?.contains($0.part) ?? true }
+        try store.transaction {
+            try store.addSentRelay(relay, network: network, channel: channel.title, at: now)
+            let queue = try store.outgoing().filter { $0.kind == .relay && $0.channel == channel.title }
+            for frame in frames {
+                let data = frame.encoded, same = queue.filter { $0.data == data }
+                // One being handed over right now will finish by itself.
+                guard !same.contains(where: { $0.state == .sending }) else { continue }
+                for old in same { try store.drop(old) }
+                try store.addOutgoing(kind: .relay, channel: channel.title, publicOK: false, packet: .random(in: 1...UInt32.max),
+                                      text: "", at: now, data: data)
+            }
+        }
     }
 
     /// Anything that was mid-handover when the app stopped may or may not have gone.

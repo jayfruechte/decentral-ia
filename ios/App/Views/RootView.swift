@@ -586,6 +586,7 @@ struct RadioScreen: View {
                     NavigationLink("Signing and contacts") { ContactsScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
+                    NavigationLink("Bitcoin transactions") { BitcoinScreen() }
                 }
                 Section("About") {
                     Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")
