@@ -49,6 +49,8 @@ struct Report: Identifiable, Equatable {
     var fromFile = false
     /// What people have added since, oldest first.
     var followUps: [FollowUp.Entry] = []
+    /// The owner's name and icon for this tag. The app fills it in; nothing about it is stored with the report.
+    var custom: CustomCategory?
 
     /// The message without the report ID that signing adds.
     var displayText: String { DIA1.split(text).body }
@@ -57,7 +59,7 @@ struct Report: Identifiable, Equatable {
     var coordinate: Coordinate? { movedTo ?? receivedCoordinate }
     var isMine: Bool { delivery != nil }
     var isDeclined: Bool { verdict == .declined }
-    var title: String { category == .other ? "#\(tag)" : category.title }
+    var title: String { custom?.name ?? (category == .other ? "#\(tag)" : category.title) }
 }
 
 /// Who signed, as far as this phone's contacts know.

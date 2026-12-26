@@ -39,10 +39,10 @@ struct FilterScreen: View {
                     }
                 }
                 Section("Categories") {
-                    ForEach(Category.allCases.filter { $0 != .sos }, id: \.self) { category in
+                    ForEach(CategoryChoice.all(model.customCategories)) { category in
                         Toggle(category.title, isOn: Binding(
-                            get: { !model.filter.hidden.contains(category) },
-                            set: { if $0 { model.filter.hidden.remove(category) } else { model.filter.hidden.insert(category) } }))
+                            get: { !model.filter.hidden.contains(category.id) },
+                            set: { if $0 { model.filter.hidden.remove(category.id) } else { model.filter.hidden.insert(category.id) } }))
                     }
                 }
                 if model.filter.isOn { Section { Button("Turn off filters") { model.filter = ReportFilter() } } }
@@ -69,10 +69,10 @@ struct LifetimesScreen: View {
                 Text("Counted from when your radio heard the report. Expired reports leave the map and are kept under History. Distress messages never expire.")
             }
             Section("Different for a category") {
-                ForEach(Category.allCases.filter { $0 != .sos }, id: \.self) { category in
+                ForEach(CategoryChoice.all(model.customCategories)) { category in
                     Picker(category.title, selection: Binding(
-                        get: { model.lifetimes.byCategory[category] ?? -1 },
-                        set: { model.lifetimes.byCategory[category] = $0 < 0 ? nil : $0 })) {
+                        get: { model.lifetimes.byCategory[category.id] ?? -1 },
+                        set: { model.lifetimes.byCategory[category.id] = $0 < 0 ? nil : $0 })) {
                             Text("Same as all").tag(-1)
                             choices
                         }

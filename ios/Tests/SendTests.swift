@@ -9,15 +9,15 @@ private let here = Coordinate(latitude: 41.6, longitude: -93.625)
 
 final class ComposeTests: XCTestCase {
     func testText() {
-        XCTAssertEqual(Compose.report(.fire, description: "garage\non fire", at: here), "#FIRE 41.60000,-93.62500 | garage on fire")
-        XCTAssertEqual(Compose.report(.power, description: "lines down", at: nil), "#POWER NOLOC | lines down")
-        XCTAssertEqual(Compose.report(.supplies, description: " ", at: nil), "#SUPPLIES NOLOC")
+        XCTAssertEqual(Compose.report("fire", description: "garage\non fire", at: here), "#FIRE 41.60000,-93.62500 | garage on fire")
+        XCTAssertEqual(Compose.report("power", description: "lines down", at: nil), "#POWER NOLOC | lines down")
+        XCTAssertEqual(Compose.report("supplies", description: " ", at: nil), "#SUPPLIES NOLOC")
     }
 
     func testEveryCategoryReadsBack() throws {
         for category in Compose.categories {
             for place in [here, nil] {
-                let text = try Compose.checkedReport(category, description: "details here", at: place)
+                let text = try Compose.checkedReport(category.rawValue, description: "details here", at: place)
                 let parsed = try XCTUnwrap(ReportParser().parse(text), text)
                 XCTAssertEqual(parsed.category, category, text)
                 XCTAssertEqual(parsed.location, place.map { .coordinate($0) } ?? .withheld, text)
@@ -29,8 +29,8 @@ final class ComposeTests: XCTestCase {
 
     func testLimitIsInBytes() throws {
         let head = Compose.bytes("#FIRE NOLOC | ")
-        XCTAssertNoThrow(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 165 - head), at: nil))
-        XCTAssertThrowsError(try Compose.checkedReport(.fire, description: String(repeating: "a", count: 166 - head), at: nil)) {
+        XCTAssertNoThrow(try Compose.checkedReport("fire", description: String(repeating: "a", count: 165 - head), at: nil))
+        XCTAssertThrowsError(try Compose.checkedReport("fire", description: String(repeating: "a", count: 166 - head), at: nil)) {
             XCTAssertEqual($0 as? Compose.Problem, .tooLong(166, 165))
         }
         // 83 two-byte letters: 83 characters, 166 bytes.
@@ -50,7 +50,7 @@ final class ComposeTests: XCTestCase {
     }
 
     func testNoLocationMeansNoCoordinates() {
-        XCTAssertThrowsError(try Compose.checkedReport(.fire, description: "near 41.6000,-93.6250", at: nil))
+        XCTAssertThrowsError(try Compose.checkedReport("fire", description: "near 41.6000,-93.6250", at: nil))
     }
 
     func testPacketBytes() throws {
@@ -341,7 +341,7 @@ final class FilterTests: XCTestCase {
     func testCategoryAndSigned() {
         var filter = ReportFilter()
         XCTAssertFalse(filter.isOn)
-        filter.hidden = [.road]
+        filter.hidden = ["road"]
         XCTAssertFalse(filter.shows(report("ROAD")))
         filter.signedOnly = true
         for signer in [nil, .unknown, .revoked("x")] as [Signer?] {
@@ -351,7 +351,7 @@ final class FilterTests: XCTestCase {
     }
 
     func testDistressIsNeverHidden() {
-        let filter = ReportFilter(hidden: Set(Category.allCases), signedOnly: true)
+        let filter = ReportFilter(hidden: Set(Category.allCases.map(\.rawValue)), signedOnly: true)
         XCTAssertTrue(filter.shows(report("SOS", hoursAgo: 500)))
     }
 
@@ -488,7 +488,7 @@ final class LifetimeTests: XCTestCase {
     }
 
     func testOneReportBeatsItsCategoryWhichBeatsTheRest() {
-        let times = Lifetimes(hours: 6, byCategory: [.road: 24, .shelter: 0])
+        let times = Lifetimes(hours: 6, byCategory: ["road": 24, "shelter": 0])
         XCTAssertFalse(times.isExpired(report("FIRE", hoursAgo: 5), at: now))
         XCTAssertTrue(times.isExpired(report("FIRE", hoursAgo: 7), at: now))
         XCTAssertFalse(times.isExpired(report("ROAD", hoursAgo: 7), at: now))
@@ -501,12 +501,12 @@ final class LifetimeTests: XCTestCase {
     }
 
     func testDistressNeverExpires() {
-        let times = Lifetimes(hours: 1, byCategory: [.sos: 1])
+        let times = Lifetimes(hours: 1, byCategory: ["sos": 1])
         XCTAssertFalse(times.isExpired(report("SOS", hoursAgo: 500, keepUntil: now.addingTimeInterval(-1)), at: now))
     }
 
     func testLookingBack() {
-        let old = report("FIRE", hoursAgo: 5), new = report("ROAD", hoursAgo: 1), times = Lifetimes(hours: 0, byCategory: [.fire: 3])
+        let old = report("FIRE", hoursAgo: 5), new = report("ROAD", hoursAgo: 1), times = Lifetimes(hours: 0, byCategory: ["fire": 3])
         var back = LookBack([old, new], now: now)
         XCTAssertEqual(back.hours, 6, "The shortest span that reaches the oldest")
         XCTAssertEqual(back.moment, now)
@@ -534,7 +534,7 @@ final class LifetimeTests: XCTestCase {
     func testTimesAreSaved() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "lifetimes"))
         defer { defaults.removePersistentDomain(forName: "lifetimes") }
-        let times = Lifetimes(hours: 24, byCategory: [.fire: 6, .shelter: 0])
+        let times = Lifetimes(hours: 24, byCategory: ["fire": 6, "shelter": 0])
         times.save(defaults)
         XCTAssertEqual(Lifetimes.load(defaults), times)
     }

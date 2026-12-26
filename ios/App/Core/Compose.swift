@@ -27,20 +27,20 @@ enum Compose {
     static func bytes(_ text: String) -> Int { text.utf8.count }
 
     /// `#FIRE 41.60000,-93.62500 | garage`, or `#FIRE NOLOC | garage`.
-    static func report(_ category: Category, description: String, at place: Coordinate?) -> String {
+    static func report(_ tag: String, description: String, at place: Coordinate?) -> String {
         let location = place.map {
             String(format: "%.5f,%.5f", locale: Locale(identifier: "en_US_POSIX"), $0.latitude, $0.longitude)
         } ?? "NOLOC"
-        let head = "#\(category.rawValue.uppercased()) \(location)"
+        let head = "#\(tag.uppercased()) \(location)"
         let details = oneLine(description)
         return details.isEmpty ? head : "\(head) | \(details)"
     }
 
     /// The text to queue for a report, or why it can't be sent.
-    static func checkedReport(_ category: Category, description: String, at place: Coordinate?,
+    static func checkedReport(_ tag: String, description: String, at place: Coordinate?,
                               limit: Int = maxBytes) throws -> String {
         guard !oneLine(description).isEmpty else { throw Problem.empty }
-        let text = report(category, description: description, at: place)
+        let text = report(tag, description: description, at: place)
         guard bytes(text) <= limit else { throw Problem.tooLong(bytes(text), limit) }
         // Readers take coordinates anywhere in a message, so they'd pin a report sent without a location.
         if place == nil, case .coordinate? = ReportParser().parse(text)?.location { throw Problem.coordinatesWithoutLocation }

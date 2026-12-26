@@ -21,10 +21,10 @@ struct ReportDetail: View {
                     // Beside the icon, the largest text sizes leave no room for a word like "Distress".
                     let heading = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
                     heading {
-                        Image(systemName: report.category.symbol).accessibilityHidden(true)
+                        Image(systemName: report.symbol).accessibilityHidden(true)
                         Text(report.title).fixedSize(horizontal: false, vertical: true)
                     }
-                    .font(.title2.bold()).foregroundStyle(report.category.color)
+                    .font(.title2.bold()).foregroundStyle(report.color)
                     Text(report.displayText).font(.body).textSelection(.enabled)
                 }
                 .padding(.vertical, 4)
