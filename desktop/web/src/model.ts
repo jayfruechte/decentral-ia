@@ -54,6 +54,7 @@ export type Entry = {
   note: string;
 };
 export type State = {
+  coverage?: import("./Coverage").CoverageStatus;
   regions?: import("./Regions").Region[];
   mapHome?: string;
   lifetimes?: Record<string, number>;

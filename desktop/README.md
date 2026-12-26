@@ -82,6 +82,17 @@ Expiry starts off. Open **Station details → Report expiry** to set a duration 
 
 **Group sources** counts your own reports once, distinct contact and other signing keys, and remaining radios without app signatures. When a signature arrives, the same radio no longer counts separately. Revoked keys and reports with no identifiable sender are listed as excluded. Radio numbers only help deduplicate within this group. A source count cannot tell you how many people witnessed an event. Grouping never verifies a report.
 
+## Radio coverage
+
+Choose **Coverage** to view local reception. Demo mode supplies 24 fictional squares. Recording starts off every time the station starts and works only with a local USB or Bluetooth radio on the configured private channel. TCP, Wi-Fi drills and the test mesh cannot record. Use **Stop recording** before moving a fixed station. Hiding coverage does not stop recording.
+
+* For a fixed receiver, pan until the radio is at the map center, open Coverage, check the displayed coordinates and select **Record at map center**. Only the coarse cell is retained. Recenter and start again if the receiver moves.
+* For a moving receiver, use **Record using radio GPS**. The station needs a fresh position in the attached radio’s own node record, at most 15 seconds old. It never uses a sender’s location. No location request or position broadcast is sent. Some radios do not supply frequent enough local fixes. Recording can pause even while messages continue arriving.
+* **Show coverage** displays saved squares. **See coverage** fits them into view. Each square is about 900 feet across here. Green is strong (at least −7 dB), amber fair (at least −15 dB), red weak, and purple means only relayed or unknown-hop packets. Signal is averaged over direct receptions with progressively less weight for older samples. Direct and relayed counts each stop at 99.
+* The coverage table keeps only grid indices, counts, direct signal and last local calendar day. It can reveal areas visited. **Delete coverage** stops recording and removes the squares from this workspace. It leaves messages and reports alone. Regular received messages still have their usual metadata.
+
+This is a record of reception, not a prediction. A blank area has no samples. Hearing a station does not establish that it can hear you. Real radio GPS and reception quality still need field testing.
+
 ## Additional Iowa maps
 
 [Download the Story and Linn County files and see installation instructions](maps/README.md). Use **Maps** in the upper left to manage offline regions, choose home or jump to a county.

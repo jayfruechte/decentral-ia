@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import sketches, maps
+from . import sketches, maps, coverage
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -133,6 +133,7 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
         return response
 
     maps.register(app, store)
+    coverage.register(app, radio, demo)
 
     @app.get("/api/map")
     def basemap():
@@ -146,6 +147,7 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
     def state(selected: int | None = None):
         return {
             "entries": store.entries(selected),
+            "coverage": radio.coverage.summary(),
             "mapHome": store.maps.home,
             "regions": list(store.maps.infos.values()),
             "lifetimes": store.lifetimes(),

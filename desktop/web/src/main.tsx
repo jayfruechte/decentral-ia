@@ -759,6 +759,9 @@ function App() {
           </footer>
         </aside>
         <MapHistory
+          coverage={data.coverage}
+          demo={data.demo}
+          connection={data.status}
           regions={data.regions ?? []}
           home={data.mapHome ?? ""}
           refresh={refresh}
