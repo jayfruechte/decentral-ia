@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import sketches
+from . import sketches, maps
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -132,6 +132,8 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
         )
         return response
 
+    maps.register(app, store)
+
     @app.get("/api/map")
     def basemap():
         return FileResponse(
@@ -144,6 +146,8 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
     def state(selected: int | None = None):
         return {
             "entries": store.entries(selected),
+            "mapHome": store.maps.home,
+            "regions": list(store.maps.infos.values()),
             "lifetimes": store.lifetimes(),
             "limits": store.limits,
             "status": radio.status,
@@ -214,7 +218,8 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
         place = m.text.strip()
         if not place or len(place.encode()) > 233:
             raise HTTPException(400, "Enter a location within the message budget.")
-        reading = interpret("#INFO " + place)
+        with store.lock:
+            reading = interpret("#INFO " + place, store.maps.areas())
         if reading.lon is None or reading.detail:
             return {
                 "point": None,
@@ -257,6 +262,6 @@ def make_app(path, uri=None, channel=0, demo=False, test_mesh=False, drill=None)
             raise HTTPException(400, str(e))
         return True
 
-    sketches.register(app,store)
+    sketches.register(app, store)
     app.mount("/", StaticFiles(directory=ROOT / "web/dist", html=True, check_dir=False))
     return app

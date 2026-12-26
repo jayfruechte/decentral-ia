@@ -1,3 +1,5 @@
+import { Regions, metro, type Region } from "./Regions";
+import type { Place } from "./Places";
 import { Places } from "./Places";
 import { areaLabel, closed, geometry } from "./areas";
 import { PrivateMap, type Sketch } from "./PrivateMap";
@@ -148,6 +150,9 @@ function Pin({
   );
 }
 export function Atlas({
+  regions,
+  home,
+  refresh,
   reviewing,
   past,
   lookBack,
@@ -159,6 +164,9 @@ export function Atlas({
   center: moved,
   temporary,
 }: {
+  regions: Region[];
+  home: string;
+  refresh: () => Promise<void>;
   reviewing: boolean;
   past: boolean;
   lookBack: () => void;
@@ -170,6 +178,8 @@ export function Atlas({
   placing: boolean;
   center: { current: [number, number] };
 }) {
+  const [extras, setExtras] = useState<Place[]>([]);
+  const homeCenter = regions.find((r) => r.id === home)?.center ?? metro.center;
   const ref = useRef<HTMLDivElement>(null),
     click = useRef(onPoint);
   click.current = onPoint;
@@ -178,6 +188,12 @@ export function Atlas({
     [legend, toggle] = useState(false),
     // The path being measured; undefined when not measuring. It isn't saved or sent.
     [measurement, trace] = useState<[number, number][]>();
+  const initialHome = useRef(false);
+  useEffect(() => {
+    if (!map || initialHome.current || !home) return;
+    initialHome.current = true;
+    if (home !== metro.id && !selected) map.jumpTo({ center: homeCenter });
+  }, [map, home]);
   // Report placement temporarily owns map clicks. Keep private work in memory.
   const path = placing ? undefined : measurement;
   const stopMeasuring = () => {
@@ -435,7 +451,16 @@ export function Atlas({
           ))}
         </div>
       )}
-      <Places map={map} paused={placing || adding || !!path} />
+      <div className="place">
+        <Regions
+          map={map}
+          regions={regions}
+          home={home}
+          refresh={refresh}
+          onPlaces={setExtras}
+        />
+        <Places extra={extras} map={map} paused={placing || adding || !!path} />
+      </div>
       {map && (
         <PrivateMap
           map={map}
@@ -471,7 +496,10 @@ export function Atlas({
         <button
           aria-label="Reset map"
           onClick={() =>
-            map?.easeTo({ center, zoom: homeZoom(map.getContainer()) })
+            map?.easeTo({
+              center: homeCenter,
+              zoom: homeZoom(map.getContainer()),
+            })
           }
         >
           <LocateFixed />

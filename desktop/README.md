@@ -82,6 +82,10 @@ Expiry starts off. Open **Station details → Report expiry** to set a duration 
 
 **Group sources** counts your own reports once, distinct contact and other signing keys, and remaining radios without app signatures. When a signature arrives, the same radio no longer counts separately. Revoked keys and reports with no identifiable sender are listed as excluded. Radio numbers only help deduplicate within this group. A source count cannot tell you how many people witnessed an event. Grouping never verifies a report.
 
+## Additional Iowa maps
+
+[Download the Story and Linn County files and see installation instructions](maps/README.md). Use **Maps** in the upper left to manage offline regions, choose home or jump to a county.
+
 ## Useful places
 
 Choose **Places** at the top left of the offline map. Search by name or address, or select categories to show blue square markers. The list shows up to 25 matches nearest the map center when the list opened. Open a result for coordinates and any listed contact details. **Show on map** centers the map. **Hide all** removes the markers. Markers pause during placement and measurement. Listings do not create incidents, report availability or confirm that a location is staffed.

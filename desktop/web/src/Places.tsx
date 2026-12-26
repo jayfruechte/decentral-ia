@@ -37,7 +37,7 @@ const categories = {
   ],
 } as const;
 type Kind = keyof typeof categories;
-type Place = {
+export type Place = {
   kind: Kind;
   name?: string;
   lat: number;
@@ -45,7 +45,7 @@ type Place = {
   address?: string;
   phone?: string;
 };
-const places = data.places as Place[];
+
 const kinds = Object.keys(categories) as Kind[];
 const title = (p: Place) => p.name || categories[p.kind][2];
 const point = (p: Place): [number, number] => [p.lon, p.lat];
@@ -89,10 +89,13 @@ function PlaceMarker({
 export function Places({
   map,
   paused,
+  extra,
 }: {
   map: AtlasMap | undefined;
   paused: boolean;
+  extra: Place[];
 }) {
+  const places = [...(data.places as Place[]), ...extra];
   const dialog = useRef<HTMLDialogElement>(null);
   const [shown, setShown] = useState<Kind[]>([]);
   const [center, setCenter] = useState<[number, number]>([0, 0]);
@@ -127,13 +130,12 @@ export function Places({
   return (
     <>
       <button
-        className="place"
         aria-label="Useful places"
         aria-haspopup="dialog"
         onClick={() => open()}
         disabled={!map}
       >
-        <MapPinned size={17} /> Des Moines, IA{" "}
+        <MapPinned size={17} />
         <span>Places{shown.length ? " · " + shown.length : ""}</span>
       </button>
       {map &&
@@ -253,7 +255,8 @@ export function Places({
           </>
         )}
         <p className="placesCredit">
-          Offline · © OpenStreetMap contributors · {data.dataDate.slice(0, 10)}.
+          Offline · © OpenStreetMap contributors ·{" "}
+          {extra.length ? "Multiple map dates" : data.dataDate.slice(0, 10)}.
           Listings may be incomplete and do not confirm availability.
         </p>
       </dialog>

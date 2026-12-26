@@ -988,3 +988,29 @@ main .legend {
 .placeResults button:hover {
   background: #edf6fa;
 }
+.place > button {
+  gap: 5px;
+  font-size: 13px;
+}
+.place dialog {
+  font-weight: 400;
+  font-size: 14px;
+}
+.place .regionRow span {
+  background: #ddf5ed;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.regionRow {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.regionRow p {
+  margin: 6px 0;
+}
+.regionDialog input {
+  margin-top: 8px;
+}
+.regionDialog .actions {
+  flex-wrap: wrap;
+}

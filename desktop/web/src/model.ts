@@ -54,6 +54,8 @@ export type Entry = {
   note: string;
 };
 export type State = {
+  regions?: import("./Regions").Region[];
+  mapHome?: string;
   lifetimes?: Record<string, number>;
   limits?: [number, number];
   entries: Entry[];
