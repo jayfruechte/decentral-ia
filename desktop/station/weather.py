@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 
 from .protocol import ROOT
+from .weather_online import Online
 
 try:
     from zoneinfo import ZoneInfo
@@ -186,6 +187,7 @@ class Settings(BaseModel):
     events: list[str] = SENT_AT_FIRST
     listen: bool = False
     send: bool = False
+    online: bool = False
 
 
 class Weather:
@@ -195,6 +197,7 @@ class Weather:
         self.status, self.problem = "Off", ""
         self.audio = 0.0
         self.running = None
+        self.online = Online()
         self.copies = deque(maxlen=3)
         with self.lock, self.db:
             self.db.execute(
@@ -226,8 +229,8 @@ class Weather:
             )
             self.settings = new
         if restart:
-            self.stop()
-            self.start()
+            self._stop_listening()
+        self.start()
 
     def decoded(self, line, now=None):
         """One line from multimon-ng: a single copy, or an alert two copies agree on."""
@@ -329,7 +332,7 @@ class Weather:
             a = read_message(re.sub(r" \[D1:[0-9a-f]{32}\]$", "", body), created)
             if a and a.end > now and a.event not in TESTS:
                 found.setdefault(a.key, (a, "mesh", False, "| DRILL " in body))
-        return [
+        shown = [
             dict(
                 key=a.key,
                 event=a.event,
@@ -344,9 +347,12 @@ class Weather:
                 source=source,
                 sent=sent,
                 drill=drill,
+                areas=[],
+                unlisted=False,
             )
-            for a, source, sent, drill in sorted(found.values(), key=lambda f: f[0].end)
+            for a, source, sent, drill in found.values()
         ]
+        return sorted(self.online.add_to(shown, now), key=lambda a: a["until"])
 
     def info(self):
         now = time.time()
@@ -369,12 +375,18 @@ class Weather:
                 and last
                 and now - last[1] > QUIET_DAYS * 86400
             ),
+            checked=self.online.checked or None,
+            onlineProblem=self.online.problem,
             alerts=self.active(now),
         )
 
     # The receiver
 
     def start(self):
+        if self.settings.online:
+            self.online.start()
+        else:
+            self.online.stop()
         if not self.settings.listen or self.running:
             self.status = self.status if self.settings.listen else "Off"
             return
@@ -388,6 +400,10 @@ class Weather:
         threading.Thread(target=self._listen, args=(stop,), daemon=True).start()
 
     def stop(self):
+        self.online.stop()
+        self._stop_listening()
+
+    def _stop_listening(self):
         if self.running:
             self.running.set()
         self.running, self.status = None, "Off"

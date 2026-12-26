@@ -295,3 +295,106 @@ def test_real_decoder(tmp_path, monkeypatch):
         assert "Tornado Warning" in queued(w)[0]
     finally:
         w.stop()
+
+
+SQUARE = [[-93.7, 41.5], [-93.5, 41.5], [-93.5, 41.7], [-93.7, 41.5]]
+
+
+def online(event="Tornado Warning", minutes=30, counties=("019153",), **changes):
+    ends = datetime.fromtimestamp(time.time() + minutes * 60, timezone.utc).isoformat()
+    p = dict(
+        id=f"urn:{event}",
+        status="Actual",
+        messageType="Alert",
+        event=event,
+        ends=ends,
+        geocode={"SAME": list(counties)},
+        parameters={"VTEC": ["/O.NEW.KDMX.TO.W.0007.260601T0015Z-260601T0100Z/"]},
+    )
+    shape = dict(type="Polygon", coordinates=[SQUARE])
+    return dict(properties={**p, **changes}, geometry=changes.pop("geometry", shape))
+
+
+def test_storm_outline_joins_the_radio_alert():
+    w = station()
+    w.heard(live())
+    w.online.get = lambda: dict(features=[online(), online("Flood Advisory")])
+    w.online.check()
+    storm, other = sorted(w.active(), key=lambda a: a["source"] != "receiver")
+    assert (storm["source"], storm["areas"]) == ("receiver", [SQUARE])
+    assert (other["source"], other["sent"]) == ("online", False)
+    assert len(queued(w)) == 1
+    # Cancelled early: still shown, with a note.
+    w.online.get = lambda: dict(features=[])
+    w.online.check()
+    assert [(a["title"], a["unlisted"]) for a in w.active()] == [
+        ("Tornado Warning", True)
+    ]
+
+
+def test_other_storms_are_not_mixed_up():
+    w = station()
+    w.heard(live())
+    far = online(counties=["019001"])
+    elsewhere = online(
+        id="urn:2", parameters={"VTEC": ["/O.NEW.KOAX.TO.W.0007.0-0/"]}
+    )
+    w.online.get = lambda: dict(features=[far, elsewhere])
+    w.online.check()
+    assert sorted(a["source"] for a in w.active()) == ["online", "online", "receiver"]
+    assert not next(a for a in w.active() if a["source"] == "receiver")["areas"]
+
+
+def test_no_internet_and_old_news():
+    w = station()
+    w.heard(live())
+    w.online.get = lambda: dict(features=[online()])
+    w.online.check()
+    w.online.get = lambda: 1 / 0
+    w.online.check()
+    assert "Can't reach" in w.info()["onlineProblem"]
+    assert w.active()[0]["areas"]
+    w.online.checked -= 600
+    assert not w.active()[0]["areas"] and not w.active()[0]["unlisted"]
+
+
+def test_strange_feeds():
+    from station.weather_online import read_feed
+
+    for bad in ([], {}, dict(features=3), None):
+        with pytest.raises(ValueError):
+            read_feed(bad)
+    odd = [
+        None,
+        dict(properties=None),
+        online(status="Test"),
+        online(messageType="Cancel"),
+        online(ends=None),
+        online(ends="soon"),
+        online(geocode=None),
+        online(event=7),
+    ]
+    assert read_feed(dict(features=odd)) == []
+    for shape in (
+        None,
+        dict(type="Point", coordinates=[1, 2]),
+        dict(type="Polygon", coordinates=[]),
+        dict(type="Polygon", coordinates=[[["a", 1]] * 4]),
+        dict(type="Polygon", coordinates=[[[1, 999]] * 4]),
+    ):
+        feature = {**online(), "geometry": shape}
+        assert read_feed(dict(features=[feature]))[0]["areas"] == []
+
+
+def test_online_only_when_asked():
+    w = Weather(Store(":memory:"))
+    asked = []
+    w.online.get = lambda: asked.append(1) or dict(features=[])
+    w.start()
+    time.sleep(0.05)
+    assert not asked
+    w.configure(Settings(online=True))
+    time.sleep(0.1)
+    assert asked
+    w.configure(Settings())
+    assert w.online.running is None and not w.info()["checked"]

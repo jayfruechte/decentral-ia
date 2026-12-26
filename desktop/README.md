@@ -183,7 +183,7 @@ The station checks that a transaction is complete, not whether its signatures ar
 ## Weather radio (experimental)
 A USB radio receiver on this computer can hear NOAA Weather Radio, decode its alerts, outline the counties on the map and pass the alerts to your mesh. It needs no internet. **It can miss alerts. Keep a real weather radio and your phone's emergency alerts on.**
 
-Open **Weather** above the map. Listening and sending are both off until you turn them on. You choose the counties and the kinds of alerts. Tests are never sent. An alert goes ahead of other waiting messages, is sent once, and is never sent after it ends. Outlines cover whole counties, not a storm's path. Plymouth County has no outline yet.
+Open **Weather** above the map. Listening and sending are both off until you turn them on. You choose the counties and the kinds of alerts. Tests are never sent. An alert goes ahead of other waiting messages, is sent once, and is never sent after it ends. Outlines cover whole counties, not a storm's path, unless you turn on **Get storm outlines from weather.gov**. That asks the National Weather Service about all of Iowa once a minute. Alerts found only online are shown and never sent. Plymouth County has no outline yet.
 
 It needs `rtl_fm` and `multimon-ng`, which are easy to install on a Raspberry Pi: see [the Raspberry Pi guide](../docs/raspberry-pi.md). The Windows app can't listen, but it shows alerts others pass along.
 
