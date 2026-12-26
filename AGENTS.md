@@ -26,10 +26,10 @@ Both apps receive and send reports and chat, sign reports (DIA1), exchange QR co
 
 | | iPhone | Desktop |
 |---|---|---|
-| Reports handed over as a file | Yes | Not started |
+| Reports handed over as a file | Yes | In progress |
 | Signed Bitcoin transactions passed along | Yes | Not started |
-| Maps of other counties | Yes | In progress |
-| Radio coverage | Yes | In progress |
+| Maps of other counties | Yes | Yes |
+| Radio coverage | Yes | Yes |
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
