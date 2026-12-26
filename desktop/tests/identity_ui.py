@@ -1,4 +1,4 @@
-"""Round-trip a disposable identity through the actual browser file controls."""
+"""Round-trip a disposable identity and check workspace isolation after restart."""
 
 import os
 import secrets
@@ -39,6 +39,49 @@ def workspace(command, browser, home, name):
         proc.wait(timeout=15)
 
 
+def private_items(page):
+    # Only inspect the disposable station the drill just started.
+    assert page.request.get(page.url + "api/state").json()["entries"] == []
+    response = page.request.get(page.url + "api/sketches")
+    assert response.ok
+    return response.json()
+
+
+def draw_private_items(page):
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+
+    def save(kind, title):
+        click("Save " + kind)
+        page.locator(".savedItem").filter(has_text=title).wait_for()
+
+    click("Close contacts")
+    page.locator('canvas[data-ready="true"]').wait_for()
+    click("Private map")
+    click("Add note")
+    page.mouse.click(750, 425)
+    page.get_by_label("Private note text").fill("Café drill")
+    save("note", "Café drill")
+    for kind in ("line", "area"):
+        click("Draw line")
+        page.mouse.click(720, 340)
+        page.mouse.click(970, 350)
+        if kind == "area":
+            page.mouse.click(910, 490)
+            click("Close shape")
+        click("Save " + kind)
+        title = "Private " + kind
+        page.get_by_label(kind.capitalize() + " name").fill(title)
+        save(kind, title)
+    items = private_items(page)
+    assert len(items) == 3
+    area, line, note = items
+    assert area["points"][0] == area["points"][-1] and len(area["points"]) == 4
+    assert len(line["points"]) == 2 and len(note["points"]) == 1
+    click("Contacts · On")
+    return items
+
+
 def check(command, browser, home):
     path = home / "drill.diakey"
     original, secret, replacement = (secrets.token_hex(18) for _ in range(3))
@@ -59,6 +102,7 @@ def check(command, browser, home):
         button("Create identity")
         fingerprint = key()
         assert len(fingerprint) == 64
+        originals = draw_private_items(page)
         button("Back up identity")
         fill("Current station passphrase", original)
         fill("New backup passphrase · 12+ characters", secret)
@@ -75,6 +119,7 @@ def check(command, browser, home):
         assert path.read_bytes().startswith(b"DIABACK1")
 
     with workspace(command, browser, home, destination) as page:
+        assert private_items(page) == []
         button("Restore from file")
         page.get_by_label("Identity file").set_input_files(path)
         fill("Backup passphrase", original)
@@ -97,7 +142,20 @@ def check(command, browser, home):
         button("Unlock signing")
         page.get_by_role("button", name="Lock signing").wait_for()
         assert key() == fingerprint
+        assert private_items(page) == []
     print("Identity backup, restore and restart passed")
+
+    with workspace(command, browser, home, source) as page:
+        assert key() == fingerprint
+        button("Close contacts")
+        assert private_items(page) == originals
+        page.get_by_label("Open note Café drill").wait_for()
+        button("Private map")
+        for item in originals:
+            page.locator(".savedItem").filter(has_text=item["title"]).wait_for()
+        page.locator(".savedItem").filter(has_text="Private area").click()
+        page.locator(".privatePanel").get_by_text("inside").wait_for()
+    print("Workspace isolation and private geometry after restart passed")
 
 
 if __name__ == "__main__":
