@@ -20,12 +20,17 @@ Two apps share this repository. Each is its own workstream:
 - Work on a branch and open a pull request. This repository is public: no keys, personal details, real locations of people, or radio logs.
 - Neither app may imply it can summon help, or show a report as verified unless that map's owner verified it.
 
-## Where things stand (2026-12-24)
+## Where things stand (2026-12-25)
 
-Both apps are on `main`. They receive and send reports and chat, sign reports (DIA1), exchange QR contacts, filter what's on the map (age, category, signer, distance), list reports stacked on one spot, and measure distances. The iPhone also has search, private map notes and saved lines, and adjustable limits for a sender's `HERE`, reports that expire, an "Accepted · Unverified" state, and suggested grouping. Both have encrypted identity backups, private areas, source counts and Look back. They exchange signed reports over the test mesh. TestFlight has iPhone build 0.1.0 (7).
+Both apps receive and send reports and chat, sign reports (DIA1), exchange QR contacts, search and filter, keep private notes, lines and areas, look back, group and expire reports, add follow-ups, and list useful places offline. They exchange signed reports over the test mesh.
+
+| | iPhone | Desktop |
+|---|---|---|
+| Reports handed over as a file | Yes | Not started |
+| Signed Bitcoin transactions passed along | Yes | Not started |
+| Maps of other counties | Yes | In progress |
+| Radio coverage | Yes | In progress |
 
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
-Known gaps against the specification: the desktop ignores the radio's queue status, can't replace a lost identity key, and has fixed `HERE` limits. Linked follow-up reports are in neither app.
-
-Not started: custom categories (changes the shared format), sync, relays and sending SOS. Ask the owner before starting sync, relays or SOS.
+Ask the owner before starting custom categories (they change the shared format), sync, internet relays or sending SOS.
