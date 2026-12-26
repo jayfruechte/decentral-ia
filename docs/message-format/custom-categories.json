@@ -1,0 +1,384 @@
+{
+ "icons": [
+  "pin",
+  "food",
+  "garden",
+  "tree",
+  "pet",
+  "tool",
+  "people",
+  "building",
+  "school",
+  "book",
+  "heart",
+  "star",
+  "flag",
+  "eye",
+  "phone",
+  "bike",
+  "bus",
+  "trash",
+  "snow"
+ ],
+ "colors": {
+  "gray": "#545C66",
+  "green": "#2E7345",
+  "teal": "#15707A",
+  "blue": "#1C6B9E",
+  "purple": "#6B529E",
+  "pink": "#B32B5C",
+  "brown": "#7A4E2D",
+  "orange": "#A85400"
+ },
+ "reserved": [
+  "FIRE",
+  "ROAD",
+  "POWER",
+  "FLOOD",
+  "WEATHER",
+  "MEDICAL",
+  "HAZARD",
+  "WATER",
+  "SHELTER",
+  "SUPPLIES",
+  "COMMS",
+  "INFO",
+  "SOS",
+  "ROADS",
+  "ROADBLOCK",
+  "OUTAGE",
+  "FLOODING",
+  "WX",
+  "MED",
+  "SUPPLY",
+  "CHAT",
+  "ALL",
+  "OTHER",
+  "HERE",
+  "NOLOC"
+ ],
+ "codes": [
+  {
+   "about": "One category",
+   "code": "DIC1:GARDEN|garden|green|Community garden",
+   "categories": [
+    {
+     "tag": "GARDEN",
+     "icon": "garden",
+     "color": "green",
+     "name": "Community garden"
+    }
+   ]
+  },
+  {
+   "about": "Two, in order",
+   "code": "DIC1:POTLUCK|food|orange|Potluck;GARDEN|garden|green|Community garden",
+   "categories": [
+    {
+     "tag": "POTLUCK",
+     "icon": "food",
+     "color": "orange",
+     "name": "Potluck"
+    },
+    {
+     "tag": "GARDEN",
+     "icon": "garden",
+     "color": "green",
+     "name": "Community garden"
+    }
+   ]
+  },
+  {
+   "about": "Lowercase tag is stored in capitals",
+   "code": "DIC1:garden|garden|green|Community garden",
+   "categories": [
+    {
+     "tag": "GARDEN",
+     "icon": "garden",
+     "color": "green",
+     "name": "Community garden"
+    }
+   ]
+  },
+  {
+   "about": "Space around the code",
+   "code": "  DIC1:GARDEN|garden|green|Community garden\n",
+   "categories": [
+    {
+     "tag": "GARDEN",
+     "icon": "garden",
+     "color": "green",
+     "name": "Community garden"
+    }
+   ]
+  },
+  {
+   "about": "Unknown icon becomes pin",
+   "code": "DIC1:GARDEN|rocket|green|Community garden",
+   "categories": [
+    {
+     "tag": "GARDEN",
+     "icon": "pin",
+     "color": "green",
+     "name": "Community garden"
+    }
+   ]
+  },
+  {
+   "about": "Unknown color becomes gray",
+   "code": "DIC1:GARDEN|garden|mauve|Community garden",
+   "categories": [
+    {
+     "tag": "GARDEN",
+     "icon": "garden",
+     "color": "gray",
+     "name": "Community garden"
+    }
+   ]
+  },
+  {
+   "about": "Accents and an emoji",
+   "code": "DIC1:CAFE|food|brown|Caf\u00e9 \u2615",
+   "categories": [
+    {
+     "tag": "CAFE",
+     "icon": "food",
+     "color": "brown",
+     "name": "Caf\u00e9 \u2615"
+    }
+   ]
+  },
+  {
+   "about": "Digits after the first letter",
+   "code": "DIC1:K9|pet|brown|Lost pet",
+   "categories": [
+    {
+     "tag": "K9",
+     "icon": "pet",
+     "color": "brown",
+     "name": "Lost pet"
+    }
+   ]
+  },
+  {
+   "about": "Longest tag and name",
+   "code": "DIC1:ABCDEFGHIJKL|pin|gray|nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+   "categories": [
+    {
+     "tag": "ABCDEFGHIJKL",
+     "icon": "pin",
+     "color": "gray",
+     "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+    }
+   ]
+  },
+  {
+   "about": "Twelve",
+   "code": "DIC1:TAG0|pin|gray|Name 0;TAG1|pin|gray|Name 1;TAG2|pin|gray|Name 2;TAG3|pin|gray|Name 3;TAG4|pin|gray|Name 4;TAG5|pin|gray|Name 5;TAG6|pin|gray|Name 6;TAG7|pin|gray|Name 7;TAG8|pin|gray|Name 8;TAG9|pin|gray|Name 9;TAG10|pin|gray|Name 10;TAG11|pin|gray|Name 11",
+   "categories": [
+    {
+     "tag": "TAG0",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 0"
+    },
+    {
+     "tag": "TAG1",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 1"
+    },
+    {
+     "tag": "TAG2",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 2"
+    },
+    {
+     "tag": "TAG3",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 3"
+    },
+    {
+     "tag": "TAG4",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 4"
+    },
+    {
+     "tag": "TAG5",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 5"
+    },
+    {
+     "tag": "TAG6",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 6"
+    },
+    {
+     "tag": "TAG7",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 7"
+    },
+    {
+     "tag": "TAG8",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 8"
+    },
+    {
+     "tag": "TAG9",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 9"
+    },
+    {
+     "tag": "TAG10",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 10"
+    },
+    {
+     "tag": "TAG11",
+     "icon": "pin",
+     "color": "gray",
+     "name": "Name 11"
+    }
+   ]
+  },
+  {
+   "about": "Nothing after the prefix",
+   "code": "DIC1:",
+   "categories": null
+  },
+  {
+   "about": "Another kind of code",
+   "code": "DIA1:GARDEN|garden|green|Community garden",
+   "categories": null
+  },
+  {
+   "about": "Prefix in lowercase",
+   "code": "dic1:GARDEN|garden|green|Community garden",
+   "categories": null
+  },
+  {
+   "about": "Later version",
+   "code": "DIC2:GARDEN|garden|green|Community garden",
+   "categories": null
+  },
+  {
+   "about": "Built-in tag",
+   "code": "DIC1:FIRE|garden|green|Bonfire",
+   "categories": null
+  },
+  {
+   "about": "Other spelling of a built-in tag",
+   "code": "DIC1:wx|garden|green|Weather club",
+   "categories": null
+  },
+  {
+   "about": "Distress",
+   "code": "DIC1:SOS|heart|pink|Help",
+   "categories": null
+  },
+  {
+   "about": "Word with another meaning",
+   "code": "DIC1:HERE|pin|gray|Here",
+   "categories": null
+  },
+  {
+   "about": "One bad entry rejects the whole code",
+   "code": "DIC1:GARDEN|garden|green|Community garden;ROAD|pin|gray|Road",
+   "categories": null
+  },
+  {
+   "about": "Same tag twice",
+   "code": "DIC1:GARDEN|garden|green|One;garden|garden|green|Two",
+   "categories": null
+  },
+  {
+   "about": "One letter",
+   "code": "DIC1:G|garden|green|Garden",
+   "categories": null
+  },
+  {
+   "about": "Thirteen characters",
+   "code": "DIC1:ABCDEFGHIJKLM|pin|gray|Long",
+   "categories": null
+  },
+  {
+   "about": "Starts with a digit",
+   "code": "DIC1:4H|people|green|4-H",
+   "categories": null
+  },
+  {
+   "about": "Hyphen in the tag",
+   "code": "DIC1:LOST-PET|pet|brown|Lost pet",
+   "categories": null
+  },
+  {
+   "about": "Letter outside A to Z",
+   "code": "DIC1:CAF\u00c9|food|brown|Caf\u00e9",
+   "categories": null
+  },
+  {
+   "about": "No name",
+   "code": "DIC1:GARDEN|garden|green|",
+   "categories": null
+  },
+  {
+   "about": "Name is a space",
+   "code": "DIC1:GARDEN|garden|green| ",
+   "categories": null
+  },
+  {
+   "about": "Name ends with a space",
+   "code": "DIC1:GARDEN|garden|green|Garden ;POTLUCK|food|orange|Potluck",
+   "categories": null
+  },
+  {
+   "about": "Name over 40 bytes",
+   "code": "DIC1:GARDEN|garden|green|\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+   "categories": null
+  },
+  {
+   "about": "Line break in the name",
+   "code": "DIC1:GARDEN|garden|green|Community\ngarden",
+   "categories": null
+  },
+  {
+   "about": "Hidden direction mark in the name",
+   "code": "DIC1:GARDEN|garden|green|Garden\u202etset",
+   "categories": null
+  },
+  {
+   "about": "No-break space in the name",
+   "code": "DIC1:GARDEN|garden|green|Community\u00a0garden",
+   "categories": null
+  },
+  {
+   "about": "Bar in the name",
+   "code": "DIC1:GARDEN|garden|green|Garden|two",
+   "categories": null
+  },
+  {
+   "about": "Missing field",
+   "code": "DIC1:GARDEN|garden|Community garden",
+   "categories": null
+  },
+  {
+   "about": "Trailing semicolon",
+   "code": "DIC1:GARDEN|garden|green|Community garden;",
+   "categories": null
+  },
+  {
+   "about": "Thirteen categories",
+   "code": "DIC1:TAG0|pin|gray|Name 0;TAG1|pin|gray|Name 1;TAG2|pin|gray|Name 2;TAG3|pin|gray|Name 3;TAG4|pin|gray|Name 4;TAG5|pin|gray|Name 5;TAG6|pin|gray|Name 6;TAG7|pin|gray|Name 7;TAG8|pin|gray|Name 8;TAG9|pin|gray|Name 9;TAG10|pin|gray|Name 10;TAG11|pin|gray|Name 11;TAG12|pin|gray|Name 12",
+   "categories": null
+  }
+ ]
+}
