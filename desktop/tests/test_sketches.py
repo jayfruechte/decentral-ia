@@ -31,10 +31,11 @@ def test_local_only(tmp_path):
         assert line["points"] == [A, B]
         assert c.post(
             "/api/sketches/" + str(note["id"]),
-            json={"action": "rename", "title": "Edited"},
+            json={"action": "rename", "original": note["title"], "title": "Edited"},
         ).is_success
         assert c.post(
-            "/api/sketches/" + str(line["id"]), json={"action": "delete"}
+            "/api/sketches/" + str(line["id"]),
+            json={"action": "delete", "original": line["title"]},
         ).is_success
         assert c.get("/api/sketches").json() == [{**note, "title": "Edited"}]
     with client(path, demo=True) as c:
@@ -60,3 +61,37 @@ def test_reject_bad_geometry(kind, points):
             ).status_code
             == 422
         )
+
+
+@pytest.mark.parametrize(
+    "kind,points",
+    [("note", [A]), ("line", [A, B]), ("line", [A, B, [-93.62, 41.6], A])],
+)
+def test_stale_edits_never_replace_or_remove_newer_work(kind, points):
+    with client(":memory:") as c:
+        sid = c.post(
+            "/api/sketches", json=dict(kind=kind, title="Original", points=points)
+        ).json()
+        url = f"/api/sketches/{sid}"
+        assert c.post(
+            url, json=dict(action="rename", original="Original", title="First edit")
+        ).is_success
+        for action in ("rename", "delete"):
+            assert (
+                c.post(
+                    url,
+                    json=dict(action=action, original="Original", title="Second edit"),
+                ).status_code
+                == 409
+            )
+            assert c.post(url, json=dict(action=action)).status_code == 422
+        (saved,) = c.get("/api/sketches").json()
+        assert saved["title"] == "First edit" and saved["points"] == points
+        assert c.post(url, json=dict(action="delete", original="First edit")).is_success
+        assert (
+            c.post(
+                url, json=dict(action="rename", original="First edit", title="Lost")
+            ).status_code
+            == 404
+        )
+        assert not c.get("/api/state").json()["entries"]

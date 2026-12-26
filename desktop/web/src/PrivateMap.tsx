@@ -16,12 +16,13 @@ import {
   EyeOff,
   Trash2,
 } from "lucide-react";
-import { api } from "./model";
+import { api, ApiError } from "./model";
 import { milesBetween } from "./filters";
 
 export type Point = [number, number];
 export type Sketch = {
   id?: number;
+  original?: string;
   kind: "note" | "line";
   points: Point[];
   title: string;
@@ -105,6 +106,7 @@ export function PrivateMap({
     [panel, show] = useState(false),
     [visible, see] = useState(true),
     [error, warn] = useState(""),
+    [conflict, setConflict] = useState(false),
     [busy, wait] = useState(false),
     [query, search] = useState("");
   const refresh = async () => set(await api("sketches"));
@@ -115,7 +117,8 @@ export function PrivateMap({
     warn("");
     show(true);
     add(false);
-    edit(s);
+    setConflict(false);
+    edit({ ...s, original: s.title });
     // Keep the selection in the visible map above or beside the editor.
     const { clientWidth, clientHeight } = map.getContainer();
     const padding =
@@ -190,18 +193,25 @@ export function PrivateMap({
       map.off("idle", draw);
     };
   }, [items, map, visible]);
-  async function commit(remove = false) {
+  async function commit(remove = false, copy = false) {
     if (!draft || busy) return;
     if (remove && !confirm("Delete this item from your local map?")) return;
     wait(true);
     warn("");
     try {
-      if (draft.id)
+      if (draft.id && !copy)
         await api("sketches/" + draft.id, {
           action: remove ? "delete" : "rename",
+          original: draft.original,
           title: draft.title,
         });
-      else await api("sketches", draft);
+      else
+        await api("sketches", {
+          kind: draft.kind,
+          title: draft.title,
+          points: draft.points,
+        });
+      setConflict(false);
       edit();
       if (!draft.id && draft.kind === "line") finish();
       see(true);
@@ -209,7 +219,18 @@ export function PrivateMap({
       search("");
       await refresh();
     } catch (e) {
-      warn(String(e));
+      if (
+        draft.id &&
+        !copy &&
+        e instanceof ApiError &&
+        [404, 409].includes(e.status)
+      ) {
+        setConflict(true);
+        warn(
+          e.message +
+            " Your draft is still here. Save a separate copy or close to discard your changes.",
+        );
+      } else warn(String(e));
     } finally {
       wait(false);
     }
@@ -284,13 +305,16 @@ export function PrivateMap({
               disabled={busy}
               aria-label="Close private map"
               onClick={() => {
-                const saved = items.find((i) => i.id === draft?.id);
                 if (
                   draft &&
-                  draft.title !== (saved?.title ?? "") &&
+                  draft.title !== (draft.original ?? "") &&
                   !confirm("Discard unsaved private edits?")
                 )
                   return;
+                if (conflict) {
+                  setConflict(false);
+                  void refresh().catch((e) => warn(String(e)));
+                }
                 show(false);
                 edit();
                 warn("");
@@ -310,7 +334,7 @@ export function PrivateMap({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void commit();
+                void commit(false, conflict);
               }}
             >
               <p>
@@ -352,7 +376,7 @@ export function PrivateMap({
                 onChange={(e) => edit({ ...draft, title: e.target.value })}
               />
               <div className="row">
-                {draft.id && (
+                {draft.id && !conflict && (
                   <button
                     type="button"
                     disabled={busy}
@@ -367,7 +391,9 @@ export function PrivateMap({
                   className="primary"
                   disabled={!draft.title.trim() || busy}
                 >
-                  Save {closed(draft.points) ? "area" : draft.kind}
+                  {conflict
+                    ? "Save as copy"
+                    : "Save " + (closed(draft.points) ? "area" : draft.kind)}
                 </button>
               </div>
             </form>
