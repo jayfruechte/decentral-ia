@@ -17,17 +17,15 @@ class Sketch(BaseModel):
 
 def register(app, store):
     db = store.db
-    with store.lock, db:
-        db.execute("""create table if not exists private_map (
-            id integer primary key autoincrement, kind text not null,
-            title text not null, points text not null)""")
 
     @app.get("/api/sketches")
     def list_sketches():
         with store.lock:
             return [
                 {**dict(r), "points": json.loads(r["points"])}
-                for r in db.execute("select * from private_map order by id desc")
+                for r in db.execute(
+                    "select id,kind,title,points from private_map order by id desc"
+                )
             ]
 
     @app.post("/api/sketches")

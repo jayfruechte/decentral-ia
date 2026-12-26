@@ -439,6 +439,13 @@ with sync_playwright() as p:
     mine.get_by_role("button", name="Edit Community garden").click()
     mine.get_by_role("button", name="Delete").click()
     places.get_by_role("button", name="#GARDEN marker").wait_for()
+    # The demo explains sync but can't turn it on.
+    places.keyboard.press("Escape")
+    places.get_by_role("button", name="Station details").click()
+    places.get_by_role("button", name="Sync with your iPhone").click()
+    syncing = places.get_by_role("dialog", name="Sync with your iPhone")
+    assert syncing.get_by_role("button", name="Not available").is_disabled()
+    assert syncing.evaluate("el => el.scrollWidth <= el.clientWidth")
     places.close()
     print("UI drill passed")
     browser.close()

@@ -7,11 +7,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import sketches, maps, coverage, reports_file, bitcoin, categories, weather
+from . import sketches, maps, coverage, reports_file, bitcoin, categories, sync, weather
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
 from . import backup
+from .drill import own_address
 
 # Windows may register JavaScript as text/plain, breaking module loading.
 for suffix in (".js", ".mjs"):
@@ -127,6 +128,7 @@ def make_app(
         finally:
             radio.stop.set()
             listener.stop()
+            store.sync.stop()
             if drill is not None:
                 drill.close()
 
@@ -157,6 +159,7 @@ def make_app(
     maps.register(app, store)
     coverage.register(app, radio, demo)
     weather.register(app, listener)
+    sync.register(app, store.sync, demo, own_address)
 
     @app.get("/api/map")
     def basemap():

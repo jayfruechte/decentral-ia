@@ -30,4 +30,6 @@ Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWA
 
 Both apps let people name their own categories. They follow [docs/message-format/custom-categories.md](docs/message-format/custom-categories.md) and change nothing sent by radio.
 
-Ask the owner before starting sync, internet relays or sending SOS.
+The owner asked for sync on 2026-12-25. It follows [docs/message-format/sync.md](docs/message-format/sync.md): one owner's own iPhone and desktop, over their own Wi-Fi, started by hand. The desktop's sync port is separate from the dashboard, which stays on loopback.
+
+Ask the owner before starting internet relays or sending SOS.

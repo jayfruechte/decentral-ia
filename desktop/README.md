@@ -170,6 +170,17 @@ Choose **Your categories** in a new report or in Station details to name what ma
 
 See the [shared format](../docs/message-format/custom-categories.md).
 
+## Sync with your iPhone
+
+Station details, **Sync with your iPhone**, copies your reviews, moved pins, time on the map, private notes, lines and areas between this computer and your own iPhone. The iPhone starts each sync and asks you about any review you changed differently on both.
+
+1. Put both on the same Wi-Fi. Choose **Turn on sync**, then **Show a code for your iPhone**. macOS or Windows may ask whether to allow incoming connections.
+2. On the iPhone, open the Radio tab, **Sync with your desktop**, and scan the code. It works once, for 5 minutes.
+
+Later syncs need only sync turned on here. If the computer's Wi-Fi address changes, show a new code. Nothing is lost by pairing again.
+
+The connection is encrypted and separate from the dashboard, which stays on this computer. It's off until you turn it on, and again after you close the app. Keys, contacts, chat, groups, filters and Bitcoin transactions are never copied. A station started with another radio, channel or workspace has its own notes, and sync combines them instead of deleting anything. See the [shared format](../docs/message-format/sync.md).
+
 ## Bitcoin transactions
 
 Choose the **₿** button to pass along a transaction someone's wallet has **already signed**, from a person without internet to one who has it. The station never asks for, makes or holds a key, never signs or changes a transaction, and never submits one. Nothing is paid until a person submits it.
