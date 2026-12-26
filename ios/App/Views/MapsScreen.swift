@@ -21,7 +21,10 @@ struct MapsScreen: View {
                     VStack(alignment: .leading, spacing: 6) {
                         row(map.name, detail: [map.day, ByteCountFormatter.string(fromByteCount: Int64(map.bytes), countStyle: .file)]
                             .compactMap { $0 }.joined(separator: " · "), center: map.middle)
-                        Button("Delete", role: .destructive) { deleting = map }.buttonStyle(.borderless).font(.subheadline)
+                        Button(role: .destructive) { deleting = map } label: {
+                            Text("Delete").frame(minWidth: 60, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless).font(.subheadline)
                             .accessibilityLabel("Delete \(map.name)")
                     }
                 }
