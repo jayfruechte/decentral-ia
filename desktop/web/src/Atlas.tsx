@@ -580,8 +580,8 @@ export function Atlas({
       )}
       {legend && (
         <div className="legend">
-          {Object.values(types).map(({ icon: I, color, label }) => (
-            <div key={label}>
+          {Object.entries(types).map(([k, { icon: I, color, label }]) => (
+            <div key={k}>
               <I size={16} color={color} />
               {label}
             </div>

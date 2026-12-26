@@ -9,6 +9,7 @@ from . import signing as sig
 from .contacts import Contacts
 from .maps import Maps
 from .bitcoin import Relay
+from .categories import Categories
 
 
 class Store:
@@ -31,6 +32,7 @@ class Store:
             self.maps = Maps(self.db)
             self.contacts = Contacts(self.db)
             self.relay = Relay(self.db, self.lock)
+            self.categories = Categories(self.db, self.lock)
             self.db.execute(
                 "create table if not exists here_limits (id integer primary key check(id=1), seconds integer, meters integer)"
             )
@@ -274,7 +276,9 @@ class Store:
 
     def expiry(self, hours, category=None, rid=None):
         with self.lock, self.db:
-            incidents.set_expiry(self.db, hours, category, rid)
+            incidents.set_expiry(
+                self.db, hours, category, rid, self.categories.tags()
+            )
 
     def group(self, rid, action, other=None):
         with self.lock, self.db:
@@ -304,7 +308,9 @@ class Store:
             )
             for r in rows:
                 del r["damaged"]
-            incidents.annotate(rows, self.lifetimes(), time.time(), own)
+            incidents.annotate(
+                rows, self.lifetimes(), time.time(), own, self.categories.tags()
+            )
             if selected is not None:
                 for row in rows:
                     if row["id"] == selected:

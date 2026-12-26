@@ -29,7 +29,16 @@ import {
   RadioTower,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
-import { api, category, clock, types, type Entry, type State } from "./model";
+import {
+  api,
+  category,
+  clock,
+  nameCategories,
+  types,
+  type Entry,
+  type State,
+} from "./model";
+import { Categories } from "./Categories";
 import { Contacts, displayKey } from "./Contacts";
 import { MapHistory } from "./MapHistory";
 import { reportSearch } from "./search";
@@ -68,7 +77,10 @@ function App() {
     const token = ++sequence.current;
     const target = selectedId.current;
     const result = await api(target ? "state?selected=" + target : "state");
-    if (token === sequence.current) set(result);
+    if (token === sequence.current) {
+      nameCategories(result.categories ?? []);
+      set(result);
+    }
   };
   useEffect(() => {
     const poll = () => refresh().catch(() => warn("Station disconnected."));
@@ -81,6 +93,14 @@ function App() {
   const reviewNote = useRef<HTMLInputElement>(null);
   const [filters, filterBy] = useFilters();
   const middle = useRef<[number, number]>([-93.626, 41.592]);
+  // A deleted category's settings go too, so adding it again can't quietly hide reports.
+  const known = data.categories && Object.keys(types).join();
+  useEffect(() => {
+    if (!known) return;
+    const hidden = filters.hidden.filter((k) => k in types);
+    if (hidden.length < filters.hidden.length) filterBy({ ...filters, hidden });
+    if (!(kind in types)) tag("FIRE");
+  }, [known]);
   const available = entries.filter(
     (e) => e.kind !== "CHAT" && e.status !== "Declined",
   );
@@ -378,6 +398,7 @@ function App() {
                     ))}
                 </select>
               </label>
+              <Categories list={data.categories ?? []} refresh={refresh} />
               <label>
                 Location
                 <input
@@ -815,6 +836,7 @@ function App() {
             policy={data.lifetimes ?? {}}
             save={(payload) => request("expiry", payload, () => {})}
           />
+          <Categories list={data.categories ?? []} refresh={refresh} />
           <strong>New HERE reports</strong>
           {[
             [30, 60, 120, 300],

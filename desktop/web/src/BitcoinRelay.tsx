@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bitcoin, X } from "lucide-react";
-import { api } from "./model";
+import { api, copyText } from "./model";
 
 type Facts = {
   txid: string;
@@ -59,7 +59,10 @@ export function BitcoinRelay({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, show] = useState(false);
-  const [list, setList] = useState<{ relays: Relayed[]; arriving: Arriving[] }>();
+  const [list, setList] = useState<{
+    relays: Relayed[];
+    arriving: Arriving[];
+  }>();
   const [hex, type] = useState("");
   const [network, choose] = useState(0);
   const [facts, setFacts] = useState<Facts>();
@@ -97,19 +100,7 @@ export function BitcoinRelay({
   const act = (r: Relayed, action: string, parts?: number[]) =>
     run(() => api("bitcoin/" + r.id, { action, parts }));
   async function copy(r: Relayed) {
-    // Native windows may not offer the clipboard to a page, so fall back to copying the box.
-    let done = false;
-    try {
-      await navigator.clipboard.writeText(r.hex);
-      done = true;
-    } catch {
-      const box = document.getElementById(
-        "raw" + r.id,
-      ) as HTMLTextAreaElement | null;
-      box?.select();
-      done = !!box && document.execCommand("copy");
-    }
-    if (done) setCopied(r.id);
+    if (await copyText(r.hex, "raw" + r.id)) setCopied(r.id);
     else warn("Copying was blocked. Select the raw transaction and copy it.");
   }
   const title = (r: Relayed) =>
@@ -215,7 +206,11 @@ export function BitcoinRelay({
           <details key={r.id}>
             <summary>
               {title(r)} ·{" "}
-              {r.states.filter((s) => s === "Handed to radio" || s === "Simulated").length}{" "}
+              {
+                r.states.filter(
+                  (s) => s === "Handed to radio" || s === "Simulated",
+                ).length
+              }{" "}
               of {r.parts} parts sent
             </summary>
             <p>
@@ -226,7 +221,8 @@ export function BitcoinRelay({
             {r.states.map((s, i) => (
               <div className="row" key={i}>
                 <span>
-                  Part {i + 1}: {s === "Stale" ? "Waited too long, not sent" : s}
+                  Part {i + 1}:{" "}
+                  {s === "Stale" ? "Waited too long, not sent" : s}
                 </span>
                 <button
                   className="outline"

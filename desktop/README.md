@@ -160,6 +160,16 @@ By default saving is local. Check **Queue for radio** explicitly to allow transm
 
 Hardware acceptance remains open. With firmware 2.7.26 test each transport, lost connection and reconnection, disabled channel, inbound and outbound Unicode, duplicates and wrong-channel isolation on separate radios. Do not treat node numbers as identities.
 
+## Your categories
+
+Choose **Your categories** in a new report or in Station details to name what matters to your group, such as a community garden. Each one has a name, a tag, an icon and a color, and you can have up to 12.
+
+- The tag is what goes over the radio: `#GARDEN 41.60000,-93.62500 | hose is broken`. Anyone without your category still gets the report, shown as `#GARDEN`.
+- **Show the code** gives a QR code and text for your group. It's never sent by radio and holds nothing about you. Reading a code shows what's in it first, and keeps your version of a tag unless you choose to replace it.
+- Filters and report expiry work for each one. Deleting a category keeps its reports.
+
+See the [shared format](../docs/message-format/custom-categories.md).
+
 ## Bitcoin transactions
 
 Choose the **₿** button to pass along a transaction someone's wallet has **already signed**, from a person without internet to one who has it. The station never asks for, makes or holds a key, never signs or changes a transaction, and never submits one. Nothing is paid until a person submits it.
