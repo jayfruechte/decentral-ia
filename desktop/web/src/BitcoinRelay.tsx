@@ -97,12 +97,20 @@ export function BitcoinRelay({
   const act = (r: Relayed, action: string, parts?: number[]) =>
     run(() => api("bitcoin/" + r.id, { action, parts }));
   async function copy(r: Relayed) {
+    // Native windows may not offer the clipboard to a page, so fall back to copying the box.
+    let done = false;
     try {
       await navigator.clipboard.writeText(r.hex);
-      setCopied(r.id);
+      done = true;
     } catch {
-      warn("Copying was blocked. Select the text below and copy it yourself.");
+      const box = document.getElementById(
+        "raw" + r.id,
+      ) as HTMLTextAreaElement | null;
+      box?.select();
+      done = !!box && document.execCommand("copy");
     }
+    if (done) setCopied(r.id);
+    else warn("Copying was blocked. Select the raw transaction and copy it.");
   }
   const title = (r: Relayed) =>
     [
@@ -178,6 +186,7 @@ export function BitcoinRelay({
             </p>
             <textarea
               readOnly
+              id={"raw" + r.id}
               rows={4}
               aria-label={"Raw transaction " + r.txid}
               value={r.hex}
