@@ -92,6 +92,10 @@ targets:
     platform: iOS
     sources:
       - path: Tests
+      - path: ../tools/map/story-county.diamap
+        buildPhase: resources
+      - path: ../tools/map/cases.json
+        buildPhase: resources
       - path: ../docs/message-format/examples.json
         buildPhase: resources
       - path: ../docs/message-format/dia1-vectors.json

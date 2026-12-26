@@ -1,0 +1,152 @@
+{
+ "license": "Apache-2.0",
+ "base": "story-county.diamap",
+ "about": "Copy base, run sql on the copy, then try to add it. accept says whether an app should add it.",
+ "cases": [
+  {
+   "name": "id that escapes the folder",
+   "sql": "UPDATE metadata SET value = '../../x' WHERE name = 'dia_id'",
+   "accept": false
+  },
+  {
+   "name": "id of the built-in map",
+   "sql": "UPDATE metadata SET value = 'desmoines' WHERE name = 'dia_id'",
+   "accept": false
+  },
+  {
+   "name": "newer version",
+   "sql": "UPDATE metadata SET value = '2' WHERE name = 'dia_version'",
+   "accept": false
+  },
+  {
+   "name": "no version",
+   "sql": "DELETE FROM metadata WHERE name = 'dia_version'",
+   "accept": false
+  },
+  {
+   "name": "bounds that aren't numbers",
+   "sql": "UPDATE metadata SET value = 'nan,1,2,3' WHERE name = 'bounds'",
+   "accept": false
+  },
+  {
+   "name": "bounds far bigger than a county",
+   "sql": "UPDATE metadata SET value = '-120,20,-60,60' WHERE name = 'bounds'",
+   "accept": false
+  },
+  {
+   "name": "center with one number",
+   "sql": "UPDATE metadata SET value = '10,10,12' WHERE name = 'center'",
+   "accept": false
+  },
+  {
+   "name": "bounds the wrong way round",
+   "sql": "UPDATE metadata SET value = '-93,42,-93.5,41' WHERE name = 'bounds'",
+   "accept": false
+  },
+  {
+   "name": "center outside the bounds",
+   "sql": "UPDATE metadata SET value = '-91.8,41.8,-91.3,42.3' WHERE name = 'bounds'",
+   "accept": false
+  },
+  {
+   "name": "no files table",
+   "sql": "DROP TABLE files",
+   "accept": false
+  },
+  {
+   "name": "no places",
+   "sql": "DELETE FROM files WHERE name = 'useful.json'",
+   "accept": false
+  },
+  {
+   "name": "streets that don't decompress",
+   "sql": "UPDATE files SET data = x'789c00' WHERE name = 'streets.json'",
+   "accept": false
+  },
+  {
+   "name": "no tiles",
+   "sql": "DELETE FROM tiles",
+   "accept": false
+  },
+  {
+   "name": "tile at zoom 40",
+   "sql": "UPDATE tiles SET zoom_level = 40 WHERE rowid = 5",
+   "accept": false
+  },
+  {
+   "name": "tile with a negative column",
+   "sql": "DROP INDEX tile_index; UPDATE tiles SET tile_column = -1 WHERE rowid = 5",
+   "accept": false
+  },
+  {
+   "name": "tile that's text",
+   "sql": "UPDATE tiles SET tile_data = 'text' WHERE rowid = 5",
+   "accept": false
+  },
+  {
+   "name": "tile over 1 MB",
+   "sql": "UPDATE tiles SET tile_data = zeroblob(2000000) WHERE rowid = 5",
+   "accept": false
+  },
+  {
+   "name": "tile that isn't valid gzip",
+   "sql": "UPDATE tiles SET tile_data = x'1f8b0800000000000000ffffffffffffffffffffffff' WHERE rowid = 5",
+   "accept": false
+  },
+  {
+   "name": "tiles is a view",
+   "sql": "ALTER TABLE tiles RENAME TO t; CREATE VIEW tiles AS SELECT * FROM t",
+   "accept": false
+  },
+  {
+   "name": "no name",
+   "sql": "DELETE FROM metadata WHERE name = 'name'",
+   "accept": false
+  },
+  {
+   "name": "name over 60 letters",
+   "sql": "UPDATE metadata SET value = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' WHERE name = 'name'",
+   "accept": false
+  },
+  {
+   "name": "name on two lines",
+   "sql": "UPDATE metadata SET value = 'Ames' || char(10) || 'Iowa' WHERE name = 'name'",
+   "accept": false
+  },
+  {
+   "name": "picture tiles",
+   "sql": "UPDATE metadata SET value = 'png' WHERE name = 'format'",
+   "accept": false
+  },
+  {
+   "name": "files is a view",
+   "sql": "ALTER TABLE files RENAME TO f; CREATE VIEW files AS SELECT * FROM f",
+   "accept": false
+  },
+  {
+   "name": "tile at zoom 15",
+   "sql": "UPDATE tiles SET zoom_level = 15 WHERE rowid = 5",
+   "accept": false
+  },
+  {
+   "name": "nothing changed",
+   "sql": "",
+   "accept": true
+  },
+  {
+   "name": "extra metadata is ignored",
+   "sql": "INSERT INTO metadata(name, value) VALUES('made_by', 'someone')",
+   "accept": true
+  },
+  {
+   "name": "extra table is ignored",
+   "sql": "CREATE TABLE notes(body TEXT); INSERT INTO notes VALUES('hello')",
+   "accept": true
+  },
+  {
+   "name": "a trigger never runs or gets copied",
+   "sql": "CREATE TRIGGER t AFTER INSERT ON tiles BEGIN DELETE FROM tiles; END",
+   "accept": true
+  }
+ ]
+}
