@@ -24,6 +24,8 @@ Two apps share this repository. Each is its own workstream:
 
 Both apps receive and send reports and chat, sign reports (DIA1), exchange QR contacts, search and filter, keep private notes, lines and areas, look back, group and expire reports, add follow-ups, list useful places offline, add maps of other counties, map radio coverage, hand reports over as a file, pass along signed Bitcoin transactions, and add custom categories. They exchange signed reports over the test mesh.
 
+**One desktop app on the owner's Mac:** `/Applications/Decentral IA.app`. Build it from `main` with `desktop/scripts/package.py` and replace that copy only when the owner asks. Test builds stay out of Applications and get deleted when the test is over. Station details shows the version, build time and commit.
+
 Nothing has been tried with a real radio: see [ios/HARDWARE-TESTS.md](ios/HARDWARE-TESTS.md).
 
 Both apps let people name their own categories. They follow [docs/message-format/custom-categories.md](docs/message-format/custom-categories.md) and change nothing sent by radio.

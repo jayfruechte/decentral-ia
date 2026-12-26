@@ -869,6 +869,7 @@ function App() {
           <p>
             {data.status} · {reports.length} active reports
           </p>
+          <p>Version {data.version}</p>
           <p>
             Offline street map · Des Moines metro
             <br />
