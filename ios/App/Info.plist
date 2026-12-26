@@ -58,9 +58,9 @@
 		<string>_meshtastic._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Decentral IA uses the camera only to scan a contact's code or a wallet's signed transaction.</string>
+	<string>Decentral IA uses the camera only to scan a code, such as a contact's, your desktop's or a wallet's signed transaction.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Decentral IA looks for a radio, or a test mesh on your computer, on your own Wi-Fi network.</string>
+	<string>Decentral IA looks for a radio, or a test mesh on your computer, on your own Wi-Fi network. It also syncs with your own desktop station if you pair one.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Decentral IA uses your location while you write a report, to put it in the message your radio sends. It can also measure distances from you, and map where your radio hears others, if you turn those on.</string>
 	<key>UIBackgroundModes</key>

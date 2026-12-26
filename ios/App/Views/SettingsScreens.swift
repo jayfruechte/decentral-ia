@@ -121,7 +121,7 @@ struct NoteEditor: View {
                 Section {
                     TextField("Note", text: $note.text, axis: .vertical).lineLimit(2...6)
                 } footer: {
-                    Text(String(format: "%.5f, %.5f. Only on this phone: notes are never sent.", note.place.latitude, note.place.longitude))
+                    Text(String(format: "%.5f, %.5f. Private: never sent by radio. It only goes to your own desktop if you sync.", note.place.latitude, note.place.longitude))
                 }
                 if note.id != 0 {
                     Button("Delete note", role: .destructive) {
