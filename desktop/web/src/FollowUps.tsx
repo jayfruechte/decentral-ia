@@ -41,6 +41,7 @@ export function FollowUps({
             {new Date(e.created * 1000).toLocaleString()}
             <p>{f.details}</p>
             <small style={{ background: "transparent", padding: 0 }}>
+              {e.origin === "File" && "File · "}
               {e.signer ? author : e.source}
               {e.signer &&
                 report.signer &&

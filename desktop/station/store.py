@@ -12,6 +12,7 @@ from .maps import Maps
 
 class Store:
     def __init__(self, path):
+        self.channel_label = ""
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
@@ -74,6 +75,9 @@ class Store:
             self.db.execute(
                 "create table if not exists transmissions (rid integer, packet text, primary key(rid,packet))"
             )
+            self.db.execute(
+                "create index if not exists aliases_by_packet on transmissions(packet)"
+            )
             # Packet IDs correlate replies on this connection only.
             self.db.execute(
                 "create temp table awaiting (pid integer primary key, rid integer unique)"
@@ -88,7 +92,10 @@ class Store:
             current = self.db.execute("select digest from binding").fetchone()
             if not current:
                 self.db.execute("insert into binding values (?)", (digest,))
-            return not current or current[0] == digest
+            if current and current[0] != digest:
+                return False
+            self.channel_label = channel.settings.name
+            return True
 
     def add(
         self,
@@ -128,12 +135,40 @@ class Store:
             parsed = interpret(
                 text[: suffix.start()] if suffix else text, self.maps.areas()
             )
+            next_id = None
+            if packet and origin == "Mesh":
+                prior = self.db.execute(
+                    "select id,body from entries where packet=? and origin='File'",
+                    (packet,),
+                ).fetchone()
+                if prior:
+                    rid = prior["id"]
+                    if text == prior["body"] and damaged is None:
+                        self.db.execute(
+                            """update entries set origin='Mesh',created=?,
+                            source=case when signer is not null then source else ? end,
+                            note=case when moved=1 then note else ? end where id=?""",
+                            (
+                                now,
+                                "Radio-signed" if radio_signed else "Unsigned",
+                                parsed.note,
+                                rid,
+                            ),
+                        )
+                        return rid
+                    # A file may claim another transmission's ID. Never transfer a
+                    # local verdict or group to different text heard over radio.
+                    next_id = self.db.execute(
+                        "select max(id)+1 from entries"
+                    ).fetchone()[0]
+                    self.db.execute("delete from apart where a=? or b=?", (rid, rid))
+                    self.db.execute("delete from entries where id=?", (rid,))
             if (
                 packet
                 and suffix
                 and (
                     prior := self.db.execute(
-                        "select id from entries where body=? and packet like ? and damaged is ?",
+                        "select id from entries where origin!='File' and body=? and packet like ? and damaged is ?",
                         (text, packet.split("/")[0] + "/%", damaged),
                     ).fetchone()
                 )
@@ -152,9 +187,10 @@ class Store:
             ):
                 return
             rid = self.db.execute(
-                """insert into entries(created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,damaged)
-                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                """insert into entries(id,created,body,kind,location,detail,lon,lat,origin,status,packet,delivery,source,note,damaged)
+                values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
+                    next_id,
                     now,
                     text,
                     *parsed[:5],
@@ -387,7 +423,7 @@ class Store:
             with self.lock, self.db:
                 if packet_ref and not r["phase"] and state != "Refused":
                     packet = packet_ref()
-                    if packet and r["kind"] != "CHAT":
+                    if packet and (r["kind"] != "CHAT" or followups.parse(r["body"])):
                         self.db.execute(
                             "insert or ignore into transmissions values(?,?)",
                             (r["id"], packet),

@@ -364,6 +364,19 @@ with sync_playwright() as p:
     places.get_by_text("Show coverage · 0 squares").wait_for()
     places.locator(".mapKey").wait_for(state="detached")
     assert places.request.get(state_url).json()["entries"] == initial
+    places.keyboard.press("Escape")
+    places.get_by_role("button", name="Share reports").click()
+    places.get_by_text("Prepare file").click()
+    with places.expect_download() as download:
+        places.locator(".transfer .primary").click()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "test.diareports"
+        download.value.save_as(path)
+        places.get_by_label("Import .diareports").set_input_files(path)
+        places.get_by_text("0 new (0 signed)", exact=False).wait_for()
+        places.get_by_text("Import into ", exact=False).last.click()
+        places.get_by_text("Imported ·", exact=False).wait_for()
+    assert places.request.get(state_url).json()["entries"] == initial
     places.close()
     print("UI drill passed")
     browser.close()

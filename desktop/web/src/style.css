@@ -1067,3 +1067,36 @@ main:has(.privatePanel, .measure, .timeline, .legend) .mapKey {
   width: 100%;
   justify-content: start;
 }
+.transferButton {
+  color: #e0f3ee;
+  font-size: 13px;
+}
+.transfer {
+  color: var(--ink);
+  font-size: 14px;
+}
+.transfer .row {
+  justify-content: space-between;
+  gap: 8px;
+}
+.transfer hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 18px 0;
+}
+.transfer label {
+  display: block;
+  font-weight: 600;
+}
+.transfer label input {
+  margin-top: 8px;
+}
+.transfer .wide {
+  margin-block: 12px;
+}
+@media (max-width: 1050px) {
+  header {
+    gap: 9px;
+    padding-inline: 12px;
+  }
+}

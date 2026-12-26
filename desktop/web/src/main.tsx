@@ -1,3 +1,4 @@
+import { ReportFiles } from "./ReportFiles";
 import { metro } from "./Regions";
 import { FollowUps } from "./FollowUps";
 import {
@@ -295,6 +296,18 @@ function App() {
           <strong className="drill">TEST MESH · UNENCRYPTED</strong>
         )}
         {data.demo && <strong className="drill">DRILL · SIMULATED</strong>}
+        <ReportFiles
+          channel={
+            data.demo
+              ? "demo"
+              : data.testMesh
+                ? "Test Mesh"
+                : data.radio
+                  ? "channel " + data.channel
+                  : "local workspace"
+          }
+          refresh={refresh}
+        />
         <Contacts temporary={data.demo || data.testMesh} onChange={sign} />
         <span className="connection">
           <Radio size={17} />
@@ -401,6 +414,9 @@ function App() {
               <h2>{category(selected.kind).label}</h2>
               <span className="badge">{verdict(selected)}</span>{" "}
               <span className="badge">{selected.source}</span>
+              {selected.origin === "File" && (
+                <span className="badge">From file</span>
+              )}
               {selected.signer && (
                 <>
                   <p>
@@ -703,6 +719,7 @@ function App() {
                               " update" +
                               (r.followUps.length === 1 ? "" : "s") +
                               " · "}
+                          {r.origin === "File" && "File · "}
                           {r.source}
                           {r.lon == null && " · Needs location"}
                           {r.delivery && " · " + r.delivery}
