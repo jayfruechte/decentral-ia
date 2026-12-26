@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PrivateKey,
     X25519PublicKey,
 )
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from station import sync as s
@@ -164,6 +165,9 @@ def test_wrong_confirmation_pairs_nobody(store):
         phone.ask(type="get")
     until(lambda: "wrong code" in store.sync.problem)
     assert not store.sync.info()["paired"]
+    # An old warning goes away once the phone gets in.
+    pair(store)
+    assert not store.sync.info()["problem"]
 
 
 def test_nothing_is_said_to_a_stranger(store):
@@ -425,6 +429,9 @@ def test_api_stays_on_loopback_and_out_of_the_demo(monkeypatch):
 
         assert client.get("/api/sync").json()["on"] is False
         assert post("invite").status_code == 400
+        # Without a network there's no address a phone could reach.
+        assert "Wi-Fi" in post("on").json()["detail"]
+        monkeypatch.setattr(s, "usable", lambda host: host)
         assert post("on").json()["on"]
         code = post("invite").json()
         assert code["code"].startswith("DIS1:127.0.0.1:") and code["image"]
@@ -440,6 +447,65 @@ def test_api_stays_on_loopback_and_out_of_the_demo(monkeypatch):
     with TestClient(make_app(":memory:", demo=True), base_url="http://127.0.0.1") as c:
         refusal = c.post("/api/sync", json=dict(action="on"), headers=HEADERS)
         assert refusal.status_code == 400
+
+
+def test_a_new_code_has_the_address_wifi_gives_now(store, monkeypatch):
+    app = FastAPI()
+    where = ["10.0.0.5"]
+    s.register(app, store.sync, False, lambda: where[0])
+    begin = store.sync.start
+
+    def start(host):
+        begin("127.0.0.1")
+        store.sync.host = host
+
+    monkeypatch.setattr(store.sync, "start", start)
+    with TestClient(app) as client:
+
+        def post(action):
+            return client.post("/api/sync", json=dict(action=action)).json()
+
+        assert post("on")["address"] == "10.0.0.5"
+        listener = store.sync.listener
+        assert post("invite")["code"].startswith("DIS1:10.0.0.5:")
+        assert store.sync.listener is listener
+        where[0] = "192.168.7.7"
+        assert post("invite")["code"].startswith("DIS1:192.168.7.7:")
+        where[0] = "127.0.0.1"
+        assert "Wi-Fi" in post("invite")["detail"]
+
+
+def test_pairing_outlasts_a_restart_and_keeps_its_port(tmp_path, monkeypatch):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        monkeypatch.setattr(s, "PORT", free.getsockname()[1])
+    first = Store(tmp_path / "a.sqlite")
+    first.sync.start("127.0.0.1")
+    lasting = pair(first)
+    refused(first, bytes(32), 1)  # the desktop hangs up first, which holds the port a while
+    where, state = address(first), first.sync.state()
+    first.sync.stop()
+    first.db.close()
+    again = Store(tmp_path / "a.sqlite")
+    assert again.sync.info()["paired"] and not again.sync.info()["on"]
+    until(lambda: _closed(where))
+    again.sync.start("127.0.0.1")
+    assert address(again) == where and not again.sync.info()["moved"]
+    with Phone(where, lasting, 1) as phone:
+        assert phone.ask(type="get") == state
+    again.sync.stop()
+
+
+def test_a_moved_pin_leaves_a_hidden_note(store):
+    rid = report(store)
+    store.update(rid, "Verified", note="Saw it")
+    store.update(rid, "Declined")
+    state = store.sync.state()
+    assert state["reports"][0]["note"] == ""
+    new = change(state["reports"][0], moved=[41_610_000, -93_630_000])
+    store.sync.apply(dict(hash=state["hash"], reviews=[new], put=[], delete=[]))
+    e = store.entries()[0]
+    assert (e["review"], e["status"], e["lat"]) == ("Saw it", "Declined", 41.61)
 
 
 # Shared examples
