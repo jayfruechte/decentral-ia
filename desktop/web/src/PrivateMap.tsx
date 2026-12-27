@@ -1,4 +1,5 @@
 import { areaLabel, closed, geometry } from "./areas";
+import { distance, radius } from "./drawing";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -29,6 +30,8 @@ export type Sketch = {
 };
 
 function lengthLabel(points: Point[]) {
+  const r = radius(points);
+  if (r) return distance(r) + " radius";
   const miles = points.reduce(
     (s, p, i) => s + (i ? milesBetween(points[i - 1], p) : 0),
     0,
@@ -350,7 +353,7 @@ export function PrivateMap({
                       .join(", ")
                   : closed(draft.points)
                     ? lengthLabel(draft.points) +
-                      " around · " +
+                      (radius(draft.points) ? " · " : " around · ") +
                       areaLabel(draft.points, reports)
                     : lengthLabel(draft.points) +
                       " · " +
@@ -425,7 +428,7 @@ export function PrivateMap({
                   }}
                 >
                   <Waypoints size={15} />
-                  Draw line
+                  Draw
                 </button>
               </div>
               {measuring && (
@@ -476,7 +479,7 @@ export function PrivateMap({
                 <p>
                   {items.length
                     ? "No matches"
-                    : "Save a note or trace a line with the ruler."}
+                    : "Save a note, or draw a line, area or circle."}
                 </p>
               )}
             </>
