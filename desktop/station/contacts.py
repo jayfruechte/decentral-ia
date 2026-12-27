@@ -77,11 +77,17 @@ class Contacts:
         if old.hex() != pk:
             raise ValueError("Identity changed. Reopen Contacts.")
         if self.db.execute(
-            "select 1 from entries where signer=? and delivery='Sending'", (pk,)
+            """select 1 from entries where signer=? and delivery='Sending'
+            union select 1 from checks where pk=? and state='Sending'""",
+            (pk, pk),
         ).fetchone():
             raise ValueError("Wait until the pending send finishes.")
         self.db.execute("insert or replace into contacts values(?,?,1)", (pk, old_name))
         self.db.execute(
             "update entries set delivery='Canceled' where signer=? and delivery in ('Queued','Approved','Stale','Uncertain','Refused')",
+            (pk,),
+        )
+        self.db.execute(
+            "update checks set state='Canceled' where pk=? and state in ('Queued','Stale','Uncertain','Refused')",
             (pk,),
         )

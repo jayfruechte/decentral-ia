@@ -45,6 +45,9 @@ export type Entry = {
     revoked: number;
     unidentified: number;
   };
+  checkedBy?: { contacts: string[]; unknown: number };
+  shared?: { checked: boolean; state: string };
+  shareable?: boolean;
   suggestions?: number[];
   keep_until?: number | null;
   expires?: number | null;
