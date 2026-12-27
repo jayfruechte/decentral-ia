@@ -11,6 +11,7 @@ from .maps import Maps
 from .bitcoin import Relay
 from .categories import Categories
 from .sync import Sync
+from .checks import Checks
 
 
 class Store:
@@ -86,6 +87,7 @@ class Store:
                 "create index if not exists aliases_by_packet on transmissions(packet)"
             )
             self.sync = Sync(self)
+            self.checks = Checks(self)
             # Packet IDs correlate replies on this connection only.
             self.db.execute(
                 "create temp table awaiting (pid integer primary key, rid integer unique)"
@@ -315,6 +317,7 @@ class Store:
             followups.attach(
                 rows, self.db.execute("select rid, packet from transmissions")
             )
+            self.checks.attach(rows, own)
             for r in rows:
                 del r["damaged"]
             incidents.annotate(
