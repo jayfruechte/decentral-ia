@@ -17,8 +17,11 @@ struct OfflineMap: UIViewRepresentable {
     var moved: (Coordinate) -> Void = { _ in }
     var lines: [MapLine] = []
     /// While not nil, taps add to the path and don't open pins.
-    var measuring: [Coordinate]?
-    var measured: (Coordinate) -> Void = { _ in }
+    var measuring: Drawing?
+    var shape = Drawing.Shape.points
+    /// Called with nil when a drag is given up.
+    var preview: (Drawing?) -> Void = { _ in }
+    var measured: (Drawing) -> Void = { _ in }
     var places: [UsefulPlace] = []
     var openPlace: (UsefulPlace) -> Void = { _ in }
     var focus: MapFocus?
@@ -39,6 +42,11 @@ struct OfflineMap: UIViewRepresentable {
         }
         tap.delegate = context.coordinator
         map.addGestureRecognizer(tap)
+        let drag = context.coordinator.drag
+        drag.maximumNumberOfTouches = 1
+        drag.isEnabled = false
+        drag.delegate = context.coordinator
+        map.addGestureRecognizer(drag)
         return map
     }
 
@@ -60,6 +68,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.show(reports, on: map)
         context.coordinator.show(notes, on: map)
         context.coordinator.draw(lines, measuring, on: map)
+        context.coordinator.dragToDraw(on: map)
         context.coordinator.show(places, on: map)
         context.coordinator.show(coverage, on: map)
         context.coordinator.show(alerts, on: map)
@@ -95,16 +104,93 @@ struct OfflineMap: UIViewRepresentable {
 
     final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
         private var drawn: [MLNAnnotation] = []
-        private var shown: ([MapLine], [Coordinate]?) = ([], nil)
+        private var drawnLines: [MLNAnnotation] = []
+        private var shown: ([MapLine], Drawing?) = ([], nil)
 
         func gestureRecognizer(_ first: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard let map = tap.view as? MLNMapView else { return }
             guard let points = parent.measuring else { return openPlace(at: tap.location(in: map), on: map) }
-            guard !MapLine.isArea(points) else { return }
-            let point = map.convert(tap.location(in: map), toCoordinateFrom: map)
-            parent.measured(Coordinate(latitude: point.latitude, longitude: point.longitude))
+            var drawing = points
+            drawing.tap(place(tap.location(in: map), on: map), shape: parent.shape)
+            parent.measured(drawing)
+        }
+
+        private func place(_ point: CGPoint, on map: MLNMapView) -> Coordinate {
+            let place = map.convert(point, toCoordinateFrom: map)
+            return Coordinate(latitude: place.latitude, longitude: place.longitude)
+        }
+
+        private(set) lazy var drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+        private var stroke: [CGPoint] = []
+        /// Where the finger landed. The drag is only noticed once it has moved a little.
+        private var touched: CGPoint?
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if gesture === drag, base == nil { touched = touch.location(in: gesture.view) }
+            return true
+        }
+
+        /// What was drawn before this drag.
+        private var base: Drawing?
+
+        /// While a shape is drawn by dragging, one finger draws and two move the map.
+        func dragToDraw(on map: MLNMapView) {
+            // A drag in progress finishes first.
+            guard base == nil else { return }
+            let draws = parent.shape != .points && parent.measuring.map { !$0.isArea && !$0.isFull } == true
+            guard drag.isEnabled != draws else { return }
+            drag.isEnabled = draws
+            for case let pan as UIPanGestureRecognizer in map.gestureRecognizers ?? [] where pan !== drag {
+                if draws, pan.maximumNumberOfTouches == 1 {
+                    pan.maximumNumberOfTouches = 2
+                    pan.minimumNumberOfTouches = 2
+                    movers.append(pan)
+                }
+            }
+            if !draws {
+                movers.forEach { $0.minimumNumberOfTouches = 1; $0.maximumNumberOfTouches = 1 }
+                movers = []
+            }
+        }
+        private var movers: [UIPanGestureRecognizer] = []
+
+        @objc private func dragged(_ drag: UIPanGestureRecognizer) {
+            guard let map = drag.view as? MLNMapView else { return }
+            let at = drag.location(in: map)
+            switch drag.state {
+            case .began:
+                base = parent.measuring
+                stroke = [touched ?? at, at]
+                parent.preview(result(on: map))
+            case .changed:
+                guard let last = stroke.last, hypot(at.x - last.x, at.y - last.y) >= 4 else { return }
+                if parent.shape == .circle { stroke = [stroke[0], at] } else { stroke.append(at) }
+                parent.preview(result(on: map))
+            case .ended:
+                var done = result(on: map)
+                if parent.shape == .freehand, let points = done?.points,
+                   Drawing.comesBack(points.map { map.convert(CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude), toPointTo: map) }) {
+                    done?.closeStroke()
+                }
+                finish()
+                if let done { parent.measured(done) }
+            default: finish()
+            }
+        }
+
+        private func finish() {
+            (base, stroke) = (nil, [])
+            parent.preview(nil)
+        }
+
+        private func result(on map: MLNMapView) -> Drawing? {
+            guard var drawing = base, let first = stroke.first, let last = stroke.last else { return nil }
+            if parent.shape == .circle { return .circle(center: place(first, on: map), edge: place(last, on: map)) }
+            let kept = Drawing.simplify(stroke, room: Drawing.most - drawing.points.count)
+            drawing.add(kept.map { place(stroke[$0], on: map) })
+            return drawing
         }
 
         // Useful places are drawn into the map itself, under every pin, so they can never cover a report.
@@ -265,24 +351,31 @@ struct OfflineMap: UIViewRepresentable {
             }
         }
 
-        func draw(_ lines: [MapLine], _ measuring: [Coordinate]?, on map: MLNMapView) {
-            guard shown.0 != lines || shown.1 != measuring else { return }
+        func draw(_ lines: [MapLine], _ measuring: Drawing?, on map: MLNMapView) {
+            let sameLines = shown.0 == lines
+            guard !sameLines || shown.1 != measuring else { return }
             shown = (lines, measuring)
             map.removeAnnotations(drawn)
             func path(_ points: [Coordinate]) -> [CLLocationCoordinate2D] {
                 points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
             }
             // Shading goes first, under the outlines.
-            drawn = (lines.map(\.points) + [measuring ?? []]).filter(MapLine.isArea).map {
-                MLNPolygon(coordinates: path($0), count: UInt($0.count))
+            func shade(_ points: [Coordinate]) -> MLNPolygon { MLNPolygon(coordinates: path(points), count: UInt(points.count)) }
+            if !sameLines { // a drag redraws many times, and these don't change
+                map.removeAnnotations(drawnLines)
+                drawnLines = lines.filter(\.isArea).map { shade($0.points) }
+                drawnLines += lines.filter { $0.points.count > 1 }.map {
+                    let points = path($0.points)
+                    return MLNPolyline(coordinates: points, count: UInt(points.count))
+                }
+                map.addAnnotations(drawnLines)
             }
-            drawn += lines.filter { $0.points.count > 1 }.map {
-                let points = path($0.points)
-                return MLNPolyline(coordinates: points, count: UInt(points.count))
-            }
-            let points = path(measuring ?? [])
+            drawn = []
+            guard let measuring else { return }
+            if measuring.isArea { drawn.append(shade(measuring.points)) }
+            let points = path(measuring.points)
             if points.count > 1 { drawn.append(Measure(coordinates: points, count: UInt(points.count))) }
-            drawn += points.map {
+            drawn += path(measuring.dots).map {
                 let dot = Dot()
                 dot.coordinate = $0
                 return dot
