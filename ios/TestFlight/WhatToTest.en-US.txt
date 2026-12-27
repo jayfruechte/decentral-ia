@@ -1,4 +1,4 @@
-Build 10 of Decentral IA syncs with your own desktop over Wi-Fi, and shows weather alerts passed along by a station. Steps 32 to 36 are new. No radio needed for this test.
+Build 11 of Decentral IA syncs with your own desktop over Wi-Fi, shows weather alerts passed along by a station, puts radio antennas on the map, and shares chosen drawings as map layers. Steps 32 to 41 are new. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -36,6 +36,11 @@ Build 10 of Decentral IA syncs with your own desktop over Wi-Fi, and shows weath
 34. Add a private note on each device and sync. Both should have both notes. Delete one and sync again: it should go from both.
 35. Edit the same note differently on both, then sync. You should have two notes, never three.
 36. With both on the test mesh, open Weather alerts on the desktop and send a practice alert. The iPhone should show a DRILL banner and outline the county. There's no notification: you see it only with the app open.
+37. Ruler button: draw a circle, then an area with your finger. Save both, then find them under your lines and areas in Reports.
+38. Open a signed report from the desktop, verify it, then tap "Tell the group you checked it". The desktop should show that you said so.
+39. On the test mesh, tap the antennas on the map. Solid is exact, dashed is approximate. Building button: turn them off and on.
+40. Radio tab, Shared map layers: share a note and a line, and AirDrop the file to the Mac. Open it there under Layers. Only what you picked should be in it.
+41. Share a layer from the desktop and AirDrop it to the iPhone. Look at what's in it, add it, hide it, then remove it.
 
 This doesn't replace a weather radio or your phone's emergency alerts.
 Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.
