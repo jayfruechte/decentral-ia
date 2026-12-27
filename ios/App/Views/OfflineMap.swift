@@ -16,6 +16,9 @@ struct OfflineMap: UIViewRepresentable {
     var openStack: ([Report]) -> Void = { _ in }
     var moved: (Coordinate) -> Void = { _ in }
     var lines: [MapLine] = []
+    /// Other people's, drawn in another color.
+    var layers: [HeldLayer] = []
+    var openLayer: (HeldLayer.ID) -> Void = { _ in }
     /// While not nil, taps add to the path and don't open pins.
     var measuring: Drawing?
     var shape = Drawing.Shape.points
@@ -72,6 +75,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.use(maps, on: map)
         context.coordinator.show(reports, on: map)
         context.coordinator.show(notes, on: map)
+        context.coordinator.show(layers, on: map)
         context.coordinator.draw(lines, measuring, on: map)
         context.coordinator.dragToDraw(on: map)
         context.coordinator.show(antennas, ringed: ringed, on: map)
@@ -103,6 +107,13 @@ struct OfflineMap: UIViewRepresentable {
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     }
+
+    final class SharedNotePin: MLNPointAnnotation {
+        var layer = HeldLayer.ID(publicKey: Data(), layer: "")
+        var text = ""
+    }
+    final class SharedLine: MLNPolyline {}
+    final class SharedArea: MLNPolygon {}
 
     /// The path being measured, drawn in another color than saved lines.
     final class Measure: MLNPolyline {}
@@ -423,7 +434,7 @@ struct OfflineMap: UIViewRepresentable {
 
         private func openPlace(at point: CGPoint, on map: MLNMapView) {
             // A report or note under the finger wins.
-            let covered = (Array(pins.values) as [MLNPointAnnotation] + Array(notePins.values)).contains {
+            let covered = (Array(pins.values) as [MLNPointAnnotation] + Array(notePins.values) + sharedNotes).contains {
                 let spot = map.convert($0.coordinate, toPointTo: map)
                 return abs(spot.x - point.x) <= 22 && abs(spot.y - point.y) <= 22
             }
@@ -495,12 +506,38 @@ struct OfflineMap: UIViewRepresentable {
             map.addAnnotations(drawn)
         }
 
+        private var shownLayers: [HeldLayer] = []
+        private var drawnLayers: [MLNAnnotation] = []
+        private var sharedNotes: [SharedNotePin] { drawnLayers.compactMap { $0 as? SharedNotePin } }
+
+        func show(_ layers: [HeldLayer], on map: MLNMapView) {
+            guard layers != shownLayers else { return }
+            shownLayers = layers
+            map.removeAnnotations(drawnLayers)
+            var areas: [MLNAnnotation] = [], paths: [MLNAnnotation] = [], pins: [MLNAnnotation] = []
+            for held in layers {
+                for item in held.layer.items {
+                    let points = item.coordinates.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                    if item.isNote {
+                        let pin = SharedNotePin()
+                        (pin.coordinate, pin.layer, pin.text) = (points[0], held.id, item.title)
+                        pins.append(pin)
+                    } else {
+                        if item.isArea { areas.append(SharedArea(coordinates: points, count: UInt(points.count))) }
+                        paths.append(SharedLine(coordinates: points, count: UInt(points.count)))
+                    }
+                }
+            }
+            drawnLayers = areas + paths + pins
+            map.addAnnotations(drawnLayers)
+        }
+
         func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
-            annotation is Measure ? .black : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
+            annotation is SharedLine ? OfflineMap.sharedColor : annotation is Measure ? .black : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
         }
 
         func mapView(_ mapView: MLNMapView, fillColorForPolygonAnnotation annotation: MLNPolygon) -> UIColor {
-            UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
+            annotation is SharedArea ? OfflineMap.sharedColor : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
         }
 
         func mapView(_ mapView: MLNMapView, alphaForShapeAnnotation annotation: MLNShape) -> CGFloat { annotation is MLNPolygon ? 0.18 : 1 }
@@ -579,6 +616,11 @@ struct OfflineMap: UIViewRepresentable {
                 view.show(pin.note)
                 return view
             }
+            if let pin = annotation as? SharedNotePin {
+                let view = PinView(reuseIdentifier: nil)
+                view.show(shared: pin.text)
+                return view
+            }
             guard let pin = annotation as? Pin else { return nil }
             let view = PinView(reuseIdentifier: nil)
             view.show(pin.report, count: pin.count)
@@ -589,6 +631,7 @@ struct OfflineMap: UIViewRepresentable {
             mapView.deselectAnnotation(annotation, animated: false)
             guard parent.measuring == nil else { return }
             if let pin = annotation as? NotePin { return parent.openNote(pin.note) }
+            if let pin = annotation as? SharedNotePin { return parent.openLayer(pin.layer) }
             guard let pin = annotation as? Pin else { return }
             // Anything under the same fingertip goes in one list, distress first, then newest.
             let spot = mapView.convert(pin.coordinate, toPointTo: mapView)
@@ -607,23 +650,35 @@ struct OfflineMap: UIViewRepresentable {
         }
     }
 
+    /// Other people's drawings.
+    static let sharedColor = UIColor(red: 0.64, green: 0.10, blue: 0.36, alpha: 1)
+
     final class PinView: MLNAnnotationView {
         /// Square and pale, so a note of yours never looks like a report.
         func show(_ note: MapNote) {
+            noteBadge(ink: .black, paper: UIColor(red: 1, green: 0.88, blue: 0.45, alpha: 1))
+            accessibilityLabel = "Your note: \(note.text)"
+        }
+
+        func show(shared text: String) {
+            noteBadge(ink: OfflineMap.sharedColor, paper: UIColor(red: 1, green: 0.90, blue: 0.95, alpha: 1))
+            accessibilityLabel = "Shared note: \(text)"
+        }
+
+        private func noteBadge(ink: UIColor, paper: UIColor) {
             frame = CGRect(x: 0, y: 0, width: 44, height: 44)
             let badge = UIImageView(image: UIImage(systemName: "note.text",
                                                    withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
             badge.frame = bounds.insetBy(dx: 8, dy: 8)
             badge.contentMode = .center
-            badge.tintColor = .black
-            badge.backgroundColor = UIColor(red: 1, green: 0.88, blue: 0.45, alpha: 1)
+            badge.tintColor = ink
+            badge.backgroundColor = paper
             badge.layer.cornerRadius = 5
             badge.layer.borderWidth = 1.5
-            badge.layer.borderColor = UIColor.black.cgColor
+            badge.layer.borderColor = ink.cgColor
             addSubview(badge)
             isAccessibilityElement = true
             accessibilityTraits = .button
-            accessibilityLabel = "Your note: \(note.text)"
         }
 
         func show(_ report: Report, count: Int = 1) {

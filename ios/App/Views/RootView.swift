@@ -41,6 +41,12 @@ struct RootView: View {
             Text(model.mapProblem ?? "")
         }
         .sheet(item: $model.openedReports) { ImportScreen(opened: $0) }
+        .sheet(item: $model.openedLayer) { opened in
+            OpenedLayerScreen(opened: opened) { focus in
+                model.mapFocus = focus
+                tab = .map
+            }
+        }
         .alert("That file couldn't be opened", isPresented: Binding(get: { openProblem != nil }, set: { if !$0 { openProblem = nil } })) {
         } message: {
             Text(openProblem ?? "")
@@ -80,7 +86,8 @@ struct MapScreen: View {
         @Bindable var model = model
         OfflineMap(reports: model.pins, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
-                   lines: model.lines, measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
+                   lines: model.lines, layers: model.layers.filter { !$0.isHidden }, openLayer: { model.shownLayer = $0 },
+                   measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
                    preview: { model.liveDrawing = $0 }, measured: { model.measuring = $0 },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
                    openPlace: { model.openPlace = $0 },
@@ -146,6 +153,15 @@ struct MapScreen: View {
             }
             .sheet(isPresented: Binding(get: { !model.openAntennas.isEmpty }, set: { if !$0 { model.openAntennas = [] } })) {
                 AntennasHereScreen(ids: model.openAntennas).presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: Binding(get: { model.shownLayer != nil }, set: { if !$0 { model.shownLayer = nil } })) {
+                NavigationStack {
+                    if let id = model.shownLayer {
+                        LayerDetail(id: id) { model.shownLayer = nil }
+                            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.shownLayer = nil } } }
+                    }
+                }
+                .presentationDetents([.medium, .large])
             }
             .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .overlay(alignment: .bottomLeading) {
@@ -678,6 +694,7 @@ struct RadioScreen: View {
                     NavigationLink("Your categories") { CategoriesScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
+                    NavigationLink("Shared map layers") { LayersScreen(showMap: showMap) }
                     NavigationLink("Sync with your desktop") { SyncScreen() }
                     NavigationLink("Bitcoin transactions") { BitcoinScreen() }
                     NavigationLink("Maps") { MapsScreen(show: showMap) }
