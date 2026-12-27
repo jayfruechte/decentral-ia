@@ -24,6 +24,11 @@ struct OfflineMap: UIViewRepresentable {
     var measured: (Drawing) -> Void = { _ in }
     var places: [UsefulPlace] = []
     var openPlace: (UsefulPlace) -> Void = { _ in }
+    var antennas: [Antenna] = []
+    var myAntenna: UInt32?
+    var ringed: Antenna?
+    /// Called with none when the tap wasn't on one.
+    var openAntennas: ([Antenna]) -> Void = { _ in }
     var focus: MapFocus?
     var coverage: [CoverageCell] = []
     /// Added maps. The map is drawn again when they change.
@@ -69,6 +74,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.show(notes, on: map)
         context.coordinator.draw(lines, measuring, on: map)
         context.coordinator.dragToDraw(on: map)
+        context.coordinator.show(antennas, ringed: ringed, on: map)
         context.coordinator.show(places, on: map)
         context.coordinator.show(coverage, on: map)
         context.coordinator.show(alerts, on: map)
@@ -207,8 +213,10 @@ struct OfflineMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             shownPlaces = []
+            (shownAntennas, shownRing) = ([], nil)
             shownCoverage = []
             shownAlerts = []
+            show(parent.antennas, ringed: parent.ringed, on: mapView)
             show(parent.places, on: mapView)
             show(parent.coverage, on: mapView)
             show(parent.alerts, on: mapView)
@@ -247,6 +255,108 @@ struct OfflineMap: UIViewRepresentable {
             names.textHaloWidth = NSExpression(forConstantValue: 1.5)
             names.minimumZoomLevel = 13
             style.addLayer(names)
+        }
+
+        private static let antennaLayer = "antennas"
+        private var shownAntennas: [Antenna] = []
+        private var shownRing: Antenna?
+
+        /// Drawn into the map itself, under every pin, like useful places.
+        func show(_ antennas: [Antenna], ringed: Antenna?, on map: MLNMapView) {
+            guard antennas != shownAntennas || ringed != shownRing, let style = map.style else { return }
+            (shownAntennas, shownRing) = (antennas, ringed)
+            // Radios that share only roughly where they are often land on exactly the same spot.
+            let now = Date()
+            let spots = Dictionary(grouping: antennas, by: \.coordinate).values.map { here in
+                let first = here[0], feature = MLNPointFeature()
+                feature.coordinate = CLLocationCoordinate2D(latitude: first.coordinate.latitude, longitude: first.coordinate.longitude)
+                feature.attributes = ["icon": Self.antennaIcon(exact: here.contains(where: \.isExact), mine: here.contains { $0.id == parent.myAntenna }),
+                                      "name": here.count > 1 ? "\(here.count) radios" : first.short,
+                                      "opacity": here.allSatisfy { $0.isOld(at: now) } ? 0.55 : 1]
+                return feature
+            }
+            let area = ringed.flatMap { antenna -> MLNPolygonFeature? in
+                guard !antenna.isExact, let meters = antenna.position.uncertainty else { return nil }
+                let middle = antenna.coordinate
+                let edge = Coordinate(latitude: middle.latitude + meters / 111_320, longitude: middle.longitude)
+                let points = Drawing.circle(center: middle, edge: edge).points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                return MLNPolygonFeature(coordinates: points, count: UInt(points.count))
+            }
+            let points = MLNShapeCollectionFeature(shapes: spots), ring = MLNShapeCollectionFeature(shapes: area.map { [$0] } ?? [])
+            if let source = style.source(withIdentifier: Self.antennaLayer) as? MLNShapeSource,
+               let ringSource = style.source(withIdentifier: Self.antennaLayer + "-area") as? MLNShapeSource {
+                source.shape = points
+                ringSource.shape = ring
+                return
+            }
+            for exact in [true, false] {
+                for mine in [true, false] { style.setImage(Self.antennaImage(exact: exact, mine: mine), forName: Self.antennaIcon(exact: exact, mine: mine)) }
+            }
+            let ringSource = MLNShapeSource(identifier: Self.antennaLayer + "-area", shape: ring)
+            style.addSource(ringSource)
+            let fill = MLNFillStyleLayer(identifier: Self.antennaLayer + "-area", source: ringSource)
+            fill.fillColor = NSExpression(forConstantValue: Self.antennaColor)
+            fill.fillOpacity = NSExpression(forConstantValue: 0.1)
+            style.addLayer(fill)
+            let edge = MLNLineStyleLayer(identifier: Self.antennaLayer + "-edge", source: ringSource)
+            edge.lineColor = NSExpression(forConstantValue: Self.antennaColor)
+            edge.lineWidth = NSExpression(forConstantValue: 2)
+            edge.lineDashPattern = NSExpression(forConstantValue: [3, 2])
+            style.addLayer(edge)
+            let source = MLNShapeSource(identifier: Self.antennaLayer, shape: points)
+            style.addSource(source)
+            let icons = MLNSymbolStyleLayer(identifier: Self.antennaLayer, source: source)
+            icons.iconImageName = NSExpression(forKeyPath: "icon")
+            icons.iconAllowsOverlap = NSExpression(forConstantValue: true)
+            icons.iconOpacity = NSExpression(forKeyPath: "opacity")
+            style.addLayer(icons)
+            let names = MLNSymbolStyleLayer(identifier: Self.antennaLayer + "-names", source: source)
+            names.text = NSExpression(forKeyPath: "name")
+            names.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular"])
+            names.textFontSize = NSExpression(forConstantValue: 12)
+            names.textAnchor = NSExpression(forConstantValue: "top")
+            names.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.3)))
+            names.textColor = NSExpression(forConstantValue: Self.antennaColor)
+            names.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            names.textHaloWidth = NSExpression(forConstantValue: 1.5)
+            style.addLayer(names)
+        }
+
+        private static let antennaColor = UIColor(red: 0.04, green: 0.36, blue: 0.40, alpha: 1)
+        private static func antennaIcon(exact: Bool, mine: Bool) -> String { "antenna" + (exact ? "" : "-vague") + (mine ? "-mine" : "") }
+
+        /// Solid when the location is exact, dashed when it isn't or the radio doesn't say. Yours has a gold ring.
+        private static func antennaImage(exact: Bool, mine: Bool) -> UIImage {
+            let size = CGSize(width: 34, height: 34)
+            return UIGraphicsImageRenderer(size: size).image { _ in
+                if mine {
+                    UIColor(red: 0.95, green: 0.71, blue: 0.20, alpha: 1).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 34, height: 34)).fill()
+                }
+                let circle = UIBezierPath(ovalIn: CGRect(x: 4, y: 4, width: 26, height: 26))
+                (exact ? antennaColor : .white).setFill()
+                circle.fill()
+                (exact ? UIColor.white : antennaColor).setStroke()
+                circle.lineWidth = 2
+                if !exact { circle.setLineDash([4, 2.8], count: 2, phase: 0) }
+                circle.stroke()
+                let symbol = UIImage(systemName: "antenna.radiowaves.left.and.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))?
+                    .withTintColor(exact ? .white : antennaColor, renderingMode: .alwaysOriginal)
+                if let symbol {
+                    let scale = min(1, 17 / max(symbol.size.width, symbol.size.height))
+                    let fit = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
+                    symbol.draw(in: CGRect(x: 17 - fit.width / 2, y: 17 - fit.height / 2, width: fit.width, height: fit.height))
+                }
+            }
+        }
+
+        /// The radios under a finger, or none.
+        private func antennas(at point: CGPoint, on map: MLNMapView) -> (found: [Antenna], distance: CGFloat) {
+            let near = shownAntennas.map { antenna -> (antenna: Antenna, distance: CGFloat) in
+                let spot = map.convert(CLLocationCoordinate2D(latitude: antenna.coordinate.latitude, longitude: antenna.coordinate.longitude), toPointTo: map)
+                return (antenna, hypot(spot.x - point.x, spot.y - point.y))
+            }.filter { $0.distance <= 22 }
+            return (near.map(\.antenna), near.map(\.distance).min() ?? .infinity)
         }
 
         private static let coverageLayer = "coverage"
@@ -325,7 +435,9 @@ struct OfflineMap: UIViewRepresentable {
                 let spot = map.convert(feature.coordinate, toPointTo: map)
                 return (shownPlaces[i], hypot(spot.x - point.x, spot.y - point.y))
             }.min { $0.1 < $1.1 }
-            if let closest { parent.openPlace(closest.0) }
+            let antennas = antennas(at: point, on: map)
+            if let closest, closest.1 < antennas.distance { return parent.openPlace(closest.0) }
+            parent.openAntennas(antennas.found)
         }
 
         private static let placeColor = UIColor(red: 0.10, green: 0.30, blue: 0.45, alpha: 1)
