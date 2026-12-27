@@ -97,6 +97,16 @@ This is a record of reception, not a prediction. A blank area has no samples. He
 
 [Download the Story and Linn County files and see installation instructions](maps/README.md). Use **Maps** in the upper left to manage offline regions, choose home or jump to a county.
 
+## Shared layers
+
+A layer is a set of notes, lines and areas handed to someone as a `.dialayer` file, by AirDrop, cable or memory card. It never goes by radio. Choose **Layers** beside **Private map**.
+
+**To share:** choose **Share some of my map**, name the layer and pick what goes in it. Nothing is picked for you, and everything else stays private. Layers are signed, so unlock your identity in Contacts first. The file isn't encrypted. Anyone who has it can read it, pass it on and see your public key, and you can't take it back. Later changes to your drawings reach nobody until you choose **Update** and save a new file.
+
+**To open one:** choose the file, look at what's in it and who signed it, then **Add to my map**. A maker is named only if they're in your Contacts. A newer version replaces the old one, and an older one changes nothing. Shared drawings are solid orange, and yours are dashed purple. You can hide or remove a layer, but not edit it.
+
+The signature shows the file wasn't changed. It doesn't show that what's in it is true. Shared layers stay out of your private map, sync, reports and counts. See the [format](../docs/message-format/shared-layers.md).
+
 ## Radio antennas
 
 The map shows where radios on your mesh say they are, including your own. They're on by default. Choose **Antennas** to list them or turn them off.

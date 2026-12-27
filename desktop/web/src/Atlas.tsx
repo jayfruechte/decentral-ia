@@ -1,6 +1,7 @@
 import { Coverage, type CoverageStatus } from "./Coverage";
 import { Weather, type WeatherStatus } from "./Weather";
 import { Antennas } from "./Antennas";
+import { SharedLayers } from "./SharedLayers";
 import type { Antenna } from "./antenna";
 import { Regions, metro, type Region } from "./Regions";
 import type { Place } from "./Places";
@@ -639,6 +640,12 @@ export function Atlas({
           finish={() => trace(undefined)}
           placing={placing}
           temporary={temporary}
+        />
+      )}
+      {map && (
+        <SharedLayers
+          map={map}
+          paused={placing || adding || !!draft || !!path}
         />
       )}
       {error && <div className="warning maperror">{error}</div>}

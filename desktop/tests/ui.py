@@ -330,6 +330,46 @@ with sync_playwright() as p:
     for name in ("First window route", "Second window route"):
         other.locator(".savedItem").filter(has_text=name).wait_for()
     other.close()
+    # A shared layer is looked at first, and never joins the private map.
+    shared = browser.new_page(viewport={"width": 960, "height": 650})
+    shared.set_default_timeout(8000)
+    shared.on("dialog", lambda d: d.accept())
+    shared.goto(sys.argv[1])
+    shared.locator('canvas[data-ready="true"]').wait_for()
+    examples = json.loads(
+        (
+            Path(__file__).resolve().parents[2]
+            / "docs/message-format/shared-layers-vectors.json"
+        ).read_text(encoding="utf-8")
+    )
+    before = shared.request.get(sys.argv[1].rstrip("/") + "/api/sketches").json()
+
+    def give(text):
+        shared.get_by_label("Open a .dialayer file").set_input_files(
+            {
+                "name": "party.dialayer",
+                "mimeType": "application/octet-stream",
+                "buffer": text.encode(),
+            }
+        )
+
+    shared.get_by_role("button", name="Shared layers").click()
+    give(examples["refuse"][0]["file"])
+    shared.get_by_role("alert").filter(has_text="changed or damaged").wait_for()
+    give(examples["accept"][0]["file"])
+    party = shared.get_by_role("dialog", name="Block party")
+    party.get_by_text("someone not in Contacts").wait_for()
+    assert shared.locator(".notePin.shared").count() == 0
+    party.get_by_role("button", name="Add to my map").click()
+    party.get_by_role("button", name="Show on map").click()
+    shared.locator(".notePin.shared").wait_for()
+    assert (
+        shared.request.get(sys.argv[1].rstrip("/") + "/api/sketches").json() == before
+    )
+    shared.get_by_role("button", name="Shared note Water table").click()
+    party.get_by_role("button", name="Remove").click()
+    shared.locator(".notePin.shared").wait_for(state="detached")
+    shared.close()
     # Antennas are where radios say they are, never incident records.
     radios = browser.new_page(viewport={"width": 960, "height": 650})
     radios.set_default_timeout(8000)
