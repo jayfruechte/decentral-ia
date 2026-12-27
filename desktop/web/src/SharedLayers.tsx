@@ -155,7 +155,12 @@ export function SharedLayers({
       items
         .flatMap((i) => i.points)
         .reduce((b, p) => b.extend(place(p)), new LngLatBounds()),
-      { padding: 90, maxZoom: 15.5, duration: 400 },
+      {
+        // Clear of the buttons over the map.
+        padding: { top: 170, right: 90, bottom: 60, left: 60 },
+        maxZoom: 15.5,
+        duration: 400,
+      },
     );
   }
   const save = () =>
