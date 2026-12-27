@@ -820,6 +820,32 @@ textarea {
 .privateToggle[aria-expanded="true"] b {
   color: #183943;
 }
+.privateToggle.layersToggle {
+  left: 188px;
+}
+.notePin.shared {
+  background: #fbe3d5;
+  color: #8f3208;
+  border-color: #b8450f;
+}
+.layers h3 {
+  margin: 14px 0 4px;
+}
+.layerItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding: 10px 5px;
+}
+.useful .layerItem input {
+  width: auto;
+  flex-shrink: 0;
+}
+.placeResults .layerItem button {
+  width: auto;
+  border-top: 0;
+}
 .privatePanel {
   top: 120px;
   width: min(320px, calc(100% - 94px));

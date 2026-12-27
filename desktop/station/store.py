@@ -12,6 +12,7 @@ from .bitcoin import Relay
 from .categories import Categories
 from .sync import Sync
 from .checks import Checks
+from .layers import Layers
 
 
 class Store:
@@ -88,6 +89,7 @@ class Store:
             )
             self.sync = Sync(self)
             self.checks = Checks(self)
+            self.layers = Layers(self)
             # Packet IDs correlate replies on this connection only.
             self.db.execute(
                 "create temp table awaiting (pid integer primary key, rid integer unique)"
