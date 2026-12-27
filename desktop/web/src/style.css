@@ -469,6 +469,7 @@ textarea {
   margin: 14px 0;
 }
 .actions {
+  flex-wrap: wrap;
   margin: 14px 0;
 }
 .actions button {
