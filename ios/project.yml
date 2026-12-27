@@ -68,6 +68,11 @@ targets:
             LSHandlerRank: Owner
             LSItemContentTypes:
               - com.jayfruechte.decentralia.map
+          - CFBundleTypeName: Decentral IA map layer
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.jayfruechte.decentralia.layer
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.jayfruechte.decentralia.reports
             UTTypeDescription: Decentral IA reports
@@ -83,6 +88,13 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension:
                 - diamap
+          - UTTypeIdentifier: com.jayfruechte.decentralia.layer
+            UTTypeDescription: Decentral IA map layer
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - dialayer
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -118,6 +130,8 @@ targets:
       - path: ../docs/message-format/sync-vectors.json
         buildPhase: resources
       - path: ../docs/message-format/shared-checks-vectors.json
+        buildPhase: resources
+      - path: ../docs/message-format/shared-layers-vectors.json
         buildPhase: resources
     settings:
       base:

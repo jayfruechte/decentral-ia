@@ -20,6 +20,13 @@ final class AppModel {
     private(set) var relays: [Relay] = []
     private(set) var partialRelays: [PartialRelay] = []
     private(set) var lines: [MapLine] = []
+    /// Other people's drawings, from files.
+    private(set) var layers: [HeldLayer] = []
+    private(set) var myLayers: [MyLayer] = []
+    /// A layer file someone gave this phone, waiting for the person to look at it.
+    var openedLayer: OpenedLayer?
+    /// The layer whose note was tapped on the map.
+    var shownLayer: HeldLayer.ID?
     /// The path being measured on the map; nil when not measuring.
     var measuring: Drawing?
     var drawingShape = Drawing.Shape.points
@@ -575,6 +582,11 @@ final class AppModel {
         do {
             let handle = try FileHandle(forReadingFrom: url)
             defer { try? handle.close() }
+            if url.pathExtension.lowercased() == SharedLayer.fileExtension {
+                let signed = try SharedLayer.open(try handle.read(upToCount: SharedLayer.maxBytes + 1) ?? Data())
+                openedLayer = OpenedLayer(signed: signed, news: try store?.news(signed) ?? .new)
+                return nil
+            }
             openedReports = OpenedReports(file: try ReportsFile(try handle.read(upToCount: ReportsFile.maxBytes + 1) ?? Data()))
             return nil
         } catch {
@@ -587,6 +599,45 @@ final class AppModel {
         let outcome = try inbox.add(file, channel: channel)
         try refresh()
         return outcome
+    }
+
+    // MARK: Shared layers
+
+    /// Never a name the file claims: only this phone's own contacts.
+    func maker(of publicKey: Data) -> String {
+        if isMyKey(publicKey) { return "Signed with your key" }
+        guard let contact = contacts.first(where: { $0.publicKey == publicKey }) else {
+            return "From someone not in your contacts, key \(DIA1.readable(publicKey.prefix(8)))"
+        }
+        return contact.revoked ? "Signed with a key you revoked, \(contact.callsign)" : "From \(contact.callsign)"
+    }
+
+    /// What the owner could pick from.
+    var marks: [Sync.Mark] {
+        _ = (notes, lines) // ask again when they change
+        return (try? store?.marks()) ?? []
+    }
+
+    func add(_ signed: SharedLayer.Signed) throws {
+        try store?.add(signed)
+        try refresh()
+    }
+    func hide(_ layer: HeldLayer, _ hidden: Bool) { perform("The layer couldn't be changed") { try store?.hide(layer.id, hidden) } }
+    func remove(_ layer: HeldLayer) { perform("The layer couldn't be removed") { try store?.remove(layer.id) } }
+    func forget(_ layer: MyLayer) { perform("The layer couldn't be removed") { try store?.forgetMyLayer(layer.id) } }
+
+    /// Writes the file to hand over. Nil without a signing key.
+    func makeLayer(_ id: String?, name: String, picks: [String]) throws -> (id: String, url: URL)? {
+        guard let identity, let store else { return nil }
+        let made = try store.makeLayer(id, name: name, picks: picks, key: identity.key)
+        try refresh()
+        let folder = URL.temporaryDirectory.appending(path: "layer")
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let safe = name.filter { $0.isLetter || $0.isNumber || " _-".contains($0) }.trimmingCharacters(in: .whitespaces)
+        let url = folder.appending(path: "\(safe.isEmpty ? "Layer" : safe).\(SharedLayer.fileExtension)")
+        try made.file.write(to: url, options: .completeFileProtection)
+        return (made.id, url)
     }
 
     // MARK: Identity and contacts
@@ -834,6 +885,8 @@ final class AppModel {
         relays = try store.relays()
         partialRelays = try store.partialRelays()
         lines = try store.lines()
+        layers = try store.layers()
+        myLayers = try store.myLayers()
         lastSynced = try store.lastSynced()
         let attached = Set(reports.flatMap(\.followUps).flatMap { [$0.key] + $0.repeats })
         chat = try channel.map { try store.chat(channel: $0.title) }?.filter {
