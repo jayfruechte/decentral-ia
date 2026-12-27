@@ -46,6 +46,7 @@ struct LayersScreen: View {
                         }
                     }
                 }
+                if model.layers.isEmpty { Text("None yet.").foregroundStyle(.secondary) }
                 Button("Open a layer file", systemImage: "tray.and.arrow.down") { opening = true }
                 if let problem { Text(problem).foregroundStyle(.red) }
             } header: {
@@ -99,7 +100,7 @@ struct LayerItems: View {
             } icon: {
                 Image(systemName: item.isNote ? "note.text" : item.isArea ? "skew" : "point.topleft.down.to.point.bottomright.curvepath")
             }
-            if let tapped { Button { tapped(item) } label: { label }.buttonStyle(.plain) } else { label }
+            if let tapped { Button { tapped(item) } label: { label.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) } else { label }
         }
     }
 }
@@ -237,7 +238,7 @@ struct MakeLayerScreen: View {
                 Text("It isn't encrypted. Anyone with the file can read it, pass it on and see your public key. You can't take it back. Later changes reach nobody until you share a new file.")
             }
         }
-        .navigationTitle(id == nil ? "Share a layer" : "Update a layer")
+        .navigationTitle("Share a layer")
         .navigationBarTitleDisplayMode(.inline)
         // The file must always match what's on screen.
         .onChange(of: name) { file = nil }
