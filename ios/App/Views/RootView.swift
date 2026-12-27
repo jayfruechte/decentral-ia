@@ -80,7 +80,8 @@ struct MapScreen: View {
         @Bindable var model = model
         OfflineMap(reports: model.pins, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
-                   lines: model.lines, measuring: model.measuring, measured: { model.measuring?.append($0) },
+                   lines: model.lines, measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
+                   preview: { model.liveDrawing = $0 }, measured: { model.measuring = $0 },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
                    openPlace: { model.openPlace = $0 }, focus: model.mapFocus,
                    coverage: model.showingCoverage ? model.coverage : [], maps: model.maps,
@@ -108,7 +109,7 @@ struct MapScreen: View {
                     mapButton("Useful places", model.shownPlaces.isEmpty ? "building.2" : "building.2.fill") { finding = true }
                     mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
                         model.lookingBack = nil
-                        if model.measuring == nil { model.measuring = [] } else { stopMeasuring() }
+                        if model.measuring == nil { model.measuring = Drawing() } else { stopMeasuring() }
                     }
                     mapButton(model.lookingBack == nil ? "Look back" : "Stop looking back",
                               model.lookingBack == nil ? "clock.arrow.circlepath" : "clock.fill") {
@@ -172,7 +173,7 @@ struct MapScreen: View {
 
     /// Asks first if there's a drawing to lose. One line between two points is quick to redo.
     private func stopMeasuring(then next: @escaping () -> Void = {}) {
-        if let points = model.measuring, points.count > 2 { afterDiscarding = next } else { model.measuring = nil; next() }
+        if let drawing = model.measuring, drawing.points.count > 2 { afterDiscarding = next } else { model.measuring = nil; next() }
     }
 
     private func mapButton(_ label: String, _ symbol: String, action: @escaping () -> Void) -> some View {
@@ -190,16 +191,26 @@ struct MeasureBar: View {
     @State private var name = ""
 
     var body: some View {
-        let points = model.measuring ?? []
+        let points = (model.liveDrawing ?? model.measuring)?.points ?? []
         let isArea = MapLine.isArea(points)
+        let radius = Drawing.radius(points)
         VStack(spacing: 8) {
             VStack(spacing: 2) {
-                Text(points.count < 2 ? "Tap the map to measure" : isArea ? MapLine.area(points) : MapLine.length(points)).font(.headline)
+                Text(points.count < 2 ? hint(points) : radius.map { MapLine.length(meters: $0) + " radius" } ?? (isArea ? MapLine.area(points) : MapLine.length(points)))
+                    .font(.headline).multilineTextAlignment(.center)
                 if isArea {
-                    Text(["\(MapLine.length(points)) around", model.reportsInside(points)].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text([radius == nil ? "\(MapLine.length(points)) around" : MapLine.area(points), model.reportsInside(points)].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .combine)
+            if model.measuring?.isArea == false {
+                @Bindable var model = model
+                Picker("Draw with", selection: $model.drawingShape) {
+                    // A circle is a drawing of its own.
+                    ForEach(Drawing.Shape.allCases.filter { $0 != .circle || model.measuring?.steps.isEmpty != false || model.measuring?.points.count == 1 }) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
             ViewThatFits(in: .horizontal) {
                 HStack { drawing(points); keeping(points) }
                 VStack {
@@ -227,9 +238,17 @@ struct MeasureBar: View {
         }
     }
 
+    private func hint(_ points: [Coordinate]) -> String {
+        switch model.drawingShape {
+        case .points: "Tap the map to measure"
+        case .freehand: "Draw with one finger. Two move the map."
+        case .circle: points.isEmpty ? "Drag from the center out" : "Tap its edge"
+        }
+    }
+
     @ViewBuilder private func drawing(_ points: [Coordinate]) -> some View {
-        Button("Undo") { _ = model.measuring?.popLast() }.disabled(points.isEmpty).fixedSize()
-        Button("Close shape") { if let first = points.first { model.measuring?.append(first) } }
+        Button("Undo") { model.measuring?.undo() }.disabled(points.isEmpty).fixedSize()
+        Button("Close shape") { model.measuring?.close() }
             .disabled(points.count < 3 || MapLine.isArea(points)).fixedSize()
     }
 

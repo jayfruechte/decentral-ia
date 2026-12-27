@@ -99,15 +99,20 @@ struct MapLine: Identifiable, Equatable {
         zip(points, points.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } / 1609.344
     }
 
-    static func length(_ points: [Coordinate]) -> String {
-        let miles = miles(points)
+    static func length(_ points: [Coordinate]) -> String { length(meters: miles(points) * 1609.344) }
+
+    static func length(meters: Double) -> String {
+        let miles = meters / 1609.344
         return miles < 0.1 ? "\(Int((miles * 5280).rounded())) ft" : String(format: "%.2f mi", miles)
     }
 
     var isArea: Bool { Self.isArea(points) }
 
     /// "0.42 mi", or for an area "12 acres".
-    var size: String { isArea ? Self.area(points) : Self.length(points) }
+    var size: String {
+        if let radius = Drawing.radius(points) { return Self.length(meters: radius) + " radius" }
+        return isArea ? Self.area(points) : Self.length(points)
+    }
 
     /// A path that ends where it started encloses an area.
     static func isArea(_ points: [Coordinate]) -> Bool { points.count >= 4 && points.first == points.last }

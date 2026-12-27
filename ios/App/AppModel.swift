@@ -21,7 +21,10 @@ final class AppModel {
     private(set) var partialRelays: [PartialRelay] = []
     private(set) var lines: [MapLine] = []
     /// The path being measured on the map; nil when not measuring.
-    var measuring: [Coordinate]?
+    var measuring: Drawing?
+    var drawingShape = Drawing.Shape.points
+    /// What a drag would leave, while the finger is still down.
+    var liveDrawing: Drawing?
     /// A note being written or looked at.
     var editingNote: MapNote?
     private(set) var identity: Identity?
