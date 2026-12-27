@@ -196,7 +196,7 @@ final class Inbox {
     }
 
     /// Radios without a clock send 0, and some start up in the wrong year.
-    private static func date(_ seconds: UInt32, now: Date) -> Date? {
+    static func date(_ seconds: UInt32, now: Date) -> Date? {
         let date = Date(timeIntervalSince1970: Double(seconds))
         return seconds > 1_700_000_000 && date < now.addingTimeInterval(300) ? date : nil
     }

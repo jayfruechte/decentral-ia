@@ -54,6 +54,19 @@ final class AppModel {
     }
     var openPlace: UsefulPlace?
 
+    /// Where radios on the mesh say they are.
+    private(set) var antennas = Antennas()
+    var showingAntennas = UserDefaults.standard.object(forKey: "showAntennas") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(showingAntennas, forKey: "showAntennas")
+            if !showingAntennas { ringedAntenna = nil }
+        }
+    }
+    /// The radios under one tap.
+    var openAntennas: [UInt32] = []
+    /// The one whose possible area is drawn on the map.
+    var ringedAntenna: UInt32?
+
     // MARK: Maps
 
     private(set) var maps: [AddedMap] = []
@@ -274,6 +287,8 @@ final class AppModel {
 
     func forgetRadio() {
         myNode = nil
+        antennas = Antennas()
+        ringedAntenna = nil
         abandonHandover()
         radio.forget()
         channels = []
@@ -758,10 +773,13 @@ final class AppModel {
         do {
             switch message {
             case .packet(let packet):
+                antennas.hear(packet)
                 try noteCoverage(packet)
                 let changed = try inbox.receive(packet, channel: channel)
                 if changed || packet.text != nil { try refresh() }
-            case .node(let node): try inbox.receive(node)
+            case .node(let node):
+                antennas.hear(node)
+                try inbox.receive(node)
             case .channel(let channel): if channel.isEnabled { incoming.append(channel) }
             case .configComplete:
                 chooseChannel()
@@ -771,6 +789,7 @@ final class AppModel {
                 pump()
             case .myNode(let number):
                 myNode = number
+                antennas.attach(number)
                 incoming = []
                 hopLimit = ToRadio.defaultHopLimit
                 busy.clear()

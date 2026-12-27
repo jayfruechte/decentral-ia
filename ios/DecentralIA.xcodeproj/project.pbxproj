@@ -24,6 +24,7 @@
 		23DFC42E60D5E33586E85733 /* AddedMapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 167ADFFE79EFD0C84E21BBE2 /* AddedMapTests.swift */; };
 		24062E8CD5AC22D054ABC75B /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04454B2C619B1F797CB6CB8 /* Outbox.swift */; };
 		255A100C6C80E6E28246283C /* SigningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7B1DE5ED41272E5D783E8D /* SigningTests.swift */; };
+		26D138A9E04AFE0D33368327 /* AntennaScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B573ABFCB797823D661E2D19 /* AntennaScreens.swift */; };
 		2C955127F76ED3BED6DEB025 /* CoverageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4BBF6929D0056F277B0643E /* CoverageTests.swift */; };
 		2C975875D020D0667D0CDA6F /* WeatherAlertTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F55E97A30BC4D9DEFE6314A /* WeatherAlertTests.swift */; };
 		2F1F6127EE04130AF95A2C83 /* BitcoinRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CDBD22F153F49A6903A9B75 /* BitcoinRelay.swift */; };
@@ -48,6 +49,7 @@
 		70548320C8A9331A3C34F95C /* Identity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49062DFABB3D8E6A7DCD6A07 /* Identity.swift */; };
 		723643AC3ED45448863AABA2 /* custom-categories.json in Resources */ = {isa = PBXBuildFile; fileRef = E4418D7490D9D04CDB6D0290 /* custom-categories.json */; };
 		75E5B05205F4AA543915AEB0 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 66DCD68D7D361EA442E9DC5A /* MapLibre */; };
+		7688E0775E2DAECC5566263B /* AntennaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96FF214FBE13B72A4CBF6A2A /* AntennaTests.swift */; };
 		7B643E299DE4F6B3FE2832F1 /* BitcoinRelayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B64E7B0CD54070746F0CD55 /* BitcoinRelayTests.swift */; };
 		7BDC1CCF1A385450715066D9 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 580558B1DE6F6E1DA95D28E4 /* AppModel.swift */; };
 		80909AF42AECF44053296A41 /* Compose.swift in Sources */ = {isa = PBXBuildFile; fileRef = F63606E22BDEFD94596830C8 /* Compose.swift */; };
@@ -63,6 +65,7 @@
 		9202313AC7D1263807C8E6DE /* ContactsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963576D298A9FA23972F3814 /* ContactsScreen.swift */; };
 		97804B10D4FFC6B926C992B4 /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC5E6498660E7D0D4E89EFE7 /* LocationProvider.swift */; };
 		9856FCBD9596DC800CE76C84 /* identity-backup-vector.json in Resources */ = {isa = PBXBuildFile; fileRef = 417AF2AAC63B86E6ED229C84 /* identity-backup-vector.json */; };
+		9E7C202E60454C8792AEF49E /* Antenna.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914C0199C33E746C08014BAA /* Antenna.swift */; };
 		A29D3362BE176FD1D01A934B /* DecentralIAApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B11185728D174FB23F56FB0 /* DecentralIAApp.swift */; };
 		A3A60FFF457A53802CC26CAB /* SyncScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D34119208C498626ED4EDF7 /* SyncScreen.swift */; };
 		A3DE6656B10DBD9797FCBFCB /* dia1-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = B86F035E98D625F4A82AD53E /* dia1-vectors.json */; };
@@ -146,10 +149,12 @@
 		82942C36C42C8D32481C836F /* DIA1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DIA1.swift; sourceTree = "<group>"; };
 		8B07AC9F6ACFE292D2CDE870 /* CoverageScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverageScreens.swift; sourceTree = "<group>"; };
 		8FD18884213BC96D8B92EF72 /* Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sync.swift; sourceTree = "<group>"; };
+		914C0199C33E746C08014BAA /* Antenna.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Antenna.swift; sourceTree = "<group>"; };
 		954943CFA48D2B72DFCC12F2 /* CatchUpScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatchUpScreens.swift; sourceTree = "<group>"; };
 		9603638226EB99601FC8E5FD /* RadioLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadioLink.swift; sourceTree = "<group>"; };
 		963576D298A9FA23972F3814 /* ContactsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsScreen.swift; sourceTree = "<group>"; };
 		969A03BCB1975D66527230C5 /* PointPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointPicker.swift; sourceTree = "<group>"; };
+		96FF214FBE13B72A4CBF6A2A /* AntennaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntennaTests.swift; sourceTree = "<group>"; };
 		9719DD39F1EBF6B021F47EB0 /* sync-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "sync-vectors.json"; sourceTree = "<group>"; };
 		9A8C13F2A0DF31C3EA036F93 /* CategoriesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoriesScreen.swift; sourceTree = "<group>"; };
 		9B18754A0A873173FC6E0CEF /* ReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportTests.swift; sourceTree = "<group>"; };
@@ -158,6 +163,7 @@
 		AC3FCBC4A035BA0EFD2042B1 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
 		AE80135BF6FF878EF34B5432 /* BackupScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupScreens.swift; sourceTree = "<group>"; };
 		B34591763651D0FFB99D1C5F /* reports-file-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "reports-file-vectors.json"; sourceTree = "<group>"; };
+		B573ABFCB797823D661E2D19 /* AntennaScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntennaScreens.swift; sourceTree = "<group>"; };
 		B86F035E98D625F4A82AD53E /* dia1-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "dia1-vectors.json"; sourceTree = "<group>"; };
 		BC3CF8F5BBF632B6D9747BAC /* BitcoinScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitcoinScreens.swift; sourceTree = "<group>"; };
 		BC7B1DE5ED41272E5D783E8D /* SigningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SigningTests.swift; sourceTree = "<group>"; };
@@ -231,6 +237,7 @@
 			isa = PBXGroup;
 			children = (
 				167ADFFE79EFD0C84E21BBE2 /* AddedMapTests.swift */,
+				96FF214FBE13B72A4CBF6A2A /* AntennaTests.swift */,
 				9B64E7B0CD54070746F0CD55 /* BitcoinRelayTests.swift */,
 				E4BBF6929D0056F277B0643E /* CoverageTests.swift */,
 				1A0A0B4E22E55F1AEE387932 /* CustomCategoryTests.swift */,
@@ -359,6 +366,7 @@
 			isa = PBXGroup;
 			children = (
 				34B8BBECDB7C861BF38DE8D2 /* AddedMap.swift */,
+				914C0199C33E746C08014BAA /* Antenna.swift */,
 				6CDBD22F153F49A6903A9B75 /* BitcoinRelay.swift */,
 				5772612F0DCD09120E26D118 /* Category.swift */,
 				F63606E22BDEFD94596830C8 /* Compose.swift */,
@@ -390,6 +398,7 @@
 		FC89E5C90D4748F084731E05 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				B573ABFCB797823D661E2D19 /* AntennaScreens.swift */,
 				AE80135BF6FF878EF34B5432 /* BackupScreens.swift */,
 				BC3CF8F5BBF632B6D9747BAC /* BitcoinScreens.swift */,
 				954943CFA48D2B72DFCC12F2 /* CatchUpScreens.swift */,
@@ -538,6 +547,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				23DFC42E60D5E33586E85733 /* AddedMapTests.swift in Sources */,
+				7688E0775E2DAECC5566263B /* AntennaTests.swift in Sources */,
 				7B643E299DE4F6B3FE2832F1 /* BitcoinRelayTests.swift in Sources */,
 				2C955127F76ED3BED6DEB025 /* CoverageTests.swift in Sources */,
 				F39FE5383CB5B262B9367EC3 /* CustomCategoryTests.swift in Sources */,
@@ -559,6 +569,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				86E3B9E0ACDA98E81ADFDC26 /* AddedMap.swift in Sources */,
+				9E7C202E60454C8792AEF49E /* Antenna.swift in Sources */,
+				26D138A9E04AFE0D33368327 /* AntennaScreens.swift in Sources */,
 				7BDC1CCF1A385450715066D9 /* AppModel.swift in Sources */,
 				08AEC612B935251817CACA1B /* BackupScreens.swift in Sources */,
 				2F1F6127EE04130AF95A2C83 /* BitcoinRelay.swift in Sources */,

@@ -16,9 +16,15 @@ final class DemoRadio: RadioLink {
         let messages = [
             Sample.myNode(1),
             Sample.node(0xA1, "Drake Neighbor"), Sample.node(0xA2, "Beaverdale Base"), Sample.node(0xA3, "Southside Sam"),
+            Sample.node(1, "My Radio", at: (41.5990, -93.6110), heard: now - 30, byHand: true),
+            Sample.node(0xC1, "Rooftop Relay", at: (41.6040, -93.6290), heard: now - 900, role: 2, byHand: true),
+            Sample.node(0xC2, "Neighbor A"), Sample.node(0xC3, "Neighbor B"),
+            Sample.node(0xC4, "Attic", at: (41.5760, -93.5950)),
             Sample.channel(0, "", primary: true, key: Data([1])),
             Sample.channel(1, "DSM Reports", primary: false, key: Data(repeating: 7, count: 32)),
             Sample.configComplete(1),
+            Sample.position(0xC1, 41.6040, -93.6290, at: now - 900),
+            Sample.position(0xC2, 41.5720, -93.6500, at: now - 1800, bits: 14), Sample.position(0xC3, 41.5720, -93.6500, at: now - 200_000, bits: 14),
             Sample.text("#FIRE 6th & University", from: 0xA1, id: 101, at: now - 240),
             Sample.text("#FIRE 6th & University", from: 0xA1, id: 101, at: now - 240), // the same transmission again
             Sample.text("#FIRE ON UNIVERSITY", from: 0xA2, id: 102, at: now - 200),
@@ -138,13 +144,26 @@ enum Sample {
         return wrap(3, m.data)
     }
 
-    static func node(_ number: UInt64, _ name: String) -> Data {
+    /// What a radio's own list says. It never says how exact a location is.
+    static func node(_ number: UInt64, _ name: String, at place: (lat: Double, lon: Double)? = nil, heard: UInt32 = 0,
+                     role: UInt64 = 0, byHand: Bool = false, viaInternet: Bool = false) -> Data {
         var user = ProtoWriter()
         user.string(2, name)
         user.string(3, String(name.prefix(4)))
+        if role > 0 { user.varint(7, role) }
         var n = ProtoWriter()
         n.varint(1, number)
         n.bytes(2, user.data)
+        if let place {
+            var p = ProtoWriter()
+            p.fixed32(1, UInt32(bitPattern: Int32((place.lat * 1e7).rounded())))
+            p.fixed32(2, UInt32(bitPattern: Int32((place.lon * 1e7).rounded())))
+            if heard > 0 { p.fixed32(4, heard) }
+            if byHand { p.varint(5, 1) }
+            n.bytes(3, p.data)
+        }
+        if heard > 0 { n.fixed32(5, heard) }
+        if viaInternet { n.varint(8, 1) }
         return wrap(4, n.data)
     }
 

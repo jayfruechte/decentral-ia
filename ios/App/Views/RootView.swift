@@ -83,7 +83,11 @@ struct MapScreen: View {
                    lines: model.lines, measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
                    preview: { model.liveDrawing = $0 }, measured: { model.measuring = $0 },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
-                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus,
+                   openPlace: { model.openPlace = $0 },
+                   // Where they are now says nothing about an earlier moment.
+                   antennas: model.showingAntennas && model.measuring == nil && model.lookingBack == nil ? model.antennas.all : [],
+                   myAntenna: model.antennas.mine, ringed: model.antennas.all.first { $0.id == model.ringedAntenna },
+                   openAntennas: { model.openAntennas = $0.map(\.id); model.ringedAntenna = $0.count == 1 ? $0[0].id : nil }, focus: model.mapFocus,
                    coverage: model.showingCoverage ? model.coverage : [], maps: model.maps,
                    alerts: model.lookingBack == nil ? AlertOutline.outlines(model.weatherAlerts.map(\.alert)) : [])
             .ignoresSafeArea(edges: .top)
@@ -106,7 +110,7 @@ struct MapScreen: View {
                 VStack(spacing: 10) {
                     mapButton(model.filter.isOn ? "Filters are on" : "Filters",
                               model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") { filtering = true }
-                    mapButton("Useful places", model.shownPlaces.isEmpty ? "building.2" : "building.2.fill") { finding = true }
+                    mapButton("Places and antennas", model.shownPlaces.isEmpty ? "building.2" : "building.2.fill") { finding = true }
                     mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
                         model.lookingBack = nil
                         if model.measuring == nil { model.measuring = Drawing() } else { stopMeasuring() }
@@ -139,6 +143,9 @@ struct MapScreen: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.openPlace = nil } } }
                 }
                 .presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: Binding(get: { !model.openAntennas.isEmpty }, set: { if !$0 { model.openAntennas = [] } })) {
+                AntennasHereScreen(ids: model.openAntennas).presentationDetents([.medium, .large])
             }
             .sheet(item: $model.editingNote) { NoteEditor(note: $0).presentationDetents([.medium]) }
             .overlay(alignment: .bottomLeading) {
