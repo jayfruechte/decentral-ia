@@ -41,6 +41,12 @@ struct RootView: View {
             Text(model.mapProblem ?? "")
         }
         .sheet(item: $model.openedReports) { ImportScreen(opened: $0) }
+        .sheet(item: $model.openedLayer) { opened in
+            OpenedLayerScreen(opened: opened) { focus in
+                model.mapFocus = focus
+                tab = .map
+            }
+        }
         .alert("That file couldn't be opened", isPresented: Binding(get: { openProblem != nil }, set: { if !$0 { openProblem = nil } })) {
         } message: {
             Text(openProblem ?? "")
@@ -80,10 +86,15 @@ struct MapScreen: View {
         @Bindable var model = model
         OfflineMap(reports: model.pins, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
                    openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
-                   lines: model.lines, measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
+                   lines: model.lines, layers: model.layers.filter { !$0.isHidden }, openLayer: { model.shownLayer = $0 },
+                   measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
                    preview: { model.liveDrawing = $0 }, measured: { model.measuring = $0 },
                    places: model.places.places.filter { model.shownPlaces.contains($0.kind) },
-                   openPlace: { model.openPlace = $0 }, focus: model.mapFocus,
+                   openPlace: { model.openPlace = $0 },
+                   // Where they are now says nothing about an earlier moment.
+                   antennas: model.showingAntennas && model.measuring == nil && model.lookingBack == nil ? model.antennas.all : [],
+                   myAntenna: model.antennas.mine, ringed: model.antennas.all.first { $0.id == model.ringedAntenna },
+                   openAntennas: { model.openAntennas = $0.map(\.id); model.ringedAntenna = $0.count == 1 ? $0[0].id : nil }, focus: model.mapFocus,
                    coverage: model.showingCoverage ? model.coverage : [], maps: model.maps,
                    alerts: model.lookingBack == nil ? AlertOutline.outlines(model.weatherAlerts.map(\.alert)) : [])
             .ignoresSafeArea(edges: .top)
@@ -106,7 +117,7 @@ struct MapScreen: View {
                 VStack(spacing: 10) {
                     mapButton(model.filter.isOn ? "Filters are on" : "Filters",
                               model.filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") { filtering = true }
-                    mapButton("Useful places", model.shownPlaces.isEmpty ? "building.2" : "building.2.fill") { finding = true }
+                    mapButton("Places and antennas", model.shownPlaces.isEmpty ? "building.2" : "building.2.fill") { finding = true }
                     mapButton(model.measuring == nil ? "Measure" : "Stop measuring", model.measuring == nil ? "ruler" : "ruler.fill") {
                         model.lookingBack = nil
                         if model.measuring == nil { model.measuring = Drawing() } else { stopMeasuring() }
@@ -137,6 +148,18 @@ struct MapScreen: View {
                 NavigationStack {
                     UsefulPlaceDetail(place: place) { model.openPlace = nil }
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.openPlace = nil } } }
+                }
+                .presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: Binding(get: { !model.openAntennas.isEmpty }, set: { if !$0 { model.openAntennas = [] } })) {
+                AntennasHereScreen(ids: model.openAntennas).presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: Binding(get: { model.shownLayer != nil }, set: { if !$0 { model.shownLayer = nil } })) {
+                NavigationStack {
+                    if let id = model.shownLayer {
+                        LayerDetail(id: id) { model.shownLayer = nil }
+                            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.shownLayer = nil } } }
+                    }
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -671,6 +694,7 @@ struct RadioScreen: View {
                     NavigationLink("Your categories") { CategoriesScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
+                    NavigationLink("Shared map layers") { LayersScreen(showMap: showMap) }
                     NavigationLink("Sync with your desktop") { SyncScreen() }
                     NavigationLink("Bitcoin transactions") { BitcoinScreen() }
                     NavigationLink("Maps") { MapsScreen(show: showMap) }

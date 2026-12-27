@@ -16,6 +16,9 @@ struct OfflineMap: UIViewRepresentable {
     var openStack: ([Report]) -> Void = { _ in }
     var moved: (Coordinate) -> Void = { _ in }
     var lines: [MapLine] = []
+    /// Other people's, drawn in another color.
+    var layers: [HeldLayer] = []
+    var openLayer: (HeldLayer.ID) -> Void = { _ in }
     /// While not nil, taps add to the path and don't open pins.
     var measuring: Drawing?
     var shape = Drawing.Shape.points
@@ -24,6 +27,11 @@ struct OfflineMap: UIViewRepresentable {
     var measured: (Drawing) -> Void = { _ in }
     var places: [UsefulPlace] = []
     var openPlace: (UsefulPlace) -> Void = { _ in }
+    var antennas: [Antenna] = []
+    var myAntenna: UInt32?
+    var ringed: Antenna?
+    /// Called with none when the tap wasn't on one.
+    var openAntennas: ([Antenna]) -> Void = { _ in }
     var focus: MapFocus?
     var coverage: [CoverageCell] = []
     /// Added maps. The map is drawn again when they change.
@@ -67,8 +75,10 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.use(maps, on: map)
         context.coordinator.show(reports, on: map)
         context.coordinator.show(notes, on: map)
+        context.coordinator.show(layers, on: map)
         context.coordinator.draw(lines, measuring, on: map)
         context.coordinator.dragToDraw(on: map)
+        context.coordinator.show(antennas, ringed: ringed, on: map)
         context.coordinator.show(places, on: map)
         context.coordinator.show(coverage, on: map)
         context.coordinator.show(alerts, on: map)
@@ -97,6 +107,13 @@ struct OfflineMap: UIViewRepresentable {
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     }
+
+    final class SharedNotePin: MLNPointAnnotation {
+        var layer = HeldLayer.ID(publicKey: Data(), layer: "")
+        var text = ""
+    }
+    final class SharedLine: MLNPolyline {}
+    final class SharedArea: MLNPolygon {}
 
     /// The path being measured, drawn in another color than saved lines.
     final class Measure: MLNPolyline {}
@@ -207,8 +224,10 @@ struct OfflineMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             shownPlaces = []
+            (shownAntennas, shownRing) = ([], nil)
             shownCoverage = []
             shownAlerts = []
+            show(parent.antennas, ringed: parent.ringed, on: mapView)
             show(parent.places, on: mapView)
             show(parent.coverage, on: mapView)
             show(parent.alerts, on: mapView)
@@ -247,6 +266,108 @@ struct OfflineMap: UIViewRepresentable {
             names.textHaloWidth = NSExpression(forConstantValue: 1.5)
             names.minimumZoomLevel = 13
             style.addLayer(names)
+        }
+
+        private static let antennaLayer = "antennas"
+        private var shownAntennas: [Antenna] = []
+        private var shownRing: Antenna?
+
+        /// Drawn into the map itself, under every pin, like useful places.
+        func show(_ antennas: [Antenna], ringed: Antenna?, on map: MLNMapView) {
+            guard antennas != shownAntennas || ringed != shownRing, let style = map.style else { return }
+            (shownAntennas, shownRing) = (antennas, ringed)
+            // Radios that share only roughly where they are often land on exactly the same spot.
+            let now = Date()
+            let spots = Dictionary(grouping: antennas, by: \.coordinate).values.map { here in
+                let first = here[0], feature = MLNPointFeature()
+                feature.coordinate = CLLocationCoordinate2D(latitude: first.coordinate.latitude, longitude: first.coordinate.longitude)
+                feature.attributes = ["icon": Self.antennaIcon(exact: here.contains(where: \.isExact), mine: here.contains { $0.id == parent.myAntenna }),
+                                      "name": here.count > 1 ? "\(here.count) radios" : first.short,
+                                      "opacity": here.allSatisfy { $0.isOld(at: now) } ? 0.55 : 1]
+                return feature
+            }
+            let area = ringed.flatMap { antenna -> MLNPolygonFeature? in
+                guard !antenna.isExact, let meters = antenna.position.uncertainty else { return nil }
+                let middle = antenna.coordinate
+                let edge = Coordinate(latitude: middle.latitude + meters / 111_320, longitude: middle.longitude)
+                let points = Drawing.circle(center: middle, edge: edge).points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                return MLNPolygonFeature(coordinates: points, count: UInt(points.count))
+            }
+            let points = MLNShapeCollectionFeature(shapes: spots), ring = MLNShapeCollectionFeature(shapes: area.map { [$0] } ?? [])
+            if let source = style.source(withIdentifier: Self.antennaLayer) as? MLNShapeSource,
+               let ringSource = style.source(withIdentifier: Self.antennaLayer + "-area") as? MLNShapeSource {
+                source.shape = points
+                ringSource.shape = ring
+                return
+            }
+            for exact in [true, false] {
+                for mine in [true, false] { style.setImage(Self.antennaImage(exact: exact, mine: mine), forName: Self.antennaIcon(exact: exact, mine: mine)) }
+            }
+            let ringSource = MLNShapeSource(identifier: Self.antennaLayer + "-area", shape: ring)
+            style.addSource(ringSource)
+            let fill = MLNFillStyleLayer(identifier: Self.antennaLayer + "-area", source: ringSource)
+            fill.fillColor = NSExpression(forConstantValue: Self.antennaColor)
+            fill.fillOpacity = NSExpression(forConstantValue: 0.1)
+            style.addLayer(fill)
+            let edge = MLNLineStyleLayer(identifier: Self.antennaLayer + "-edge", source: ringSource)
+            edge.lineColor = NSExpression(forConstantValue: Self.antennaColor)
+            edge.lineWidth = NSExpression(forConstantValue: 2)
+            edge.lineDashPattern = NSExpression(forConstantValue: [3, 2])
+            style.addLayer(edge)
+            let source = MLNShapeSource(identifier: Self.antennaLayer, shape: points)
+            style.addSource(source)
+            let icons = MLNSymbolStyleLayer(identifier: Self.antennaLayer, source: source)
+            icons.iconImageName = NSExpression(forKeyPath: "icon")
+            icons.iconAllowsOverlap = NSExpression(forConstantValue: true)
+            icons.iconOpacity = NSExpression(forKeyPath: "opacity")
+            style.addLayer(icons)
+            let names = MLNSymbolStyleLayer(identifier: Self.antennaLayer + "-names", source: source)
+            names.text = NSExpression(forKeyPath: "name")
+            names.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular"])
+            names.textFontSize = NSExpression(forConstantValue: 12)
+            names.textAnchor = NSExpression(forConstantValue: "top")
+            names.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.3)))
+            names.textColor = NSExpression(forConstantValue: Self.antennaColor)
+            names.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            names.textHaloWidth = NSExpression(forConstantValue: 1.5)
+            style.addLayer(names)
+        }
+
+        private static let antennaColor = UIColor(red: 0.04, green: 0.36, blue: 0.40, alpha: 1)
+        private static func antennaIcon(exact: Bool, mine: Bool) -> String { "antenna" + (exact ? "" : "-vague") + (mine ? "-mine" : "") }
+
+        /// Solid when the location is exact, dashed when it isn't or the radio doesn't say. Yours has a gold ring.
+        private static func antennaImage(exact: Bool, mine: Bool) -> UIImage {
+            let size = CGSize(width: 34, height: 34)
+            return UIGraphicsImageRenderer(size: size).image { _ in
+                if mine {
+                    UIColor(red: 0.95, green: 0.71, blue: 0.20, alpha: 1).setFill()
+                    UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 34, height: 34)).fill()
+                }
+                let circle = UIBezierPath(ovalIn: CGRect(x: 4, y: 4, width: 26, height: 26))
+                (exact ? antennaColor : .white).setFill()
+                circle.fill()
+                (exact ? UIColor.white : antennaColor).setStroke()
+                circle.lineWidth = 2
+                if !exact { circle.setLineDash([4, 2.8], count: 2, phase: 0) }
+                circle.stroke()
+                let symbol = UIImage(systemName: "antenna.radiowaves.left.and.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))?
+                    .withTintColor(exact ? .white : antennaColor, renderingMode: .alwaysOriginal)
+                if let symbol {
+                    let scale = min(1, 17 / max(symbol.size.width, symbol.size.height))
+                    let fit = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
+                    symbol.draw(in: CGRect(x: 17 - fit.width / 2, y: 17 - fit.height / 2, width: fit.width, height: fit.height))
+                }
+            }
+        }
+
+        /// The radios under a finger, or none.
+        private func antennas(at point: CGPoint, on map: MLNMapView) -> (found: [Antenna], distance: CGFloat) {
+            let near = shownAntennas.map { antenna -> (antenna: Antenna, distance: CGFloat) in
+                let spot = map.convert(CLLocationCoordinate2D(latitude: antenna.coordinate.latitude, longitude: antenna.coordinate.longitude), toPointTo: map)
+                return (antenna, hypot(spot.x - point.x, spot.y - point.y))
+            }.filter { $0.distance <= 22 }
+            return (near.map(\.antenna), near.map(\.distance).min() ?? .infinity)
         }
 
         private static let coverageLayer = "coverage"
@@ -313,7 +434,7 @@ struct OfflineMap: UIViewRepresentable {
 
         private func openPlace(at point: CGPoint, on map: MLNMapView) {
             // A report or note under the finger wins.
-            let covered = (Array(pins.values) as [MLNPointAnnotation] + Array(notePins.values)).contains {
+            let covered = (Array(pins.values) as [MLNPointAnnotation] + Array(notePins.values) + sharedNotes).contains {
                 let spot = map.convert($0.coordinate, toPointTo: map)
                 return abs(spot.x - point.x) <= 22 && abs(spot.y - point.y) <= 22
             }
@@ -325,7 +446,9 @@ struct OfflineMap: UIViewRepresentable {
                 let spot = map.convert(feature.coordinate, toPointTo: map)
                 return (shownPlaces[i], hypot(spot.x - point.x, spot.y - point.y))
             }.min { $0.1 < $1.1 }
-            if let closest { parent.openPlace(closest.0) }
+            let antennas = antennas(at: point, on: map)
+            if let closest, closest.1 < antennas.distance { return parent.openPlace(closest.0) }
+            parent.openAntennas(antennas.found)
         }
 
         private static let placeColor = UIColor(red: 0.10, green: 0.30, blue: 0.45, alpha: 1)
@@ -383,12 +506,38 @@ struct OfflineMap: UIViewRepresentable {
             map.addAnnotations(drawn)
         }
 
+        private var shownLayers: [HeldLayer] = []
+        private var drawnLayers: [MLNAnnotation] = []
+        private var sharedNotes: [SharedNotePin] { drawnLayers.compactMap { $0 as? SharedNotePin } }
+
+        func show(_ layers: [HeldLayer], on map: MLNMapView) {
+            guard layers != shownLayers else { return }
+            shownLayers = layers
+            map.removeAnnotations(drawnLayers)
+            var areas: [MLNAnnotation] = [], paths: [MLNAnnotation] = [], pins: [MLNAnnotation] = []
+            for held in layers {
+                for item in held.layer.items {
+                    let points = item.coordinates.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                    if item.isNote {
+                        let pin = SharedNotePin()
+                        (pin.coordinate, pin.layer, pin.text) = (points[0], held.id, item.title)
+                        pins.append(pin)
+                    } else {
+                        if item.isArea { areas.append(SharedArea(coordinates: points, count: UInt(points.count))) }
+                        paths.append(SharedLine(coordinates: points, count: UInt(points.count)))
+                    }
+                }
+            }
+            drawnLayers = areas + paths + pins
+            map.addAnnotations(drawnLayers)
+        }
+
         func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor {
-            annotation is Measure ? .black : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
+            annotation is SharedLine ? OfflineMap.sharedColor : annotation is Measure ? .black : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
         }
 
         func mapView(_ mapView: MLNMapView, fillColorForPolygonAnnotation annotation: MLNPolygon) -> UIColor {
-            UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
+            annotation is SharedArea ? OfflineMap.sharedColor : UIColor(red: 0.55, green: 0.36, blue: 0.0, alpha: 1)
         }
 
         func mapView(_ mapView: MLNMapView, alphaForShapeAnnotation annotation: MLNShape) -> CGFloat { annotation is MLNPolygon ? 0.18 : 1 }
@@ -467,6 +616,11 @@ struct OfflineMap: UIViewRepresentable {
                 view.show(pin.note)
                 return view
             }
+            if let pin = annotation as? SharedNotePin {
+                let view = PinView(reuseIdentifier: nil)
+                view.show(shared: pin.text)
+                return view
+            }
             guard let pin = annotation as? Pin else { return nil }
             let view = PinView(reuseIdentifier: nil)
             view.show(pin.report, count: pin.count)
@@ -477,6 +631,7 @@ struct OfflineMap: UIViewRepresentable {
             mapView.deselectAnnotation(annotation, animated: false)
             guard parent.measuring == nil else { return }
             if let pin = annotation as? NotePin { return parent.openNote(pin.note) }
+            if let pin = annotation as? SharedNotePin { return parent.openLayer(pin.layer) }
             guard let pin = annotation as? Pin else { return }
             // Anything under the same fingertip goes in one list, distress first, then newest.
             let spot = mapView.convert(pin.coordinate, toPointTo: mapView)
@@ -495,23 +650,35 @@ struct OfflineMap: UIViewRepresentable {
         }
     }
 
+    /// Other people's drawings.
+    static let sharedColor = UIColor(red: 0.64, green: 0.10, blue: 0.36, alpha: 1)
+
     final class PinView: MLNAnnotationView {
         /// Square and pale, so a note of yours never looks like a report.
         func show(_ note: MapNote) {
+            noteBadge(ink: .black, paper: UIColor(red: 1, green: 0.88, blue: 0.45, alpha: 1))
+            accessibilityLabel = "Your note: \(note.text)"
+        }
+
+        func show(shared text: String) {
+            noteBadge(ink: OfflineMap.sharedColor, paper: UIColor(red: 1, green: 0.90, blue: 0.95, alpha: 1))
+            accessibilityLabel = "Shared note: \(text)"
+        }
+
+        private func noteBadge(ink: UIColor, paper: UIColor) {
             frame = CGRect(x: 0, y: 0, width: 44, height: 44)
             let badge = UIImageView(image: UIImage(systemName: "note.text",
                                                    withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)))
             badge.frame = bounds.insetBy(dx: 8, dy: 8)
             badge.contentMode = .center
-            badge.tintColor = .black
-            badge.backgroundColor = UIColor(red: 1, green: 0.88, blue: 0.45, alpha: 1)
+            badge.tintColor = ink
+            badge.backgroundColor = paper
             badge.layer.cornerRadius = 5
             badge.layer.borderWidth = 1.5
-            badge.layer.borderColor = UIColor.black.cgColor
+            badge.layer.borderColor = ink.cgColor
             addSubview(badge)
             isAccessibilityElement = true
             accessibilityTraits = .button
-            accessibilityLabel = "Your note: \(note.text)"
         }
 
         func show(_ report: Report, count: Int = 1) {

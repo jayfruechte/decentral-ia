@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SQLite3
 
@@ -341,6 +342,18 @@ final class Store {
                     time INTEGER, heard_at REAL, frame BLOB, PRIMARY KEY(channel, public_key, from_node, packet, digest))
                     """)
                 try run("PRAGMA user_version = 13")
+            }
+        }
+        if version < 14 {
+            try transaction {
+                // Other people's, kept apart from the owner's own notes and lines so sync never copies them.
+                try run("""
+                    CREATE TABLE layers(public_key BLOB, layer TEXT, revision INTEGER, content BLOB, added_at REAL, \
+                    hidden INTEGER DEFAULT 0, PRIMARY KEY(public_key, layer))
+                    """)
+                // Ones the owner shares. The picks are sync IDs.
+                try run("CREATE TABLE my_layers(layer TEXT PRIMARY KEY, name TEXT, picks TEXT, public_key BLOB, revision INTEGER, content BLOB)")
+                try run("PRAGMA user_version = 14")
             }
         }
     }
@@ -950,17 +963,102 @@ final class Store {
 
     /// What sync compares: the owner's reviews and private map.
     func syncState() throws -> Sync.PhoneState {
-        let ids = try ["notes", "lines"].map { table in
-            Dictionary(uniqueKeysWithValues: try rows("SELECT id, uid FROM \(table)") { ($0.int(0), $0.string(1) ?? "") })
-        }
         // Distress messages stay out of it, as on the desktop.
         let items = try reports().filter { $0.category != .sos }.map {
             Sync.PhoneState.Item(report: $0, text: Sync.hash($0.text), review: $0.syncReview)
         }
-        let marks = try notes().map { Sync.Mark(uid: ids[0][$0.id] ?? "", kind: "note", title: $0.text, points: [Sync.micro($0.place)]) }
-            + lines().map { Sync.Mark(uid: ids[1][$0.id] ?? "", kind: "line", title: $0.name, points: $0.points.map(Sync.micro)) }
-        return Sync.PhoneState(items: items, marks: marks)
+        return Sync.PhoneState(items: items, marks: try marks())
     }
+
+    /// The owner's notes, lines and areas.
+    func marks() throws -> [Sync.Mark] {
+        let ids = try ["notes", "lines"].map { table in
+            Dictionary(uniqueKeysWithValues: try rows("SELECT id, uid FROM \(table)") { ($0.int(0), $0.string(1) ?? "") })
+        }
+        return try notes().map { Sync.Mark(uid: ids[0][$0.id] ?? "", kind: "note", title: $0.text, points: [Sync.micro($0.place)]) }
+            + lines().map { Sync.Mark(uid: ids[1][$0.id] ?? "", kind: "line", title: $0.name, points: $0.points.map(Sync.micro)) }
+    }
+
+    // MARK: Shared layers
+
+    func layers() throws -> [HeldLayer] {
+        try rows("SELECT public_key, content, hidden FROM layers ORDER BY added_at DESC, rowid DESC") { row -> HeldLayer? in
+            guard let key = row.data(0), let layer = row.data(1).flatMap(SharedLayer.init(content:)) else { return nil }
+            return HeldLayer(publicKey: key, layer: layer, isHidden: row.int(2) == 1)
+        }.compactMap { $0 }
+    }
+
+    func news(_ signed: SharedLayer.Signed) throws -> LayerNews {
+        if try myKeys().contains(signed.publicKey) { return .mine }
+        let old = try rows("SELECT revision, content FROM layers WHERE public_key = ? AND layer = ?", [signed.publicKey, signed.layer.id]) {
+            (revision: Int($0.int(0)), content: $0.data(1))
+        }.first
+        guard let old else { return .new }
+        if old.content == signed.content { return .same }
+        if old.revision == signed.layer.revision { return .differs }
+        return old.revision < signed.layer.revision ? .update : .older
+    }
+
+    /// Adds a layer, or replaces the version that's here. An older one never replaces a newer one.
+    func add(_ signed: SharedLayer.Signed, at date: Date = Date()) throws {
+        try transaction {
+            let news = try news(signed)
+            guard news.canAdd else { return }
+            if news == .new, try rows("SELECT COUNT(*) FROM layers", read: { $0.int(0) }).first ?? 0 >= 50 { throw LayerProblem.full }
+            try run("""
+                INSERT INTO layers(public_key, layer, revision, content, added_at) VALUES(?,?,?,?,?) ON CONFLICT(public_key, layer) \
+                DO UPDATE SET revision = excluded.revision, content = excluded.content, added_at = excluded.added_at
+                """, [signed.publicKey, signed.layer.id, Int64(signed.layer.revision), signed.content, date.timeIntervalSince1970])
+        }
+    }
+
+    func hide(_ id: HeldLayer.ID, _ hidden: Bool) throws {
+        try run("UPDATE layers SET hidden = ? WHERE public_key = ? AND layer = ?", [Int64(hidden ? 1 : 0), id.publicKey, id.layer])
+    }
+
+    func remove(_ id: HeldLayer.ID) throws { try run("DELETE FROM layers WHERE public_key = ? AND layer = ?", [id.publicKey, id.layer]) }
+
+    func myLayers() throws -> [MyLayer] {
+        let here = Set(try marks().map(\.uid))
+        return try rows("SELECT layer, name, picks, revision FROM my_layers ORDER BY rowid DESC") {
+            MyLayer(id: $0.string(0) ?? "", name: $0.string(1) ?? "", picks: ($0.string(2) ?? "").split(separator: " ").map(String.init).filter(here.contains),
+                    made: Date(timeIntervalSince1970: Double($0.int(3))))
+        }
+    }
+
+    /// Remembers what was picked and returns the file. If nothing changed, it holds the same content as last time.
+    func makeLayer(_ id: String?, name: String, picks: [String], key: Curve25519.Signing.PrivateKey, at date: Date = Date()) throws -> (id: String, file: Data) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.unicodeScalars.count <= SharedLayer.maxName else { throw LayerProblem.name }
+        var result: (id: String, file: Data)?
+        try transaction {
+            let marks = Dictionary(uniqueKeysWithValues: try marks().map { ($0.uid, $0) })
+            guard !picks.isEmpty, picks.allSatisfy({ marks[$0] != nil }) else { throw LayerProblem.nothing }
+            let items = picks.compactMap { marks[$0] }.map { SharedLayer.Item(kind: $0.kind, title: $0.title, points: $0.points) }
+            let old = try rows("SELECT public_key, revision, content FROM my_layers WHERE layer = ?", [id ?? ""]) {
+                (key: $0.data(0), revision: Int($0.int(1)), content: $0.data(2))
+            }.first
+            guard id == nil || old != nil else { throw LayerProblem.gone }
+            let publicKey = key.publicKey.rawRepresentation
+            var content = old?.content
+            var layer = content.flatMap(SharedLayer.init(content:))
+            if layer == nil || old?.key != publicKey || layer?.name != name || layer?.items != items {
+                let next = SharedLayer(id: id ?? Sync.newUID(), revision: max(Int(date.timeIntervalSince1970), (old?.revision ?? 0) + 1), name: name, items: items)
+                guard next.isUsable else { throw LayerProblem.tooMuch }
+                (layer, content) = (next, try next.encoded())
+            }
+            guard let layer, let content else { return }
+            result = (layer.id, try SharedLayer.seal(content, key: key))
+            try run("""
+                INSERT INTO my_layers VALUES(?,?,?,?,?,?) ON CONFLICT(layer) DO UPDATE SET name = excluded.name, picks = excluded.picks, \
+                public_key = excluded.public_key, revision = excluded.revision, content = excluded.content
+                """, [layer.id, name, picks.joined(separator: " "), publicKey, Int64(layer.revision), content])
+        }
+        guard let result else { throw LayerProblem.nothing }
+        return result
+    }
+
+    func forgetMyLayer(_ id: String) throws { try run("DELETE FROM my_layers WHERE layer = ?", [id]) }
 
     func syncBase() throws -> Sync.Base? {
         try rows("SELECT base FROM sync") { $0.data(0) }.first?.flatMap { try? JSONDecoder().decode(Sync.Base.self, from: $0) }
@@ -991,6 +1089,8 @@ final class Store {
             }
             for (old, new) in plan.renamed {
                 for table in ["notes", "lines"] { try run("UPDATE \(table) SET uid = ? WHERE uid = ?", [new, old]) }
+                // What was picked for a shared layer stays picked.
+                try run("UPDATE my_layers SET picks = REPLACE(picks, ?, ?)", [old, new])
             }
             let before = plan.renamedBefore
             for uid in Set(before.keys).union(plan.phoneAfter.keys).sorted() where before[uid] != plan.phoneAfter[uid] {
