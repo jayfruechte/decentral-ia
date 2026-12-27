@@ -45,6 +45,7 @@ struct Report: Identifiable, Equatable {
     var channel = ""
     /// Other transmissions of this same signed report.
     var repeats: [ReportKey] = []
+    var checks = ReportChecks()
     /// It came in a file from someone nearby. This phone's radio never heard it.
     var fromFile = false
     /// What people have added since, oldest first.
@@ -327,6 +328,16 @@ final class Store {
                 try run("PRAGMA user_version = 12")
             }
         }
+        if version < 13 {
+            try transaction {
+                // The latest word from each key about each report, kept because one can arrive before its report.
+                try run("""
+                    CREATE TABLE checks(channel TEXT, public_key BLOB, from_node INTEGER, packet INTEGER, digest BLOB, checked INTEGER, \
+                    time INTEGER, heard_at REAL, frame BLOB, PRIMARY KEY(channel, public_key, from_node, packet, digest))
+                    """)
+                try run("PRAGMA user_version = 13")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -513,7 +524,7 @@ final class Store {
             report.repeats = others.filter { $0 != report.key }
             return report
         }
-        return FollowUp.attach(try followUps(mine: mine), to: kept)
+        return FollowUp.attach(try followUps(mine: mine), to: try withChecks(kept, mine: mine))
     }
 
 
@@ -803,6 +814,66 @@ final class Store {
         }
     }
 
+    // MARK: Shared checks
+
+    static let keptChecks = 500
+
+    /// Keeps the latest from each key about each report. True if this one is news.
+    @discardableResult
+    func save(_ check: SharedCheck, frame: Data, channel: String, at date: Date, keep: Int = keptChecks) throws -> Bool {
+        let (last, about) = (try self.check(check.subject, by: check.publicKey, channel: channel), check.subject)
+        // At the same time, the one that takes it back wins.
+        if let last, check.time < last.time || (check.time == last.time && (check.checked || !last.checked)) { return false }
+        try run("INSERT OR REPLACE INTO checks VALUES(?,?,?,?,?,?,?,?,?)",
+                [channel, check.publicKey, Int64(about.from), Int64(about.packet), about.digest, Int64(check.checked ? 1 : 0),
+                 Int64(check.time), date.timeIntervalSince1970, frame])
+        // The oldest from unknown keys go first, so strangers can't push out contacts. The owner's own always stay.
+        try run("""
+            DELETE FROM checks WHERE rowid IN (SELECT k.rowid FROM checks k LEFT JOIN contacts c ON c.public_key = k.public_key \
+            WHERE k.public_key NOT IN (SELECT public_key FROM my_keys) \
+            ORDER BY c.public_key IS NOT NULL AND c.revoked = 0 DESC, k.heard_at DESC, k.rowid DESC LIMIT -1 OFFSET ?)
+            """, [Int64(keep)])
+        return true
+    }
+
+    func check(_ about: SharedCheck.Subject, by key: Data, channel: String) throws -> SharedCheck? {
+        try rows("SELECT frame FROM checks WHERE channel = ? AND public_key = ? AND from_node = ? AND packet = ? AND digest = ?",
+                 [channel, key, Int64(about.from), Int64(about.packet), about.digest]) { $0.data(0) }.first?.flatMap(SharedCheck.init)
+    }
+
+    func forgetCheck(_ about: SharedCheck.Subject, by key: Data, channel: String) throws {
+        try run("DELETE FROM checks WHERE channel = ? AND public_key = ? AND from_node = ? AND packet = ? AND digest = ?",
+                [channel, key, Int64(about.from), Int64(about.packet), about.digest])
+    }
+
+    /// Adds who says they checked each report. Contacts can change, so this is worked out each time.
+    private func withChecks(_ reports: [Report], mine: Set<Data>) throws -> [Report] {
+        struct About: Hashable { var channel: String; var subject: SharedCheck.Subject }
+        struct Said { var key: Data; var checked: Bool; var frame: Data; var callsign: String?; var revoked: Bool }
+        let all = try rows("""
+            SELECT k.channel, k.from_node, k.packet, k.digest, k.public_key, k.checked, k.frame, c.callsign, c.revoked \
+            FROM checks k LEFT JOIN contacts c ON c.public_key = k.public_key ORDER BY c.callsign, k.heard_at
+            """) { row in
+            (About(channel: row.string(0) ?? "", subject: .init(from: UInt32(truncatingIfNeeded: row.int(1)), packet: UInt32(truncatingIfNeeded: row.int(2)),
+                                                                digest: row.data(3) ?? Data())),
+             Said(key: row.data(4) ?? Data(), checked: row.int(5) == 1, frame: row.data(6) ?? Data(), callsign: row.string(7), revoked: row.int(8) == 1))
+        }
+        guard !all.isEmpty else { return reports }
+        let said = Dictionary(grouping: all, by: \.0), queue = try outgoing().filter { $0.kind == .check }
+        return reports.map { report in
+            guard let subject = report.checkSubject, let about = said[About(channel: report.channel, subject: subject)] else { return report }
+            var report = report
+            for (_, one) in about where !one.revoked {
+                if mine.contains(one.key) {
+                    if !report.isOwn { report.checks.mine = .init(checked: one.checked, item: queue.last { $0.data == one.frame }) }
+                } else if one.checked, one.key != report.signerKey {
+                    if let name = one.callsign { report.checks.contacts.append(name) } else { report.checks.unknown += 1 }
+                }
+            }
+            return report
+        }
+    }
+
     // MARK: Signatures and contacts
 
     /// Keeps a valid companion, the newest 256 of them.
@@ -968,6 +1039,15 @@ final class Store {
         try transaction {
             try run("INSERT INTO contacts VALUES(?,?,1) ON CONFLICT(public_key) DO UPDATE SET revoked = 1", [publicKey, callsign])
             let queue = try outgoing()
+            for var check in queue where check.kind == .check && check.signingKey == publicKey {
+                switch check.state {
+                case .waiting, .failed: try drop(check)
+                case .uncertain:
+                    check.state = .dismissed
+                    try update(check)
+                case .sending, .sent, .dismissed: break
+                }
+            }
             for companion in queue where companion.signingKey == publicKey && companion.state != .sent {
                 guard var report = queue.first(where: { $0.id == companion.parent }) else { continue }
                 switch report.state {

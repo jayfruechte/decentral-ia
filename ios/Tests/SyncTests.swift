@@ -367,7 +367,7 @@ final class SyncTests: XCTestCase {
         try addNote("Older")
         store = nil
         XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "ALTER TABLE notes DROP COLUMN uid; ALTER TABLE lines DROP COLUMN uid; DROP TABLE sync; PRAGMA user_version = 11", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "ALTER TABLE notes DROP COLUMN uid; ALTER TABLE lines DROP COLUMN uid; DROP TABLE sync; DROP TABLE checks; PRAGMA user_version = 11", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
         store = try Store(url: url)
         let first = try store.syncState().marks
