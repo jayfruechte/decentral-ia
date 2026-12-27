@@ -1,9 +1,27 @@
 import { Coverage, type CoverageStatus } from "./Coverage";
 import { Weather, type WeatherStatus } from "./Weather";
+import { Antennas } from "./Antennas";
+import { SharedLayers } from "./SharedLayers";
+import type { Antenna } from "./antenna";
 import { Regions, metro, type Region } from "./Regions";
 import type { Place } from "./Places";
 import { Places } from "./Places";
 import { areaLabel, closed, geometry } from "./areas";
+import {
+  add as extend,
+  circle,
+  comesBack,
+  distance,
+  dots,
+  empty,
+  MAX,
+  radius,
+  simplify,
+  undo,
+  type Drawing,
+  type Point,
+  type Shape,
+} from "./drawing";
 import { PrivateMap, type Sketch } from "./PrivateMap";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { setWorkerUrl } from "maplibre-gl";
@@ -154,6 +172,7 @@ function Pin({
 export function Atlas({
   coverage,
   weather,
+  antennas,
   demo,
   connection,
   regions,
@@ -172,6 +191,7 @@ export function Atlas({
 }: {
   coverage?: CoverageStatus;
   weather?: WeatherStatus;
+  antennas: Antenna[];
   demo: boolean;
   connection: string;
   regions: Region[];
@@ -197,7 +217,10 @@ export function Atlas({
     [error, fail] = useState(""),
     [legend, toggle] = useState(false),
     // The path being measured; undefined when not measuring. It isn't saved or sent.
-    [measurement, trace] = useState<[number, number][]>();
+    [measurement, trace] = useState<Drawing>(),
+    // What a drag would add, while the button or finger is still down.
+    [live, preview] = useState<Drawing>(),
+    [shape, setShape] = useState<Shape>("points");
   const initialHome = useRef(false);
   useEffect(() => {
     if (!map || initialHome.current || !home) return;
@@ -205,14 +228,15 @@ export function Atlas({
     if (home !== metro.id && !selected) map.jumpTo({ center: homeCenter });
   }, [map, home]);
   // Report placement temporarily owns map clicks. Keep private work in memory.
-  const path = placing ? undefined : measurement;
+  const drawing = placing ? undefined : (live ?? measurement);
+  const path = drawing?.points;
   const stopMeasuring = () => {
     if (!path?.length || confirm("Discard this measurement?")) trace(undefined);
   };
   const [draft, edit] = useState<Sketch>(),
     [adding, add] = useState(false);
-  const mode = useRef({ adding, draft, placing });
-  mode.current = { adding, draft, placing };
+  const mode = useRef({ adding, draft, placing, shape });
+  mode.current = { adding, draft, placing, shape };
   const tracing = useRef(false);
   tracing.current = !!path;
   useEffect(() => {
@@ -243,8 +267,12 @@ export function Atlas({
           return;
         }
         if (tracing.current)
-          trace((p) =>
-            !p || closed(p) || p.length >= 500 ? p : [...p, [lng, lat]],
+          trace(
+            (d) =>
+              d &&
+              (mode.current.shape === "circle" && d.points.length === 1
+                ? circle(d.points[0], [lng, lat])
+                : extend(d, [[lng, lat]])),
           );
         else click.current(lng, lat);
       };
@@ -301,7 +329,7 @@ export function Atlas({
               },
             ]
           : []),
-        ...(path ?? []).map((p) => ({
+        ...(drawing ? dots(drawing) : []).map((p) => ({
           type: "Feature" as const,
           properties: {},
           geometry: { type: "Point" as const, coordinates: p },
@@ -338,7 +366,113 @@ export function Atlas({
     return () => {
       map.off("idle", show);
     };
-  }, [map, path]);
+  }, [map, drawing]);
+  // Freehand and circles are drawn by dragging, which otherwise moves the map.
+  const dragging =
+    !!measurement &&
+    !placing &&
+    !draft &&
+    shape !== "points" &&
+    !closed(measurement.points) &&
+    measurement.points.length < MAX;
+  useEffect(() => {
+    if (!map || !dragging) return;
+    const box = map.getCanvasContainer();
+    const touch = box.style.touchAction;
+    map.dragPan.disable();
+    box.style.touchAction = "none";
+    const base = measurement!;
+    let stroke: Point[] = [],
+      pointer: number | undefined,
+      moved = false,
+      result: Drawing | undefined;
+    const at = (e: PointerEvent): Point => {
+      const box = map.getCanvas().getBoundingClientRect();
+      return [e.clientX - box.left, e.clientY - box.top];
+    };
+    const place = (p: Point): Point => {
+      const { lng, lat } = map.unproject(p).wrap();
+      return [lng, lat];
+    };
+    const stop = () => {
+      pointer = undefined;
+      stroke = [];
+      result = undefined;
+      preview(undefined);
+    };
+    const down = (e: PointerEvent) => {
+      // A second finger means zooming, not drawing.
+      if (pointer !== undefined) return stop();
+      if (!e.isPrimary || e.button || e.shiftKey) return;
+      pointer = e.pointerId;
+      moved = false;
+      stroke = [at(e)];
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
+      const p = at(e),
+        last = stroke.at(-1)!;
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 4) return;
+      if (!moved) box.setPointerCapture(e.pointerId);
+      moved = true;
+      if (shape === "circle") result = circle(place(stroke[0]), place(p));
+      else {
+        stroke.push(p);
+        result = extend(
+          base,
+          simplify(stroke, MAX - base.points.length).map((i) =>
+            place(stroke[i]),
+          ),
+        );
+      }
+      preview(result);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
+      if (result) {
+        let done = result;
+        // Leave room for the point that closes it.
+        if (
+          shape === "freehand" &&
+          done.points.length >= 3 &&
+          done.points.length < MAX &&
+          comesBack(
+            done.points.map((p): Point => {
+              const { x, y } = map.project(p);
+              return [x, y];
+            }),
+          )
+        ) {
+          const points = [...done.points, done.points[0]];
+          done = { points, steps: [...done.steps.slice(0, -1), points.length] };
+        }
+        trace(done);
+      }
+      stop();
+    };
+    // The end of a drag isn't also a click on the map or a pin.
+    const click = (e: MouseEvent) => {
+      if (!moved) return;
+      moved = false;
+      e.stopPropagation();
+    };
+    box.addEventListener("pointerdown", down);
+    box.addEventListener("pointermove", move);
+    box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", stop);
+    box.addEventListener("click", click, true);
+    return () => {
+      map.dragPan.enable();
+      box.style.touchAction = touch;
+      box.removeEventListener("pointerdown", down);
+      box.removeEventListener("pointermove", move);
+      box.removeEventListener("pointerup", up);
+      box.removeEventListener("pointercancel", stop);
+      // The click arrives just after the drag ends.
+      setTimeout(() => box.removeEventListener("click", click, true));
+      preview(undefined);
+    };
+  }, [map, dragging, shape, measurement]);
   const picking =
     placing ||
     (!draft && (adding || (!!path && !closed(path) && path.length < 500)));
@@ -374,6 +508,7 @@ export function Atlas({
     if (reviewing || (!placing && (adding || measuring)))
       map?.getCanvas().focus({ preventScroll: true });
   }, [map, reviewing, adding, measuring, placing]);
+  const circleRadius = path && radius(path);
   const miles = (path ?? []).reduce(
     (total, p, i) => (i ? total + milesBetween(path![i - 1], p) : 0),
     0,
@@ -389,8 +524,12 @@ export function Atlas({
       edit({ kind: "note", title: "", points: [[r.lon!, r.lat!]] });
       return;
     }
-    if (path && !closed(path))
-      return path.length < 500 && trace([...path, [r.lon!, r.lat!]]);
+    if (measurement && !closed(measurement.points))
+      return trace(
+        shape === "circle" && measurement.points.length === 1
+          ? circle(measurement.points[0], [r.lon!, r.lat!])
+          : extend(measurement, [[r.lon!, r.lat!]]),
+      );
     const at = map!.project([r.lon!, r.lat!]);
     const near = placed.filter((o) => {
       const p = map!.project([o.lon!, o.lat!]);
@@ -470,6 +609,13 @@ export function Atlas({
           onPlaces={setExtras}
         />
         <Places extra={extras} map={map} paused={placing || adding || !!path} />
+        <Antennas
+          map={map}
+          antennas={antennas}
+          // Where they are now says nothing about an earlier moment.
+          paused={placing || adding || !!path || past}
+          connected={connection === "Connected" || connection === "Radio busy"}
+        />
         {weather && <Weather map={map} status={weather} refresh={refresh} />}
         {coverage && (
           <Coverage
@@ -489,11 +635,17 @@ export function Atlas({
           edit={edit}
           adding={adding}
           add={add}
-          measuring={!!measurement?.length}
-          measure={() => trace([])}
+          measuring={!!measurement?.points.length}
+          measure={() => trace(empty)}
           finish={() => trace(undefined)}
           placing={placing}
           temporary={temporary}
+        />
+      )}
+      {map && (
+        <SharedLayers
+          map={map}
+          paused={placing || adding || !!draft || !!path}
         />
       )}
       {error && <div className="warning maperror">{error}</div>}
@@ -528,7 +680,7 @@ export function Atlas({
           aria-label={path ? "Stop measuring" : "Measure"}
           disabled={!!draft || adding || placing}
           aria-pressed={!!path}
-          onClick={path ? stopMeasuring : () => trace([])}
+          onClick={path ? stopMeasuring : () => trace(empty)}
         >
           <Ruler />
         </button>
@@ -551,10 +703,18 @@ export function Atlas({
         <div className="measure">
           <b>
             {path.length < 2
-              ? "Click the map to measure"
-              : miles < 0.1
-                ? `${Math.round(miles * 5280)} ft`
-                : `${miles.toFixed(2)} mi`}
+              ? shape === "circle"
+                ? path.length
+                  ? "Click its edge"
+                  : "Drag from the center out"
+                : shape === "freehand"
+                  ? "Drag to draw"
+                  : "Click the map to measure"
+              : circleRadius
+                ? distance(circleRadius) + " radius"
+                : miles < 0.1
+                  ? `${Math.round(miles * 5280)} ft`
+                  : `${miles.toFixed(2)} mi`}
           </b>
           {closed(path) && <span>{areaLabel(path, placed)}</span>}
           {path.length === 500 && !closed(path) && (
@@ -562,12 +722,12 @@ export function Atlas({
           )}
           <button
             disabled={!path.length}
-            onClick={() => trace(path.slice(0, -1))}
+            onClick={() => trace((d) => d && undo(d))}
           >
             Undo
           </button>
           {path.length >= 3 && path.length < 500 && !closed(path) && (
-            <button onClick={() => trace([...path, path[0]])}>
+            <button onClick={() => trace((d) => d && extend(d, [d.points[0]]))}>
               Close shape
             </button>
           )}
@@ -579,6 +739,21 @@ export function Atlas({
               {closed(path) ? "Save area" : "Save line"}
             </button>
           )}
+          <select
+            aria-label="Draw with"
+            value={shape}
+            disabled={closed(path)}
+            onChange={(e) => {
+              setShape(e.target.value as Shape);
+              map?.getCanvas().focus({ preventScroll: true });
+            }}
+          >
+            <option value="points">Points</option>
+            <option value="freehand">Freehand</option>
+            <option value="circle" disabled={path.length > 1}>
+              Circle
+            </option>
+          </select>
           <button onClick={stopMeasuring}>Done</button>
         </div>
       )}

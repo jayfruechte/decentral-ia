@@ -10,6 +10,7 @@ struct UsefulPlacesScreen: View {
         let kinds = model.shownPlaces.isEmpty ? Set(UsefulPlace.Kind.allCases) : model.shownPlaces
         NavigationStack {
             List {
+                AntennaSection { dismiss() }
                 Section {
                     ForEach(UsefulPlace.Kind.allCases) { kind in
                         Toggle(isOn: Binding(get: { model.shownPlaces.contains(kind) },
@@ -18,7 +19,7 @@ struct UsefulPlacesScreen: View {
                         }
                     }
                 } header: {
-                    Text("Show on the map")
+                    Text("Useful places")
                 } footer: {
                     Text("From OpenStreetMap. This doesn't mean a place is open, and some may be missing. They aren't reports.")
                 }
@@ -40,7 +41,7 @@ struct UsefulPlacesScreen: View {
                     }
                 }
             }
-            .navigationTitle("Useful places")
+            .navigationTitle("Places and antennas")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

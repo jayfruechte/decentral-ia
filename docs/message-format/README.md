@@ -49,8 +49,14 @@ A small signed companion message follows each signed report. Until it arrives an
 ## Follow-ups (proposed)
 [Follow-ups](follow-ups.md) add news to a report already sent, such as "fire's out". They're readable text that doesn't start with `#`.
 
+## Shared checks (proposed)
+[Shared checks](shared-checks.md) let a person tell the group they checked a report themselves. They change nothing on anyone else's map.
+
 ## Reports file (proposed)
 [A reports file](reports-file.md) lets someone catch up from a person nearby without a radio. It is never sent by radio.
+
+## Shared map layers (proposed)
+[A shared layer](shared-layers.md) hands chosen notes and drawings to other people as a signed file. It is never sent by radio.
 
 ## Bitcoin transaction relay (proposed)
 [Bitcoin transaction relay](bitcoin-relay.md) carries a transaction a wallet has already signed to someone who can submit it. Neither app holds keys or signs.

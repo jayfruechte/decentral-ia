@@ -62,7 +62,7 @@ In New report choose Info, click a map point, enter “Wi-Fi drill only”, chec
 
 ## Private map notes and saved lines
 
-Open **Private map → Add note**, click a point, enter the text and save. Open a gold note marker to edit it. Use **Draw line** or the ruler to trace a path, undo points and save a named line. Saved lines appear as purple dashes. After three points, choose **Close shape** to shade an area and see its approximate size, perimeter and count of mapped reports inside. Undo reopens the line. Crossed sides give no size or count. **Save area** keeps a closed line in the same private workspace. Select a saved item in Private map to find, rename or delete it. The eye button hides notes, lines and areas for the current view.
+Open **Private map → Add note**, click a point, enter the text and save. Open a gold note marker to edit it. Use **Draw** or the ruler to trace a path, undo points and save a named line. The menu in the drawing bar switches between points, **Freehand** (drag to draw; end where you began to make an area) and **Circle** (drag from the center out, or click the center and then the edge). Saved lines appear as purple dashes. After three points, choose **Close shape** to shade an area and see its approximate size, perimeter and count of mapped reports inside. Undo takes back the last point or the whole stroke, and reopens a closed shape. Crossed sides give no size or count. **Save area** keeps a closed line in the same private workspace. Select a saved item in Private map to find, rename or delete it. The eye button hides notes, lines and areas for the current view.
 
 **Keyboard placement** works when adding a note, measuring, or setting a report location. Focus the map and move with the arrow keys. A crosshair and coordinates show the center. Enter adds a measurement point, places a private note, or sets the location in a new report. In location review, Enter saves the correction immediately. Use Tab to leave the map.
 
@@ -96,6 +96,28 @@ This is a record of reception, not a prediction. A blank area has no samples. He
 ## Additional Iowa maps
 
 [Download the Story and Linn County files and see installation instructions](maps/README.md). Use **Maps** in the upper left to manage offline regions, choose home or jump to a county.
+
+## Shared layers
+
+A layer is a set of notes, lines and areas handed to someone as a `.dialayer` file, by AirDrop, cable or memory card. It never goes by radio. Choose **Layers** beside **Private map**.
+
+**To share:** choose **Share some of my map**, name the layer and pick what goes in it. Nothing is picked for you, and everything else stays private. Layers are signed, so unlock your identity in Contacts first. The file isn't encrypted. Anyone who has it can read it, pass it on and see your public key, and you can't take it back. Later changes to your drawings reach nobody until you choose **Update** and save a new file.
+
+**To open one:** choose the file, look at what's in it and who signed it, then **Add to my map**. A maker is named only if they're in your Contacts. A newer version replaces the old one, and an older one changes nothing. Shared drawings are solid orange, and yours are dashed purple. You can hide or remove a layer, but not edit it.
+
+The signature shows the file wasn't changed. It doesn't show that what's in it is true. Shared layers stay out of your private map, sync, reports and counts. See the [format](../docs/message-format/shared-layers.md).
+
+## Radio antennas
+
+The map shows where radios on your mesh say they are, including your own. They're on by default. Choose **Antennas** to list them or turn them off.
+
+* A solid marker is an exact location. A dashed one is approximate, or the radio doesn't say how exact it is. Most radios share only roughly where they are. Open one and choose **Show on map** to see how far off it could be.
+* Right after connecting, most say "doesn't say how exact". The radio's saved list leaves that out until each one shares its location again.
+* A faded marker is over a day old, or has no usable time.
+* Radios at the same spot share one marker. Click it for a list.
+* A radio without GPS needs a fixed position set in the Meshtastic app before anyone sees it.
+
+Markers hide while you draw, place something or look back. They come from the attached radio's own list. They aren't reports, and they're never saved, synced, put in a file or sent. They also don't change how `HERE` reports are placed.
 
 ## Useful places
 

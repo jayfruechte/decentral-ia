@@ -150,6 +150,8 @@ struct NodePosition: Equatable {
     var time: UInt32 = 0
     /// How many leading bits of the coordinate are real. 32 is exact, 0 means the sender didn't say.
     var precisionBits: Int = 0
+    /// Typed in by the owner, not measured.
+    var isSetByHand = false
 
     init(coordinate: Coordinate, time: UInt32, precisionBits: Int) {
         self.coordinate = coordinate
@@ -165,6 +167,7 @@ struct NodePosition: Equatable {
             case 1: lat = value.uint32
             case 2: lon = value.uint32
             case 4: sent = value.uint32 ?? 0
+            case 5: isSetByHand = value.uint32 == 1
             case 7: fix = value.uint32 ?? 0
             case 23: precisionBits = Int(value.uint32 ?? 0)
             default: break
@@ -191,6 +194,11 @@ struct NodeInfo {
     var longName = ""
     var shortName = ""
     var position: NodePosition?
+    /// Seconds since 1970; 0 if the radio doesn't know.
+    var lastHeard: UInt32 = 0
+    var viaInternet = false
+    /// Its owner set it up to pass messages along: a router or repeater.
+    var isRelay = false
 
     init() {}
 
@@ -201,6 +209,8 @@ struct NodeInfo {
             case 1: number = value.uint32 ?? 0
             case 2: if let d = value.data { try readUser(d) }
             case 3: if let d = value.data { position = try NodePosition(d) }
+            case 5: lastHeard = value.uint32 ?? 0
+            case 8: viaInternet = value.bool
             default: break
             }
         }
@@ -212,6 +222,7 @@ struct NodeInfo {
             switch field {
             case 2: longName = value.string ?? ""
             case 3: shortName = value.string ?? ""
+            case 7: isRelay = [2, 3, 4, 11].contains(value.uint32)
             default: break
             }
         }

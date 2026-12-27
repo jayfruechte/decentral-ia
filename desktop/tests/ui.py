@@ -216,7 +216,7 @@ with sync_playwright() as p:
     page.get_by_placeholder("Private note text").fill("Drill meetup")
     page.get_by_text("Save note", exact=True).click()
     page.locator(".savedItem").filter(has_text="Drill meetup").wait_for()
-    page.get_by_text("Draw line", exact=True).click()
+    page.get_by_text("Draw", exact=True).click()
     assert canvas.evaluate("el => el === document.activeElement")
     page.keyboard.press("Enter")
     center = page.locator("#map-keyboard div").inner_text()
@@ -248,7 +248,7 @@ with sync_playwright() as p:
     page.locator(".notePin").first.wait_for(state="detached")
     page.get_by_label("Show private items").click()
     page.locator(".notePin").first.wait_for()
-    page.get_by_text("Draw line", exact=True).click()
+    page.get_by_text("Draw", exact=True).click()
     for x, y in [(660, 330), (980, 350), (930, 530)]:
         page.mouse.click(x, y)
     page.get_by_text("Close shape", exact=True).click()
@@ -266,6 +266,26 @@ with sync_playwright() as p:
     zone.click()
     page.locator(".privatePanel").get_by_text("inside").wait_for()
     assert not page.locator(".maperror").count()
+    page.get_by_label("Close private map").click()
+    # Dragging draws a circle or a freehand area instead of moving the map.
+    page.get_by_role("button", name="Measure", exact=True).click()
+    page.get_by_label("Draw with").select_option("circle")
+    page.mouse.move(800, 400)
+    page.mouse.down()
+    page.mouse.move(860, 430, steps=5)
+    page.mouse.up()
+    page.locator(".measure b").filter(has_text="radius").wait_for()
+    page.locator(".measure").get_by_text("Undo", exact=True).click()
+    page.get_by_label("Draw with").select_option("freehand")
+    page.mouse.move(760, 360)
+    page.mouse.down()
+    for x, y in [(900, 360), (900, 470), (760, 470), (763, 365)]:
+        page.mouse.move(x, y, steps=8)
+    page.mouse.up()
+    page.locator(".measure").get_by_text("Save area", exact=True).wait_for()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator(".measure").get_by_role("button", name="Done").click()
+    page.get_by_role("button", name="Private map", exact=True).click()
     page.get_by_label("Close private map").click()
     page.get_by_role("button", name="Private map", exact=True).click()
     page.set_viewport_size({"width": 800, "height": 700})
@@ -310,6 +330,69 @@ with sync_playwright() as p:
     for name in ("First window route", "Second window route"):
         other.locator(".savedItem").filter(has_text=name).wait_for()
     other.close()
+    # A shared layer is looked at first, and never joins the private map.
+    shared = browser.new_page(viewport={"width": 960, "height": 650})
+    shared.set_default_timeout(8000)
+    shared.on("dialog", lambda d: d.accept())
+    shared.goto(sys.argv[1])
+    shared.locator('canvas[data-ready="true"]').wait_for()
+    examples = json.loads(
+        (
+            Path(__file__).resolve().parents[2]
+            / "docs/message-format/shared-layers-vectors.json"
+        ).read_text(encoding="utf-8")
+    )
+    before = shared.request.get(sys.argv[1].rstrip("/") + "/api/sketches").json()
+
+    def give(text):
+        shared.get_by_label("Open a .dialayer file").set_input_files(
+            {
+                "name": "party.dialayer",
+                "mimeType": "application/octet-stream",
+                "buffer": text.encode(),
+            }
+        )
+
+    shared.get_by_role("button", name="Shared layers").click()
+    give(examples["refuse"][0]["file"])
+    shared.get_by_role("alert").filter(has_text="changed or damaged").wait_for()
+    give(examples["accept"][0]["file"])
+    party = shared.get_by_role("dialog", name="Block party")
+    party.get_by_text("someone not in Contacts").wait_for()
+    assert shared.locator(".notePin.shared").count() == 0
+    party.get_by_role("button", name="Add to my map").click()
+    party.get_by_role("button", name="Show on map").click()
+    shared.locator(".notePin.shared").wait_for()
+    assert (
+        shared.request.get(sys.argv[1].rstrip("/") + "/api/sketches").json() == before
+    )
+    shared.get_by_role("button", name="Shared note Water table").click()
+    party.get_by_role("button", name="Remove").click()
+    shared.locator(".notePin.shared").wait_for(state="detached")
+    shared.close()
+    # Antennas are where radios say they are, never incident records.
+    radios = browser.new_page(viewport={"width": 960, "height": 650})
+    radios.set_default_timeout(8000)
+    radios.goto(sys.argv[1])
+    radios.locator('canvas[data-ready="true"]').wait_for()
+    assert radios.locator(".antennaMarker").count() == 4
+    radios.get_by_role("button", name="Radio · Drill neighbor A · 2 radios here").click()
+    antennas = radios.get_by_role("dialog", name="2 radios here")
+    assert antennas.locator(".placeResults button").count() == 2
+    antennas.get_by_role("button", name="Drill neighbor A").click()
+    antennas = radios.get_by_role("dialog", name="Drill neighbor A")
+    antennas.get_by_text("Approximate · within about").wait_for()
+    antennas.get_by_role("button", name="Show on map").click()
+    antennas.wait_for(state="hidden")
+    radios.get_by_label("Measure", exact=True).click()
+    radios.locator(".antennaMarker").first.wait_for(state="detached")
+    radios.get_by_label("Stop measuring").click()
+    radios.locator(".antennaMarker").first.wait_for()
+    radios.get_by_role("button", name="Radio antennas").click()
+    radios.get_by_role("dialog", name="Radio antennas").get_by_role("checkbox").uncheck()
+    radios.keyboard.press("Escape")
+    radios.locator(".antennaMarker").first.wait_for(state="detached")
+    radios.close()
     # Useful places are offline map data, never incident records.
     places = browser.new_page(viewport={"width": 960, "height": 650})
     places.set_default_timeout(8000)

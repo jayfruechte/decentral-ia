@@ -119,7 +119,7 @@ def draw_private_items(page):
     page.get_by_label("Private note text").fill("Café drill")
     save("note", "Café drill")
     for kind in ("line", "area"):
-        click("Draw line")
+        click("Draw")
         page.mouse.click(720, 340)
         page.mouse.click(970, 350)
         if kind == "area":

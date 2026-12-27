@@ -45,6 +45,9 @@ export type Entry = {
     revoked: number;
     unidentified: number;
   };
+  checkedBy?: { contacts: string[]; unknown: number };
+  shared?: { checked: boolean; state: string };
+  shareable?: boolean;
   suggestions?: number[];
   keep_until?: number | null;
   expires?: number | null;
@@ -74,6 +77,7 @@ export type Entry = {
 export type State = {
   coverage?: import("./Coverage").CoverageStatus;
   weather?: import("./Weather").WeatherStatus;
+  antennas?: import("./antenna").Antenna[];
   bitcoin?: { received: number; waiting: number };
   regions?: import("./Regions").Region[];
   mapHome?: string;

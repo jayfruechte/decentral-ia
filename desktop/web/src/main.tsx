@@ -2,6 +2,7 @@ import { ReportFiles } from "./ReportFiles";
 import { BitcoinRelay } from "./BitcoinRelay";
 import { metro } from "./Regions";
 import { FollowUps } from "./FollowUps";
+import { SharedChecks } from "./SharedChecks";
 import {
   Grouping,
   sourceTotal,
@@ -485,6 +486,19 @@ function App() {
                 submit={(payload, done) => request("messages", payload, done)}
               />
               {selected.review && <p>Your note: {selected.review}</p>}
+              <SharedChecks
+                report={selected}
+                signing={signing}
+                radio={data.radio}
+                busy={busy}
+                share={(checked) =>
+                  request(
+                    "entries/" + selected.id + "/check",
+                    { checked },
+                    () => {},
+                  )
+                }
+              />
               {!!selected.moved && (
                 <button
                   className="outline wide"
@@ -809,6 +823,7 @@ function App() {
         <MapHistory
           coverage={data.coverage}
           weather={data.weather}
+          antennas={data.antennas ?? []}
           demo={data.demo}
           connection={data.status}
           regions={data.regions ?? []}

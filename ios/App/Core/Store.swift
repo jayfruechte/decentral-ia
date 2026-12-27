@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SQLite3
 
@@ -45,6 +46,7 @@ struct Report: Identifiable, Equatable {
     var channel = ""
     /// Other transmissions of this same signed report.
     var repeats: [ReportKey] = []
+    var checks = ReportChecks()
     /// It came in a file from someone nearby. This phone's radio never heard it.
     var fromFile = false
     /// What people have added since, oldest first.
@@ -98,15 +100,20 @@ struct MapLine: Identifiable, Equatable {
         zip(points, points.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) } / 1609.344
     }
 
-    static func length(_ points: [Coordinate]) -> String {
-        let miles = miles(points)
+    static func length(_ points: [Coordinate]) -> String { length(meters: miles(points) * 1609.344) }
+
+    static func length(meters: Double) -> String {
+        let miles = meters / 1609.344
         return miles < 0.1 ? "\(Int((miles * 5280).rounded())) ft" : String(format: "%.2f mi", miles)
     }
 
     var isArea: Bool { Self.isArea(points) }
 
     /// "0.42 mi", or for an area "12 acres".
-    var size: String { isArea ? Self.area(points) : Self.length(points) }
+    var size: String {
+        if let radius = Drawing.radius(points) { return Self.length(meters: radius) + " radius" }
+        return isArea ? Self.area(points) : Self.length(points)
+    }
 
     /// A path that ends where it started encloses an area.
     static func isArea(_ points: [Coordinate]) -> Bool { points.count >= 4 && points.first == points.last }
@@ -327,6 +334,28 @@ final class Store {
                 try run("PRAGMA user_version = 12")
             }
         }
+        if version < 13 {
+            try transaction {
+                // The latest word from each key about each report, kept because one can arrive before its report.
+                try run("""
+                    CREATE TABLE checks(channel TEXT, public_key BLOB, from_node INTEGER, packet INTEGER, digest BLOB, checked INTEGER, \
+                    time INTEGER, heard_at REAL, frame BLOB, PRIMARY KEY(channel, public_key, from_node, packet, digest))
+                    """)
+                try run("PRAGMA user_version = 13")
+            }
+        }
+        if version < 14 {
+            try transaction {
+                // Other people's, kept apart from the owner's own notes and lines so sync never copies them.
+                try run("""
+                    CREATE TABLE layers(public_key BLOB, layer TEXT, revision INTEGER, content BLOB, added_at REAL, \
+                    hidden INTEGER DEFAULT 0, PRIMARY KEY(public_key, layer))
+                    """)
+                // Ones the owner shares. The picks are sync IDs.
+                try run("CREATE TABLE my_layers(layer TEXT PRIMARY KEY, name TEXT, picks TEXT, public_key BLOB, revision INTEGER, content BLOB)")
+                try run("PRAGMA user_version = 14")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -513,7 +542,7 @@ final class Store {
             report.repeats = others.filter { $0 != report.key }
             return report
         }
-        return FollowUp.attach(try followUps(mine: mine), to: kept)
+        return FollowUp.attach(try followUps(mine: mine), to: try withChecks(kept, mine: mine))
     }
 
 
@@ -803,6 +832,66 @@ final class Store {
         }
     }
 
+    // MARK: Shared checks
+
+    static let keptChecks = 500
+
+    /// Keeps the latest from each key about each report. True if this one is news.
+    @discardableResult
+    func save(_ check: SharedCheck, frame: Data, channel: String, at date: Date, keep: Int = keptChecks) throws -> Bool {
+        let (last, about) = (try self.check(check.subject, by: check.publicKey, channel: channel), check.subject)
+        // At the same time, the one that takes it back wins.
+        if let last, check.time < last.time || (check.time == last.time && (check.checked || !last.checked)) { return false }
+        try run("INSERT OR REPLACE INTO checks VALUES(?,?,?,?,?,?,?,?,?)",
+                [channel, check.publicKey, Int64(about.from), Int64(about.packet), about.digest, Int64(check.checked ? 1 : 0),
+                 Int64(check.time), date.timeIntervalSince1970, frame])
+        // The oldest from unknown keys go first, so strangers can't push out contacts. The owner's own always stay.
+        try run("""
+            DELETE FROM checks WHERE rowid IN (SELECT k.rowid FROM checks k LEFT JOIN contacts c ON c.public_key = k.public_key \
+            WHERE k.public_key NOT IN (SELECT public_key FROM my_keys) \
+            ORDER BY c.public_key IS NOT NULL AND c.revoked = 0 DESC, k.heard_at DESC, k.rowid DESC LIMIT -1 OFFSET ?)
+            """, [Int64(keep)])
+        return true
+    }
+
+    func check(_ about: SharedCheck.Subject, by key: Data, channel: String) throws -> SharedCheck? {
+        try rows("SELECT frame FROM checks WHERE channel = ? AND public_key = ? AND from_node = ? AND packet = ? AND digest = ?",
+                 [channel, key, Int64(about.from), Int64(about.packet), about.digest]) { $0.data(0) }.first?.flatMap(SharedCheck.init)
+    }
+
+    func forgetCheck(_ about: SharedCheck.Subject, by key: Data, channel: String) throws {
+        try run("DELETE FROM checks WHERE channel = ? AND public_key = ? AND from_node = ? AND packet = ? AND digest = ?",
+                [channel, key, Int64(about.from), Int64(about.packet), about.digest])
+    }
+
+    /// Adds who says they checked each report. Contacts can change, so this is worked out each time.
+    private func withChecks(_ reports: [Report], mine: Set<Data>) throws -> [Report] {
+        struct About: Hashable { var channel: String; var subject: SharedCheck.Subject }
+        struct Said { var key: Data; var checked: Bool; var frame: Data; var callsign: String?; var revoked: Bool }
+        let all = try rows("""
+            SELECT k.channel, k.from_node, k.packet, k.digest, k.public_key, k.checked, k.frame, c.callsign, c.revoked \
+            FROM checks k LEFT JOIN contacts c ON c.public_key = k.public_key ORDER BY c.callsign, k.heard_at
+            """) { row in
+            (About(channel: row.string(0) ?? "", subject: .init(from: UInt32(truncatingIfNeeded: row.int(1)), packet: UInt32(truncatingIfNeeded: row.int(2)),
+                                                                digest: row.data(3) ?? Data())),
+             Said(key: row.data(4) ?? Data(), checked: row.int(5) == 1, frame: row.data(6) ?? Data(), callsign: row.string(7), revoked: row.int(8) == 1))
+        }
+        guard !all.isEmpty else { return reports }
+        let said = Dictionary(grouping: all, by: \.0), queue = try outgoing().filter { $0.kind == .check }
+        return reports.map { report in
+            guard let subject = report.checkSubject, let about = said[About(channel: report.channel, subject: subject)] else { return report }
+            var report = report
+            for (_, one) in about where !one.revoked {
+                if mine.contains(one.key) {
+                    if !report.isOwn { report.checks.mine = .init(checked: one.checked, item: queue.last { $0.data == one.frame }) }
+                } else if one.checked, one.key != report.signerKey {
+                    if let name = one.callsign { report.checks.contacts.append(name) } else { report.checks.unknown += 1 }
+                }
+            }
+            return report
+        }
+    }
+
     // MARK: Signatures and contacts
 
     /// Keeps a valid companion, the newest 256 of them.
@@ -874,17 +963,102 @@ final class Store {
 
     /// What sync compares: the owner's reviews and private map.
     func syncState() throws -> Sync.PhoneState {
-        let ids = try ["notes", "lines"].map { table in
-            Dictionary(uniqueKeysWithValues: try rows("SELECT id, uid FROM \(table)") { ($0.int(0), $0.string(1) ?? "") })
-        }
         // Distress messages stay out of it, as on the desktop.
         let items = try reports().filter { $0.category != .sos }.map {
             Sync.PhoneState.Item(report: $0, text: Sync.hash($0.text), review: $0.syncReview)
         }
-        let marks = try notes().map { Sync.Mark(uid: ids[0][$0.id] ?? "", kind: "note", title: $0.text, points: [Sync.micro($0.place)]) }
-            + lines().map { Sync.Mark(uid: ids[1][$0.id] ?? "", kind: "line", title: $0.name, points: $0.points.map(Sync.micro)) }
-        return Sync.PhoneState(items: items, marks: marks)
+        return Sync.PhoneState(items: items, marks: try marks())
     }
+
+    /// The owner's notes, lines and areas.
+    func marks() throws -> [Sync.Mark] {
+        let ids = try ["notes", "lines"].map { table in
+            Dictionary(uniqueKeysWithValues: try rows("SELECT id, uid FROM \(table)") { ($0.int(0), $0.string(1) ?? "") })
+        }
+        return try notes().map { Sync.Mark(uid: ids[0][$0.id] ?? "", kind: "note", title: $0.text, points: [Sync.micro($0.place)]) }
+            + lines().map { Sync.Mark(uid: ids[1][$0.id] ?? "", kind: "line", title: $0.name, points: $0.points.map(Sync.micro)) }
+    }
+
+    // MARK: Shared layers
+
+    func layers() throws -> [HeldLayer] {
+        try rows("SELECT public_key, content, hidden FROM layers ORDER BY added_at DESC, rowid DESC") { row -> HeldLayer? in
+            guard let key = row.data(0), let layer = row.data(1).flatMap(SharedLayer.init(content:)) else { return nil }
+            return HeldLayer(publicKey: key, layer: layer, isHidden: row.int(2) == 1)
+        }.compactMap { $0 }
+    }
+
+    func news(_ signed: SharedLayer.Signed) throws -> LayerNews {
+        if try myKeys().contains(signed.publicKey) { return .mine }
+        let old = try rows("SELECT revision, content FROM layers WHERE public_key = ? AND layer = ?", [signed.publicKey, signed.layer.id]) {
+            (revision: Int($0.int(0)), content: $0.data(1))
+        }.first
+        guard let old else { return .new }
+        if old.content == signed.content { return .same }
+        if old.revision == signed.layer.revision { return .differs }
+        return old.revision < signed.layer.revision ? .update : .older
+    }
+
+    /// Adds a layer, or replaces the version that's here. An older one never replaces a newer one.
+    func add(_ signed: SharedLayer.Signed, at date: Date = Date()) throws {
+        try transaction {
+            let news = try news(signed)
+            guard news.canAdd else { return }
+            if news == .new, try rows("SELECT COUNT(*) FROM layers", read: { $0.int(0) }).first ?? 0 >= 50 { throw LayerProblem.full }
+            try run("""
+                INSERT INTO layers(public_key, layer, revision, content, added_at) VALUES(?,?,?,?,?) ON CONFLICT(public_key, layer) \
+                DO UPDATE SET revision = excluded.revision, content = excluded.content, added_at = excluded.added_at
+                """, [signed.publicKey, signed.layer.id, Int64(signed.layer.revision), signed.content, date.timeIntervalSince1970])
+        }
+    }
+
+    func hide(_ id: HeldLayer.ID, _ hidden: Bool) throws {
+        try run("UPDATE layers SET hidden = ? WHERE public_key = ? AND layer = ?", [Int64(hidden ? 1 : 0), id.publicKey, id.layer])
+    }
+
+    func remove(_ id: HeldLayer.ID) throws { try run("DELETE FROM layers WHERE public_key = ? AND layer = ?", [id.publicKey, id.layer]) }
+
+    func myLayers() throws -> [MyLayer] {
+        let here = Set(try marks().map(\.uid))
+        return try rows("SELECT layer, name, picks, revision FROM my_layers ORDER BY rowid DESC") {
+            MyLayer(id: $0.string(0) ?? "", name: $0.string(1) ?? "", picks: ($0.string(2) ?? "").split(separator: " ").map(String.init).filter(here.contains),
+                    made: Date(timeIntervalSince1970: Double($0.int(3))))
+        }
+    }
+
+    /// Remembers what was picked and returns the file. If nothing changed, it holds the same content as last time.
+    func makeLayer(_ id: String?, name: String, picks: [String], key: Curve25519.Signing.PrivateKey, at date: Date = Date()) throws -> (id: String, file: Data) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.unicodeScalars.count <= SharedLayer.maxName else { throw LayerProblem.name }
+        var result: (id: String, file: Data)?
+        try transaction {
+            let marks = Dictionary(uniqueKeysWithValues: try marks().map { ($0.uid, $0) })
+            guard !picks.isEmpty, picks.allSatisfy({ marks[$0] != nil }) else { throw LayerProblem.nothing }
+            let items = picks.compactMap { marks[$0] }.map { SharedLayer.Item(kind: $0.kind, title: $0.title, points: $0.points) }
+            let old = try rows("SELECT public_key, revision, content FROM my_layers WHERE layer = ?", [id ?? ""]) {
+                (key: $0.data(0), revision: Int($0.int(1)), content: $0.data(2))
+            }.first
+            guard id == nil || old != nil else { throw LayerProblem.gone }
+            let publicKey = key.publicKey.rawRepresentation
+            var content = old?.content
+            var layer = content.flatMap(SharedLayer.init(content:))
+            if layer == nil || old?.key != publicKey || layer?.name != name || layer?.items != items {
+                let next = SharedLayer(id: id ?? Sync.newUID(), revision: max(Int(date.timeIntervalSince1970), (old?.revision ?? 0) + 1), name: name, items: items)
+                guard next.isUsable else { throw LayerProblem.tooMuch }
+                (layer, content) = (next, try next.encoded())
+            }
+            guard let layer, let content else { return }
+            result = (layer.id, try SharedLayer.seal(content, key: key))
+            try run("""
+                INSERT INTO my_layers VALUES(?,?,?,?,?,?) ON CONFLICT(layer) DO UPDATE SET name = excluded.name, picks = excluded.picks, \
+                public_key = excluded.public_key, revision = excluded.revision, content = excluded.content
+                """, [layer.id, name, picks.joined(separator: " "), publicKey, Int64(layer.revision), content])
+        }
+        guard let result else { throw LayerProblem.nothing }
+        return result
+    }
+
+    func forgetMyLayer(_ id: String) throws { try run("DELETE FROM my_layers WHERE layer = ?", [id]) }
 
     func syncBase() throws -> Sync.Base? {
         try rows("SELECT base FROM sync") { $0.data(0) }.first?.flatMap { try? JSONDecoder().decode(Sync.Base.self, from: $0) }
@@ -915,6 +1089,8 @@ final class Store {
             }
             for (old, new) in plan.renamed {
                 for table in ["notes", "lines"] { try run("UPDATE \(table) SET uid = ? WHERE uid = ?", [new, old]) }
+                // What was picked for a shared layer stays picked.
+                try run("UPDATE my_layers SET picks = REPLACE(picks, ?, ?)", [old, new])
             }
             let before = plan.renamedBefore
             for uid in Set(before.keys).union(plan.phoneAfter.keys).sorted() where before[uid] != plan.phoneAfter[uid] {
@@ -968,6 +1144,15 @@ final class Store {
         try transaction {
             try run("INSERT INTO contacts VALUES(?,?,1) ON CONFLICT(public_key) DO UPDATE SET revoked = 1", [publicKey, callsign])
             let queue = try outgoing()
+            for var check in queue where check.kind == .check && check.signingKey == publicKey {
+                switch check.state {
+                case .waiting, .failed: try drop(check)
+                case .uncertain:
+                    check.state = .dismissed
+                    try update(check)
+                case .sending, .sent, .dismissed: break
+                }
+            }
             for companion in queue where companion.signingKey == publicKey && companion.state != .sent {
                 guard var report = queue.first(where: { $0.id == companion.parent }) else { continue }
                 switch report.state {
