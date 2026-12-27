@@ -689,6 +689,10 @@ textarea {
   width: 100%;
   text-align: left;
 }
+.measure select {
+  width: auto;
+  margin: 0;
+}
 .measure {
   width: max-content;
   max-width: calc(100% - 24px);
