@@ -38,6 +38,7 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 - [ ] Coverage: messages saved while the phone was away must not color the square you're in now. Test a radio that doesn't know the time as well.
 - [ ] Coverage: a message passed on by a third radio shows as "Only through another radio".
 - [ ] A signed testnet or signet transaction arrives whole over three parts. Lose one part on purpose, then resend just that one. Copy it out and compare every character. Note the airtime.
+- [ ] Antennas on the map: a radio with a fixed exact position, one with an approximate position, one that moves and one that shares none. After reconnecting, an approximate one must never look exact.
 - [ ] An update that arrives before its report attaches once the report is resent.
 - [ ] Firmware 2.8 alpha, separately: the radio-signed label, and node number changes.
 
