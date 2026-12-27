@@ -1,8 +1,9 @@
+import CryptoKit
 import Foundation
 
 /// In the order they go out. A companion is the signature that follows a report or follow-up.
-/// A relay is part of someone's Bitcoin transaction, which waits for everything else.
-enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp, relay }
+/// A check tells the group you checked a report. A relay is part of someone's Bitcoin transaction, which waits for everything else.
+enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp, check, relay }
 
 /// What we know about a message on its way out. None of these says anyone received it.
 enum OutgoingState: String {
@@ -40,8 +41,8 @@ struct Outgoing: Identifiable, Equatable {
     /// A companion's bytes. Text messages have none.
     var data: Data?
 
-    /// The key that made a companion.
-    var signingKey: Data? { data.flatMap(DIA1.check)?.publicKey }
+    /// The key that made a companion or a shared check.
+    var signingKey: Data? { data.flatMap { DIA1.check($0)?.publicKey ?? SharedCheck($0)?.publicKey } }
 
     /// Too old to send without asking again.
     func isStale(at now: Date) -> Bool { state != .sent && state != .sending && state != .dismissed && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
@@ -104,6 +105,37 @@ final class Outbox {
                 try store.addOutgoing(kind: .relay, channel: channel.title, publicOK: false, packet: .random(in: 1...UInt32.max),
                                       text: "", at: now, data: data)
             }
+        }
+    }
+
+    struct CannotShare: Error {}
+
+    /// Tells the group the owner checked a report, or takes that back.
+    func share(_ report: Report, checked: Bool, key: Curve25519.Signing.PrivateKey, channel: RadioChannel, now: Date = Date()) throws {
+        guard channel.isPrivate else { throw NeedsPrivateChannel() }
+        let publicKey = key.publicKey.rawRepresentation
+        guard let subject = report.checkSubject, !report.isOwn, !checked || report.verdict == .verified,
+              try !store.isRevoked(publicKey) else { throw CannotShare() }
+        try store.transaction {
+            let last = try store.check(subject, by: publicKey, channel: channel.title)
+            guard checked || last != nil else { throw CannotShare() }
+            let earlier = try store.outgoing().filter { item in
+                item.kind == .check && item.channel == channel.title
+                    && item.data.flatMap(SharedCheck.init).map { $0.subject == subject && $0.publicKey == publicKey } == true
+            }
+            let unsent = earlier.filter { $0.state == .waiting || $0.state == .failed }
+            for item in unsent { try store.drop(item) }
+            // Nobody was told, so there's nothing to take back. Without any record, another device may have told them.
+            if !checked, !earlier.isEmpty, earlier.count == unsent.count {
+                return try store.forgetCheck(subject, by: publicKey, channel: channel.title)
+            }
+            // A clock set back mustn't make this look older than the one it replaces.
+            let time = max(UInt32(clamping: Int(now.timeIntervalSince1970)), last.map { $0.time &+ 1 } ?? 1)
+            let frame = try SharedCheck.frame(subject, checked: checked, time: time, key: key)
+            guard let check = SharedCheck(frame) else { throw CannotShare() }
+            try store.save(check, frame: frame, channel: channel.title, at: now)
+            try store.addOutgoing(kind: .check, channel: channel.title, publicOK: false, packet: .random(in: 1...UInt32.max),
+                                  text: "", at: now, data: frame)
         }
     }
 

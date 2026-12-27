@@ -39,6 +39,7 @@ struct ReportDetail: View {
             }
             FollowUpSection(report: report, writing: $updating)
             reviewSection(report)
+            SharedCheckSection(report: report)
             Section {
                 LabeledContent("Status", value: report.status)
                 if !report.note.isEmpty, report.verdict == .verified || report.verdict == .accepted { LabeledContent("Your note", value: report.note) }
@@ -168,7 +169,7 @@ struct ReportDetail: View {
     private func footer(_ report: Report) -> String {
         switch report.verdict {
         case .accepted: "You're going by this report, but you haven't checked it. Other people don't see your decision."
-        case .verified: "You checked this yourself. Other people don't see your decision, and it doesn't change the source."
+        case .verified: "You checked this yourself. Other people don't see your decision unless you tell them, and it doesn't change the source."
         case .declined: "Kept in your archive. Repeat copies stay hidden. Other people's maps don't change."
         case nil: report.signerKey == nil
             ? "Nobody has checked this report on this phone. Unsigned means the sender's name could be faked."

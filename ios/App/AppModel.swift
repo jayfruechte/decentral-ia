@@ -420,6 +420,14 @@ final class AppModel {
         pump()
     }
 
+    /// Tells the group you checked a report, or takes that back. Only when the person asks: a review alone sends nothing.
+    func share(_ report: Report, checked: Bool) throws {
+        guard let identity, let outbox, let channel = channels.first(where: { $0.title == report.channel }) else { throw NoChannel() }
+        try outbox.share(report, checked: checked, key: identity.key, channel: channel)
+        try refresh()
+        pump()
+    }
+
     func hasChannel(of report: Report) -> Bool { channels.contains { $0.title == report.channel } }
 
     // MARK: Radio coverage

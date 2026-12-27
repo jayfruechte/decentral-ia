@@ -39,6 +39,9 @@ final class Inbox {
             if let frame = RelayFrame(packet.payload) {
                 return try channel.isPrivate && store.save(frame, from: packet.from, channel: channel.title, at: heardAt)
             }
+            if let check = SharedCheck(packet.payload) {
+                return try channel.isPrivate && store.save(check, frame: packet.payload, channel: channel.title, at: heardAt)
+            }
             guard DIA1.check(packet.payload) != nil else { return false }
             try store.save(proof: packet.payload, from: packet.from, channel: channel.title)
             return try store.matchProofs(from: packet.from, channel: channel.title)

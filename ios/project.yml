@@ -117,6 +117,8 @@ targets:
         buildPhase: resources
       - path: ../docs/message-format/sync-vectors.json
         buildPhase: resources
+      - path: ../docs/message-format/shared-checks-vectors.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jayfruechte.decentralia.tests
