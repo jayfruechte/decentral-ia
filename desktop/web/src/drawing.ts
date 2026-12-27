@@ -31,7 +31,7 @@ export function dots(d: Drawing): Point[] {
 }
 
 // Flat, like the size of an area.
-const M = 111320;
+export const M = 111320;
 const shrink = (lat: number) => Math.cos((lat * Math.PI) / 180);
 function meters(a: Point, b: Point) {
   return Math.hypot((b[0] - a[0]) * M * shrink(a[1]), (b[1] - a[1]) * M);
