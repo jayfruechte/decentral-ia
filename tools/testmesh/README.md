@@ -12,6 +12,8 @@ Lets the iPhone and desktop apps talk with no radios. It pretends to be one Mesh
 
 **You:** type a line in the test mesh window to send it as a third person, such as `#FIRE 6th Ave & University Ave | Drill`.
 
+**Antennas:** four pretend radios in Des Moines share where they are, to try showing antennas on the map. One is exact, two are approximate and in the same spot, and one doesn't say.
+
 It holds up to 32 messages for an app that disconnects. It doesn't imitate range, lost packets, airtime or Bluetooth, so passing here doesn't replace a test with real radios.
 
 Use it only for drills on a network you trust. Anyone on the same Wi-Fi can connect, and nothing is encrypted.

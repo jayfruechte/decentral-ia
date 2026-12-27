@@ -823,6 +823,7 @@ function App() {
         <MapHistory
           coverage={data.coverage}
           weather={data.weather}
+          antennas={data.antennas ?? []}
           demo={data.demo}
           connection={data.status}
           regions={data.regions ?? []}

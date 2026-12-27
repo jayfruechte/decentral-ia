@@ -1,5 +1,7 @@
 import { Coverage, type CoverageStatus } from "./Coverage";
 import { Weather, type WeatherStatus } from "./Weather";
+import { Antennas } from "./Antennas";
+import type { Antenna } from "./antenna";
 import { Regions, metro, type Region } from "./Regions";
 import type { Place } from "./Places";
 import { Places } from "./Places";
@@ -169,6 +171,7 @@ function Pin({
 export function Atlas({
   coverage,
   weather,
+  antennas,
   demo,
   connection,
   regions,
@@ -187,6 +190,7 @@ export function Atlas({
 }: {
   coverage?: CoverageStatus;
   weather?: WeatherStatus;
+  antennas: Antenna[];
   demo: boolean;
   connection: string;
   regions: Region[];
@@ -604,6 +608,13 @@ export function Atlas({
           onPlaces={setExtras}
         />
         <Places extra={extras} map={map} paused={placing || adding || !!path} />
+        <Antennas
+          map={map}
+          antennas={antennas}
+          // Where they are now says nothing about an earlier moment.
+          paused={placing || adding || !!path || past}
+          connected={connection === "Connected" || connection === "Radio busy"}
+        />
         {weather && <Weather map={map} status={weather} refresh={refresh} />}
         {coverage && (
           <Coverage

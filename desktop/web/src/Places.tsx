@@ -130,13 +130,14 @@ export function Places({
   return (
     <>
       <button
+        className="coverageButton"
         aria-label="Useful places"
         aria-haspopup="dialog"
         onClick={() => open()}
         disabled={!map}
       >
         <MapPinned size={17} />
-        <span>Places{shown.length ? " · " + shown.length : ""}</span>
+        Places{shown.length ? " · " + shown.length : ""}
       </button>
       {map &&
         !paused &&

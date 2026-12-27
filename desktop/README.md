@@ -97,6 +97,18 @@ This is a record of reception, not a prediction. A blank area has no samples. He
 
 [Download the Story and Linn County files and see installation instructions](maps/README.md). Use **Maps** in the upper left to manage offline regions, choose home or jump to a county.
 
+## Radio antennas
+
+The map shows where radios on your mesh say they are, including your own. They're on by default. Choose **Antennas** to list them or turn them off.
+
+* A solid marker is an exact location. A dashed one is approximate, or the radio doesn't say how exact it is. Most radios share only roughly where they are. Open one and choose **Show on map** to see how far off it could be.
+* Right after connecting, most say "doesn't say how exact". The radio's saved list leaves that out until each one shares its location again.
+* A faded marker is over a day old, or has no usable time.
+* Radios at the same spot share one marker. Click it for a list.
+* A radio without GPS needs a fixed position set in the Meshtastic app before anyone sees it.
+
+Markers hide while you draw, place something or look back. They come from the attached radio's own list. They aren't reports, and they're never saved, synced, put in a file or sent. They also don't change how `HERE` reports are placed.
+
 ## Useful places
 
 Choose **Places** at the top left of the offline map. Search by name or address, or select categories to show blue square markers. The list shows up to 25 matches nearest the map center when the list opened. Open a result for coordinates and any listed contact details. **Show on map** centers the map. **Hide all** removes the markers. Markers pause during placement and measurement. Listings do not create incidents, report availability or confirm that a location is staffed.

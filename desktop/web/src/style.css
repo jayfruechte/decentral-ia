@@ -928,6 +928,43 @@ textarea {
   height: 29px;
   box-shadow: 0 2px 5px #1a354433;
 }
+/* A tower on a dark circle, unlike a report's pin or a place's square. */
+.antennaMarker {
+  position: relative;
+  background: #0b5d66;
+  color: #fff;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  box-shadow: 0 1px 4px #1a354466;
+}
+.antennaMarker.vague {
+  background: #fff;
+  color: #0b5d66;
+  border: 2px dashed #0b5d66;
+}
+.antennaMarker.mine {
+  outline: 3px solid #f2b632;
+}
+.antennaMarker.old {
+  opacity: 0.6;
+}
+.antennaMarker span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #07424a;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 0 3px #fff;
+}
 .maplibregl-marker:has(.pin) {
   z-index: 1;
 }

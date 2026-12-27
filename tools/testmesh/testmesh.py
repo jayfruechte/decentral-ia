@@ -16,6 +16,10 @@ CHANNEL = "Test Mesh"
 # Apps require a private channel. This key is public and protects nothing. It never changes, because the
 # desktop app refuses a channel whose key does.
 KEY = hashlib.sha256(b"Decentral IA test mesh").digest()
+# Pretend radios that only share where they are: name, short name, latitude, longitude, how many bits of
+# that are real (None: in the radio's list only, which never says), and role (2 passes messages along).
+ANTENNAS = [("Test Rooftop", "ROOF", 41.6040, -93.6290, 32, 2), ("Test Neighbor A", "NBRA", 41.5750, -93.6350, 14, 0),
+            ("Test Neighbor B", "NBRB", 41.5750, -93.6350, 14, 0), ("Test Attic", "ATTC", 41.5800, -93.5950, None, 0)]
 KEPT = 32  # messages held for an app that went away, like a real radio's queue
 
 
@@ -69,6 +73,12 @@ def fields(data):
     return found
 
 
+def place(lat, lon, bits=None):
+    """A Meshtastic position. Without `bits` it doesn't say how exact it is."""
+    return (fixed(1, round(lat * 1e7) & 0xFFFFFFFF) + fixed(2, round(lon * 1e7) & 0xFFFFFFFF)
+            + fixed(4, int(time.time())) + (num(23, bits) if bits else b""))
+
+
 class Radio:
     """One pretend radio. It belongs to an address, so an app that reconnects gets the same one."""
 
@@ -103,10 +113,20 @@ class Mesh:
         for r in people:
             user = blob(1, b"!%08x" % r.number) + blob(2, r.name.encode()) + blob(3, b"T%d" % (r.number & 0xFF))
             out.append(blob(4, num(1, r.number) + blob(2, user) + fixed(5, int(time.time()))))
+        for i, (name, short, lat, lon, _, role) in enumerate(ANTENNAS):
+            number = 0x7E570081 + i
+            user = blob(1, b"!%08x" % number) + blob(2, name.encode()) + blob(3, short.encode()) + num(7, role)
+            out.append(blob(4, num(1, number) + blob(2, user) + blob(3, place(lat, lon)) + fixed(5, int(time.time()))))
         out.append(blob(10, num(1, 0) + blob(2, blob(2, b"\x01")) + num(3, 1)))
         out.append(blob(10, num(1, 1) + blob(2, blob(2, KEY) + blob(3, CHANNEL.encode())) + num(3, 2)))
         out += [blob(10, num(1, i) + blob(2, b"")) for i in range(2, 8)]
         out.append(num(7, nonce))
+        # Sent by the radios themselves, so these say how exact they are.
+        for i, (_, _, lat, lon, bits, _) in enumerate(ANTENNAS):
+            if bits:
+                out.append(blob(2, fixed(1, 0x7E570081 + i) + fixed(2, BROADCAST) + num(3, 0)
+                                + blob(4, num(1, 3) + blob(2, place(lat, lon, bits)))
+                                + fixed(6, random.getrandbits(32)) + fixed(7, int(time.time()))))
         with self.lock:
             for message in out + radio.waiting:
                 write(radio.app, message)

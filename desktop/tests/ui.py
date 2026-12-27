@@ -330,6 +330,29 @@ with sync_playwright() as p:
     for name in ("First window route", "Second window route"):
         other.locator(".savedItem").filter(has_text=name).wait_for()
     other.close()
+    # Antennas are where radios say they are, never incident records.
+    radios = browser.new_page(viewport={"width": 960, "height": 650})
+    radios.set_default_timeout(8000)
+    radios.goto(sys.argv[1])
+    radios.locator('canvas[data-ready="true"]').wait_for()
+    assert radios.locator(".antennaMarker").count() == 4
+    radios.get_by_role("button", name="Radio · Drill neighbor A · 2 radios here").click()
+    antennas = radios.get_by_role("dialog", name="2 radios here")
+    assert antennas.locator(".placeResults button").count() == 2
+    antennas.get_by_role("button", name="Drill neighbor A").click()
+    antennas = radios.get_by_role("dialog", name="Drill neighbor A")
+    antennas.get_by_text("Approximate · within about").wait_for()
+    antennas.get_by_role("button", name="Show on map").click()
+    antennas.wait_for(state="hidden")
+    radios.get_by_label("Measure", exact=True).click()
+    radios.locator(".antennaMarker").first.wait_for(state="detached")
+    radios.get_by_label("Stop measuring").click()
+    radios.locator(".antennaMarker").first.wait_for()
+    radios.get_by_role("button", name="Radio antennas").click()
+    radios.get_by_role("dialog", name="Radio antennas").get_by_role("checkbox").uncheck()
+    radios.keyboard.press("Escape")
+    radios.locator(".antennaMarker").first.wait_for(state="detached")
+    radios.close()
     # Useful places are offline map data, never incident records.
     places = browser.new_page(viewport={"width": 960, "height": 650})
     places.set_default_timeout(8000)
