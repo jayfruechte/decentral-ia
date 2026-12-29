@@ -1,15 +1,15 @@
 # Decentral IA
 
-**Early development**
+**Beta.** [Website and downloads](https://jayfruechte.github.io/decentral-ia/) · [Make a map of anywhere](https://jayfruechte.github.io/decentral-ia/maps/)
 
-Decentral IA shares short reports on one private radio channel around Des Moines, Iowa. Reports appear on an offline map built from OpenStreetMap data, and each recipient verifies or declines them independently. It needs no server, account or internet connection.
+Decentral IA shares short reports on one private radio channel. It started in Des Moines, Iowa and works anywhere. Reports appear on an offline map built from OpenStreetMap data, and each recipient verifies or declines them independently. It needs no server, account or internet connection.
 
 There are two apps:
 
 - [iPhone](ios/README.md): receive and send reports and chat, sign reports, exchange contacts by QR code, filter the map and keep private notes.
 - [Desktop station](desktop/README.md) (preview): the same readable reports on a computer, with signing and contacts.
 
-Both are early. They work together over the [test mesh](tools/testmesh/README.md), but **neither has been tested with a real radio**. There is no public release and no emergency response capability: it cannot summon help.
+Both are early. They work together over the [test mesh](tools/testmesh/README.md), but **neither has been tested with a real radio**. Downloads are betas, and there is no emergency response capability: it cannot summon help.
 
 ## Start here
 
