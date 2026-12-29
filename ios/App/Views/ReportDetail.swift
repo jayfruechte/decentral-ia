@@ -29,7 +29,7 @@ struct ReportDetail: View {
                 }
                 .padding(.vertical, 4)
                 if report.category == .sos {
-                    Text("This is an unverified message. This app can't summon help. In an emergency, call 911.").font(.callout.bold())
+                    Text("This is an unverified message. This app can't summon help. In an emergency, call 911 or your local emergency number.").font(.callout.bold())
                 }
             }
             if let alert = report.weatherAlert {

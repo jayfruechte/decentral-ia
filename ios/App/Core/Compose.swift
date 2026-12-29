@@ -16,7 +16,7 @@ enum Compose {
             switch self {
             case .empty: "Write something first."
             case .tooLong(let bytes, let limit): "Too long to send: \(bytes) of \(limit) bytes."
-            case .sos: "This app can't send an SOS or summon help. In an emergency, call 911."
+            case .sos: "This app can't send an SOS or summon help. In an emergency, call 911 or your local emergency number."
             case .looksLikeReport: "This reads as a report. Use New report instead."
             case .coordinatesWithoutLocation:
                 "The description has coordinates in it. Remove them, or choose that point as the location."

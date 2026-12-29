@@ -1,4 +1,4 @@
-Build 11 of Decentral IA syncs with your own desktop over Wi-Fi, shows weather alerts passed along by a station, puts radio antennas on the map, and shares chosen drawings as map layers. Steps 32 to 41 are new. No radio needed for this test.
+Build 12 of Decentral IA works anywhere, not just in Iowa. Steps 42 to 46 are new. No radio needed for this test.
 
 1. On the Mac, start the test mesh (see tools/testmesh/README.md).
 2. On the iPhone, on the same Wi-Fi: Radio tab, Search this Wi-Fi, then pick Decentral IA Test Mesh. Allow local network access.
@@ -41,6 +41,11 @@ Build 11 of Decentral IA syncs with your own desktop over Wi-Fi, shows weather a
 39. On the test mesh, tap the antennas on the map. Solid is exact, dashed is approximate. Building button: turn them off and on.
 40. Radio tab, Shared map layers: share a note and a line, and AirDrop the file to the Mac. Open it there under Layers. Only what you picked should be in it.
 41. Share a layer from the desktop and AirDrop it to the iPhone. Look at what's in it, add it, hide it, then remove it.
+42. Zoom the map all the way out. You should see the outline of the world, and country names.
+43. Radio tab, Maps, Make a map of anywhere. In the browser, find a town far from Iowa, make the map, download it, and open the file with Decentral IA. Choose Make it home.
+44. Close and reopen the app. The map should start in that town. Send a report there that names two crossing streets.
+45. Purple rings are known antennas from a public list, not radios your own radio has heard. Tap one, then turn them off with the building button.
+46. Put Des Moines back as home under Radio tab, Maps.
 
 This doesn't replace a weather radio or your phone's emergency alerts.
-Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911.
+Use drills only. "Sent to radio" doesn't mean anyone received it. This app can't summon help. In an emergency, call 911 or your local emergency number.

@@ -117,7 +117,7 @@ struct FollowUpComposer: View {
                         } else {
                             Text("Your radio has no channel named \(report.channel), where this report came from.")
                         }
-                        Text("This app can't summon help. In an emergency, call 911.")
+                        Text("This app can't summon help. In an emergency, call 911 or your local emergency number.")
                         if let error { Text(error).foregroundStyle(.red) }
                     }
                 }

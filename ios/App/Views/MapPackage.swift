@@ -9,7 +9,7 @@ enum MapPackage {
 
     /// The style file with this install's folder filled in. The folder can change with every app update.
     static func style(_ library: MapLibrary = MapLibrary()) throws -> URL {
-        guard let source = url("style.json"), let tiles = url("desmoines.mbtiles"), let fonts = url("fonts") else {
+        guard let source = url("style.json"), let tiles = url("desmoines.mbtiles"), let fonts = url("fonts"), let world = url("world.json") else {
             throw CocoaError(.fileNoSuchFile)
         }
         var fontPath = fonts.absoluteString
@@ -17,6 +17,7 @@ enum MapPackage {
         let text = try String(contentsOf: source, encoding: .utf8)
             .replacingOccurrences(of: "{tiles}", with: "mbtiles://" + tiles.path(percentEncoded: false))
             .replacingOccurrences(of: "{fonts}", with: fontPath)
+            .replacingOccurrences(of: "{world}", with: world.absoluteString)
         let data = try combine(Data(text.utf8), library.all().map { ($0.id, library.tiles($0)) })
         // A new name for a new style, or the map library would keep showing the old one.
         let result = URL.cachesDirectory.appending(path: "style-\(SHA256.hash(data: data).prefix(6).map { String(format: "%02x", $0) }.joined()).json")
@@ -36,7 +37,7 @@ enum MapPackage {
         }
         all["sources"] = sources
         all["layers"] = layers.flatMap { layer -> [[String: Any]] in
-            guard layer["source"] != nil, let id = layer["id"] as? String else { return [layer] }
+            guard layer["source"] as? String == "map", let id = layer["id"] as? String else { return [layer] }
             return [layer] + added.map { map in
                 layer.merging(["id": id + "-" + map.id, "source": "map-" + map.id]) { $1 }
             }
