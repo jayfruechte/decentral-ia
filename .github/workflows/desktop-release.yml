@@ -1,9 +1,11 @@
-# Builds the desktop betas. Pushing a tag such as desktop-0.2.0-beta publishes them as a GitHub pre-release.
-# The tag has to match VERSION in desktop/scripts/package.py.
+# Builds the desktop betas. To publish: Actions, Desktop beta, Run workflow. That builds main, tries every download,
+# then tags it and puts the files in a GitHub pre-release. The version comes from desktop/scripts/package.py.
+# Pushing a tag such as desktop-0.2.0-beta does the same.
 name: Desktop beta
 on:
   push:
     tags: ['desktop-*']
+  workflow_dispatch:
   pull_request:
     paths: ['.github/workflows/desktop-release.yml', 'desktop/scripts/package.py']
 permissions:
@@ -61,7 +63,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   publish:
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -79,5 +81,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd files && sha256sum Decentral-IA-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" files/* --prerelease --verify-tag \
-            --title "Desktop beta ${GITHUB_REF_NAME#desktop-}" --notes-file desktop/RELEASE_NOTES.md
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            tag="desktop-$(sed -n 's/^VERSION = "\(.*\)"/\1/p' desktop/scripts/package.py)-beta"
+          fi
+          gh release create "$tag" files/* --prerelease --target "$GITHUB_SHA" \
+            --title "Desktop beta ${tag#desktop-}" --notes-file desktop/RELEASE_NOTES.md
