@@ -20,6 +20,43 @@ const area = (ring) => Math.abs(ring.reduce((sum, a, i) => {
   return sum + a[0] * b[1] - b[0] * a[1];
 }, 0)) / 2;
 
+const jumps = (ring) => ring.filter((p, i) => i && Math.abs(p[0] - ring[i - 1][0]) > 180).length;
+/** Follows a shape on past 180° instead of jumping to the other side of the world. */
+function unroll(ring) {
+  let turn = 0;
+  return ring.map(([x, y], i) => {
+    if (i && Math.abs(x - ring[i - 1][0]) > 180) turn += x < ring[i - 1][0] ? 360 : -360;
+    return [x + turn, y];
+  });
+}
+/** The part of a shape on one side of a line of longitude. */
+function side(ring, at, east) {
+  const keeps = (p) => (east ? p[0] >= at : p[0] <= at), out = [];
+  ring.slice(1).forEach((b, i) => {
+    const a = ring[i];
+    if (keeps(a) !== keeps(b)) out.push([at, a[1] + ((b[1] - a[1]) * (at - a[0])) / (b[0] - a[0])]);
+    if (keeps(b)) out.push(b);
+  });
+  return out.length > 2 ? tidy([...out, out[0]]) : [];
+}
+/** Cuts a shape that crosses the 180° line in two. Left whole, it would be filled right across the map. */
+function cut(rings) {
+  // An odd number of jumps goes around a pole. Antarctica's shape already allows for that.
+  if (rings.length > 1 || !jumps(rings[0]) || jumps(rings[0]) % 2) return [rings];
+  const ring = unroll(rings[0]), at = Math.max(...ring.map((p) => p[0])) > 180 ? 180 : -180;
+  return [side(ring, at, false), side(ring, at, true)].filter((r) => r.length > 3)
+    .map((r) => {
+      const xs = r.map((p) => p[0]), back = Math.max(...xs) > 180 ? -360 : Math.min(...xs) < -180 ? 360 : 0;
+      return [r.map(([x, y]) => round([x + back, y]))];
+    });
+}
+
+/** Halfway across, brought back onto the map if that's past 180°. */
+function middle(xs) {
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  return x > 180 ? x - 360 : x < -180 ? x + 360 : x;
+}
+
 const features = [];
 const land = [];
 for (const country of feature(world, world.objects.countries).features) {
@@ -28,14 +65,14 @@ for (const country of feature(world, world.objects.countries).features) {
     .map((rings) => rings.map(tidy).filter((r) => r.length > 3))
     .filter((rings) => rings.length);
   if (!polygons.length) continue;
-  land.push(...polygons);
-  const biggest = polygons.map((p) => p[0]).sort((a, b) => area(b) - area(a))[0];
+  land.push(...polygons.flatMap(cut));
+  const biggest = polygons.map((p) => (jumps(p[0]) % 2 ? p[0] : unroll(p[0]))).sort((a, b) => area(b) - area(a))[0];
   const xs = biggest.map((p) => p[0]), ys = biggest.map((p) => p[1]);
   features.push({
     type: "Feature",
     // Bigger countries get their names first.
     properties: { k: "country", name: country.properties.name, size: Math.round(area(biggest)) },
-    geometry: { type: "Point", coordinates: round([(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]) },
+    geometry: { type: "Point", coordinates: round([middle(xs), (Math.min(...ys) + Math.max(...ys)) / 2]) },
   });
 }
 const shape = (k, geometry) => ({ type: "Feature", properties: { k }, geometry });

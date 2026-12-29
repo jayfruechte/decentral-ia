@@ -27,6 +27,7 @@ export const places = answer([
   { type: "way", id: 2, center: { lat: 50.05, lon: 10.07 }, tags: { amenity: "hospital", name: "Example Hospital" } },
 ]);
 export const useful = answer([
+  { type: "node", id: 6, lat: 50.02, lon: 10.02, tags: { man_made: "water_tap", drinking_water: "yes", amenity: "lavoir" } },
   { type: "way", id: 2, center: { lat: 50.05, lon: 10.07 }, tags: { amenity: "hospital", name: "Example Hospital", phone: "+49 1 23;x", "addr:street": "1 Street", "addr:housenumber": "5" } },
   { type: "node", id: 3, lat: 50.0501, lon: 10.0701, tags: { healthcare: "hospital" } },
   { type: "node", id: 4, lat: 50.03, lon: 10.03, tags: { amenity: "drinking_water" } },

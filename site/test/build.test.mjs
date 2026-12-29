@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import initSqlJs from "sql.js";
 import { gunzipSync, strFromU8, unzlibSync } from "fflate";
-import { area, build, label, mapId, project, sea, write } from "../src/build.js";
+import { area, build, label, mapId, project, sea, useful, write } from "../src/build.js";
 import { antennas, file } from "../src/nodes.js";
 import { bounds, center, data } from "./town.mjs";
 import { readFileSync } from "node:fs";
@@ -110,4 +110,15 @@ test("known antennas", () => {
     { id: 10, name: "Example relay", short: "RLYX", lat: 0, lon: -93.62 },
   ]);
   assert.equal(file(list, [-94, 41, -93, 43]).antennas.length, 1);
+});
+
+test("a tap that's also something else is still drinking water", () => {
+  const tap = (amenity, i) => ({ type: "node", lat: i, lon: 1, tags: { man_made: "water_tap", drinking_water: "yes", ...(amenity && { amenity }) } });
+  assert.deepEqual(useful(["lavoir", "fountain", undefined].map(tap)).map((p) => p.kind), Array(3).fill("drinking_water"));
+});
+test("no land jumps across the 180° line", () => {
+  const world = JSON.parse(readFileSync(new URL("../../desktop/data/world.json", import.meta.url)));
+  const jumps = (ring) => ring.filter((p, i) => i && Math.abs(p[0] - ring[i - 1][0]) > 180).length;
+  // Antarctica goes all the way around, so its two edges each jump once.
+  assert.deepEqual(world.features[0].geometry.coordinates.map((rings) => rings.map(jumps)).filter((r) => r.some(Boolean)), [[1, 1]]);
 });

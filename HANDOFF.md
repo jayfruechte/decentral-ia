@@ -26,7 +26,7 @@ Desktop (Python 3.12, Node 24), from `desktop/`:
 The "Desktop previews" workflow on GitHub runs the browser drill and packaging on Windows and Linux. "iPhone tests" runs those tests in a simulator. Details: [ios/CLAUDE.md](ios/CLAUDE.md), [desktop/README.md](desktop/README.md), [test mesh](tools/testmesh/README.md).
 
 ## TestFlight
-Build 0.1.0 (9) is the last one known to be uploaded. Builds 10 and 11 were prepared but not sent. 0.2.0 (12) is on `main`, ready to go. To upload another, ask the owner, post in issue 22, then run `ios/scripts/upload.sh` with the Mac unlocked. Raise `CURRENT_PROJECT_VERSION` first if that number was already uploaded, and update `ios/TestFlight/WhatToTest.en-US.txt`. Don't push `v*` tags. Desktop betas use `desktop-*` tags.
+Build 0.2.0 (12) was uploaded on December 29, from PR 115's branch (dc1deae). 0.1.0 (11) went up the same day and is older. Build 10 was never sent. To upload another, ask the owner, post in issue 22, then run `ios/scripts/upload.sh` with the Mac unlocked. Raise `CURRENT_PROJECT_VERSION` first if that number was already uploaded, and update `ios/TestFlight/WhatToTest.en-US.txt`. Don't push `v*` tags. Desktop betas use `desktop-*` tags.
 
 ## What to do next, in order
 1. Fix whatever the owner finds trying the latest build on their iPhone.
