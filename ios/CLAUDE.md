@@ -41,6 +41,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Source counts are keys and radios, each counted once. Never call them people or confirmations.
 - Shared checks: telling the group you checked a report is a separate tap, never automatic, and can be taken back. It changes nothing on anyone else's map and isn't a source. Not for distress messages, weather alerts or your own reports.
 - Group roles are labels an organizer signs, shown only to people who chose that organizer. They never lock, hide, verify or warn, and nothing says "not allowed": anyone can send unsigned or make a new key. Not on distress messages. A new channel key ends them all.
+- One main channel is written on; others are only listened to, and start off. A follow-up or check goes out on its report's own channel, and nothing is passed from one channel to another.
 - No TAK integration.
 - The desktop app is in `desktop/`. The apps meet at two points: Meshtastic's own protocol, and `../docs/message-format/examples.json`, which both should pass. Keep iPhone and desktop changes in separate pull requests.
 - Before a public release: check GPL-3.0 against App Store terms.

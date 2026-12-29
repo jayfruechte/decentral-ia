@@ -67,6 +67,22 @@ struct ChatScreen: View {
             .safeAreaInset(edge: .bottom) { composer }
             .navigationTitle(model.channel?.title ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if model.heardChannels.count > 1 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Change channel", systemImage: "number") {
+                            // Your main channel moves with it, so a new report goes where you're chatting.
+                            Section("Chat and new reports go to") {
+                                ForEach(model.heardChannels.sorted { $0.index < $1.index }) { channel in
+                                    Button { model.listen(to: channel) } label: {
+                                        if channel == model.channel { Label(channel.title, systemImage: "checkmark") } else { Text(channel.title) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             .alert("Send on a public channel?", isPresented: $confirmingPublic) {
                 Button("Send") { send(publicConfirmed: true) }
                 Button("Cancel", role: .cancel) {}

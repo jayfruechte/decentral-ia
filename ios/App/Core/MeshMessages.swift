@@ -275,6 +275,28 @@ struct RadioChannel: Identifiable, Equatable, Codable {
     }
 }
 
+/// Which of the radio's channels this phone takes messages from: a main one, which is also written to, and any others.
+struct Listening: Equatable {
+    var main: RadioChannel?
+    /// By name, as every report keeps its channel. A name two channels share isn't used, since it can't say which is meant.
+    var others: Set<String> = []
+
+    func hears(_ channel: RadioChannel, among channels: [RadioChannel]) -> Bool {
+        channel == main || (others.contains(channel.title) && channels.filter { $0.title == channel.title }.count == 1)
+    }
+
+    func channel(at index: Int, among channels: [RadioChannel]) -> RadioChannel? {
+        if let main, main.index == index { return main }
+        return channels.first { $0.index == index && hears($0, among: channels) }
+    }
+
+    /// Changes the main channel. Moving to one already being heard keeps the old one too, so nothing goes quiet.
+    mutating func move(to channel: RadioChannel) {
+        if others.remove(channel.title) != nil, let main, main.title != channel.title { others.insert(main.title) }
+        main = channel
+    }
+}
+
 enum ToRadio {
     static let defaultHopLimit = 3
 

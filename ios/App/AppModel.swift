@@ -329,7 +329,26 @@ final class AppModel {
         pump()
     }
 
+    /// Channels heard besides the main one, by name.
+    private(set) var alsoHearing = Set(UserDefaults.standard.stringArray(forKey: "alsoHearing") ?? []) {
+        didSet { UserDefaults.standard.set(Array(alsoHearing), forKey: "alsoHearing") }
+    }
+    private var listening: Listening { Listening(main: channel, others: alsoHearing) }
+    /// The main channel first.
+    var heardChannels: [RadioChannel] {
+        (channel.map { [$0] } ?? []) + channels.filter { $0 != channel && listening.hears($0, among: channels) }
+    }
+    func setAlsoHearing(_ on: Bool, _ channel: RadioChannel) {
+        if on { alsoHearing.insert(channel.title) } else { alsoHearing.remove(channel.title) }
+    }
+    /// Reports say which channel they came from once there's more than one.
+    var showsChannels: Bool { reportChannels.count > 1 }
+    var reportChannels: [String] { Set(reports.map(\.channel)).filter { !$0.isEmpty }.sorted() }
+
     func listen(to channel: RadioChannel) {
+        var listening = listening
+        listening.move(to: channel)
+        alsoHearing = listening.others
         self.channel = channel
         UserDefaults.standard.set(channel.title, forKey: Self.channelKey)
         perform("The chat couldn't be loaded") { try refresh() }
@@ -862,7 +881,7 @@ final class AppModel {
             case .packet(let packet):
                 antennas.hear(packet)
                 try noteCoverage(packet)
-                let changed = try inbox.receive(packet, channel: channel)
+                let changed = try inbox.receive(packet, channel: listening.channel(at: packet.channel, among: channels))
                 if changed || packet.text != nil { try refresh() }
             case .node(let node):
                 antennas.hear(node)

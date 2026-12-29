@@ -44,6 +44,7 @@ struct ReportDetail: View {
                 LabeledContent("Status", value: report.status)
                 if !report.note.isEmpty, report.verdict == .verified || report.verdict == .accepted { LabeledContent("Your note", value: report.note) }
                 if let delivery = report.delivery { LabeledContent("Delivery", value: delivery.label) }
+                if model.showsChannels, !report.channel.isEmpty { LabeledContent("Channel", value: report.channel) }
                 LabeledContent("Source", value: report.sourceLabel)
                 if let signature = model.signature(of: report), signature.state != .sent,
                    let item = model.outgoing.first(where: { $0.id == signature.parent }) {

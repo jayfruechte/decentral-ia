@@ -351,7 +351,7 @@ final class FilterTests: XCTestCase {
     }
 
     func testDistressIsNeverHidden() {
-        let filter = ReportFilter(hidden: Set(Category.allCases.map(\.rawValue)), signedOnly: true)
+        let filter = ReportFilter(hidden: Set(Category.allCases.map(\.rawValue)), signedOnly: true, hiddenChannels: [""])
         XCTAssertTrue(filter.shows(report("SOS", hoursAgo: 500)))
     }
 
