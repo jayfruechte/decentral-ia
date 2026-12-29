@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Decentral IA: a shared map that works without the internet</title>
+    <meta name="description" content="Share short reports with your group over mesh radios, on an offline map of anywhere. Free and open source, in beta." />
+    <meta property="og:title" content="Decentral IA" />
+    <meta property="og:description" content="A shared map that works without the internet." />
+    <meta property="og:image" content="https://jayfruechte.github.io/decentral-ia/desktop.png" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./"><img src="/icon.png" alt="" /><span>Decentral <b>IA</b></span></a>
+      <a href="maps/">Make a map</a>
+      <a href="#get">Get the app</a>
+      <a href="https://github.com/jayfruechte/decentral-ia">Source code</a>
+    </header>
+    <div class="hero">
+      <div class="wrap">
+        <h1>A shared map that works without the internet</h1>
+        <p>Your group sends short reports over small mesh radios. Each one lands on a street map that's already on your phone or computer. You decide which ones to believe.</p>
+        <a class="button" href="#get">Get the beta</a><a class="button plain" href="maps/">Make a map of your area</a>
+        <figure>
+          <figcaption>The desktop app with made-up reports</figcaption>
+          <img class="shot" src="/desktop.png" width="1280" height="760" alt="The desktop app: a list of reports on the left, and the same reports as pins on a street map of Des Moines." />
+        </figure>
+      </div>
+    </div>
+    <div class="warn"><div class="wrap"><strong>This is a beta, and it can't summon help.</strong> It hasn't been tested with real radios yet. In an emergency, call your local emergency number.</div></div>
+    <main>
+      <section id="get">
+        <div class="wrap">
+          <h2>Get the beta</h2>
+          <p>Free, with no account. Everything can be tried without a radio. The desktop apps aren't signed by Apple or Microsoft yet, so your computer will ask before opening one.</p>
+          <ul class="get">
+            <li><h3>iPhone</h3><p>iOS 17 or later. The beta is open to invited testers through TestFlight. There's no public link yet.</p><a class="button" href="https://github.com/jayfruechte/decentral-ia/issues">Ask to join</a></li>
+            <li><h3>Mac</h3><p>For Apple chips, or <a href="https://github.com/jayfruechte/decentral-ia/releases/download/desktop-0.2.0-beta/Decentral-IA-macOS-x86_64.zip">for Intel</a>. The first time, open it once, then choose Open Anyway in System Settings, under Privacy &amp; Security.</p><a class="button" href="https://github.com/jayfruechte/decentral-ia/releases/download/desktop-0.2.0-beta/Decentral-IA-macOS-arm64.zip">Download for Mac</a></li>
+            <li><h3>Windows</h3><p>64-bit Windows 10 or 11. Unzip it and keep the folder together. If Windows warns you, choose More info, then Run anyway.</p><a class="button" href="https://github.com/jayfruechte/decentral-ia/releases/download/desktop-0.2.0-beta/Decentral-IA-Windows-x64.zip">Download for Windows</a></li>
+            <li><h3>Linux</h3><p>Built for Ubuntu 24.04. A home server or Raspberry Pi can <a href="https://github.com/jayfruechte/decentral-ia/blob/main/docs/raspberry-pi.md">run it all the time</a>.</p><a class="button" href="https://github.com/jayfruechte/decentral-ia/releases/download/desktop-0.2.0-beta/Decentral-IA-Linux-x64.tar.gz">Download for Linux</a></li>
+          </ul>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>A map of anywhere</h2>
+          <p>The app comes with Des Moines, Iowa, where it began. For anywhere else, pick a box on the map maker and download a file. After that, the streets, hospitals, fire stations and drinking water are on your device for good.</p>
+          <p>The file can also include known antennas: Meshtastic radios that a public list shows in your area.</p>
+          <a class="button" href="maps/">Open the map maker</a>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>How reports work</h2>
+          <div class="pair">
+            <div><h3>Plain text</h3><p>A report is a message like <code>#ROAD 6th &amp; University tree down</code>. Anyone on the channel can send one from any Meshtastic app, even without this one.</p></div>
+            <div><h3>You decide</h3><p>Every report arrives unverified. You accept, verify or decline it on your own map, and nobody else's map changes.</p></div>
+            <div><h3>Signed by people you know</h3><p>Swap contact codes in person, and the app shows which reports carry a contact's signature. A signature shows who sent it, not that it's true.</p></div>
+            <div><h3>Private by default</h3><p>There's no server or account. The iPhone app makes no web requests at all. Everyone with your channel's key can read what's sent on it.</p></div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <h2>Help test it</h2>
+          <p>The biggest gap is real radios. If you have two Meshtastic radios, the <a href="https://github.com/jayfruechte/decentral-ia/blob/main/ios/HARDWARE-TESTS.md">hardware checklist</a> says what to try. Tell us what happened by <a href="https://github.com/jayfruechte/decentral-ia/issues/new">opening an issue</a>, and leave out channel keys and real locations.</p>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="wrap">
+        <p>Free software under the <a href="https://github.com/jayfruechte/decentral-ia/blob/main/LICENSE">GNU GPL, version 3</a>. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License.</p>
+        <p>Meshtastic® is a registered trademark of Meshtastic LLC. Decentral IA is not affiliated with or endorsed by the Meshtastic project.</p>
+      </div>
+    </footer>
+  </body>
+</html>
