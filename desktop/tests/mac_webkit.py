@@ -1,6 +1,7 @@
 """Check the Mac WebKit renderer against a packaged loopback demo."""
 
 import json
+import os
 import sys
 import time
 from concurrent.futures import Future
@@ -19,14 +20,17 @@ def main(port):
     result = Future()
 
     def wait_for(selector):
-        end = time.monotonic() + 15
+        end = time.monotonic() + 15 * int(os.getenv("DRILL_PATIENCE", "1"))
         while time.monotonic() < end:
             if window.run_js(
                 f"Boolean(document.querySelector({json.dumps(selector)}))"
             ):
                 return
             time.sleep(0.2)
-        raise AssertionError(f"WebKit did not show {selector}")
+        problem = window.run_js(
+            "document.querySelector('.maperror')?.textContent || 'no map error shown'"
+        )
+        raise AssertionError(f"WebKit did not show {selector} ({problem})")
 
     def click(selector):
         wait_for(selector)
