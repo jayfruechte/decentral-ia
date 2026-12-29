@@ -4,7 +4,8 @@ import { Map as AtlasMap, Marker, type GeoJSONSource } from "maplibre-gl";
 import { Antenna as AntennaIcon, ChevronRight, X } from "lucide-react";
 import { age, exact, howExact, old, type Antenna } from "./antenna";
 import { circle, M } from "./drawing";
-import { nearest, type KnownAntenna } from "./known";
+import { nearest, type KnownAntenna, type KnownFile } from "./known";
+import { api } from "./model";
 import {
   caution,
   KnownDetail,
@@ -64,6 +65,8 @@ export function Antennas({
   map,
   antennas,
   known,
+  world,
+  setWorld,
   paused,
   connected,
 }: {
@@ -71,6 +74,9 @@ export function Antennas({
   antennas: Antenna[];
   /** From the installed maps, and not heard by this radio. */
   known: KnownAntenna[];
+  /** The whole public list, if the owner downloaded it. */
+  world: KnownFile | null;
+  setWorld: (file: KnownFile | null) => void;
   paused: boolean;
   connected: boolean;
 }) {
@@ -90,6 +96,26 @@ export function Antennas({
   const listed = near ? antennas.filter((a) => near.includes(a.id)) : antennas;
   const now = Date.now() / 1000;
 
+  const [busy, hold] = useState(false);
+  const [notice, say] = useState("");
+  useEffect(() => {
+    api("known")
+      .then(setWorld)
+      .catch(() => undefined);
+  }, []);
+  async function change(path: string, done: string) {
+    hold(true);
+    say("");
+    try {
+      await api(path, {});
+      setWorld(await api("known"));
+      say(done);
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e));
+    } finally {
+      hold(false);
+    }
+  }
   useKnownLayer(map, known, showKnown && !paused, (ids) => {
     open();
     pickKnown(ids);
@@ -347,25 +373,66 @@ export function Antennas({
                 All radios
               </button>
             )}
-            {!near && known.length > 0 && (
+            {!near && (
               <>
-                <h3>Known antennas · {known.length}</h3>
-                <label className="row">
-                  <b>Show known antennas</b>
-                  <input
-                    type="checkbox"
-                    checked={showKnown}
-                    onChange={(e) => toggleKnown(e.target.checked)}
-                  />
-                </label>
+                <h3>
+                  Known antennas{known.length ? " · " + known.length : ""}
+                </h3>
+                {known.length > 0 && (
+                  <>
+                    <label className="row">
+                      <b>Show known antennas</b>
+                      <input
+                        type="checkbox"
+                        checked={showKnown}
+                        onChange={(e) => toggleKnown(e.target.checked)}
+                      />
+                    </label>
+                    <p>
+                      From a public node map. The closest to the middle of the
+                      map are first. {caution}
+                    </p>
+                    <KnownList
+                      found={
+                        center ? nearest(known, [center.lng, center.lat]) : []
+                      }
+                      pick={(id) => pickKnown([id])}
+                    />
+                  </>
+                )}
                 <p>
-                  From a public node map, saved with your offline maps. The
-                  closest to the middle of the map are first. {caution}
+                  {world
+                    ? `You have the public list from ${world.source}, ${world.date.slice(0, 10)}.`
+                    : "See Meshtastic radios that people around the world chose to list on meshmap.net."}{" "}
+                  Getting it needs the internet, once. The site sees that this
+                  computer asked, but not where you're looking.
                 </p>
-                <KnownList
-                  found={center ? nearest(known, [center.lng, center.lat]) : []}
-                  pick={(id) => pickKnown([id])}
-                />
+                <div className="actions">
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void change("known", "The list is up to date.")
+                    }
+                  >
+                    {busy
+                      ? "Getting the list…"
+                      : world
+                        ? "Get a newer list"
+                        : "Get the public list"}
+                  </button>
+                  {world && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void change("known/remove", "The list is gone.")
+                      }
+                    >
+                      Remove it
+                    </button>
+                  )}
+                </div>
+                <p role="status">{notice}</p>
               </>
             )}
           </>

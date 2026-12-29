@@ -121,7 +121,9 @@ Pins, notes and lines can go anywhere on Earth, with or without a detailed map t
 
 ### Known antennas
 
-A map file can also carry radios that a public node map listed there when the file was made. They show as purple rings, apart from the radios on your own mesh, and **Antennas** lists the closest ones with their source and date. A thick ring is set up to pass messages along. Being listed doesn't mean a radio is on, in range or on your channel. When your own radio knows the same one, only what your radio says is shown. The station never looks them up itself. Make the map again for a newer list.
+A map file can also carry radios that a public node map listed there when the file was made. They show as purple rings, apart from the radios on your own mesh, and **Antennas** lists the closest ones with their source and date. A thick ring is set up to pass messages along. Being listed doesn't mean a radio is on, in range or on your channel. When your own radio knows the same one, only what your radio says is shown. 
+
+To see them everywhere at once, choose **Antennas → Get the public list**. That downloads the whole list from meshmap.net, once, only when you ask, and keeps it in this workspace. The site sees that your computer asked, but not where you're looking. Trackers and hidden radios are left out.
 
 ## Shared layers
 
