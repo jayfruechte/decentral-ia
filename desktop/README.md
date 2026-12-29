@@ -41,6 +41,22 @@ python run.py --demo
 
 The drill runs entirely in memory and cannot open a radio. Restart it to reset. Launch without arguments for an empty persistent local workspace. Use `--browser --port 8168` to open http://127.0.0.1:8168 manually. The API is local and unauthenticated. Use on a trusted single-user machine only. Do not expose it to the LAN. SQLite files in `~/.decentral-ia/` contain unencrypted reports and chat.
 
+## Run with Docker (Linux)
+
+For a computer that stays on, such as a home server or a Raspberry Pi. In `desktop/`:
+
+1. Open `compose.yaml` and set your radio and channel. `ls /dev/ttyACM* /dev/ttyUSB*` shows a radio on a USB cable. For one on your network, use `tcp:` and its address, and remove the `devices` lines.
+2. Run `docker compose up -d --build`.
+3. Open http://localhost:8080 on that computer. From another one, make a private tunnel first: `ssh -L 8080:localhost:8080 you@that-computer`.
+
+The page answers only on that computer, on purpose: it has no password. Reports and your signing key stay in the `reports` volume. The key is encrypted; the reports aren't. `docker compose down -v` **deletes them**; leave off `-v` to keep them.
+
+* **Changing the radio or channel starts a new, empty workspace,** as it does without Docker. Changing back brings the old one back.
+* **Bluetooth radios don't work this way.** Use USB or the network.
+* **Mac and Windows:** use the desktop app instead. Docker there can't reach a USB radio.
+
+This hasn't been tried with a real radio or weather receiver.
+
 ## Try the workflow
 
 1. Select New report, click a point on the map, enter a short description and save. Select the report to verify, decline or move the pin. Restore declined reports from Archive.

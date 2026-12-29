@@ -1,0 +1,12 @@
+*
+!LICENSE
+!desktop/requirements.txt
+!desktop/run.py
+!desktop/data
+!desktop/station
+!desktop/web
+!tools/testmesh
+desktop/web/node_modules
+desktop/web/dist
+**/__pycache__
+**/*.sqlite*
