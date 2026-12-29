@@ -14,6 +14,9 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 
+SLOW = int(os.getenv("DRILL_PATIENCE", "1"))
+
+
 def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -412,13 +415,13 @@ def main():
             state = wait_ready(proc, url + "/api/state")
             assert state["demo"] and not state["radio"] and len(state["entries"]) == 7
             subprocess.run(
-                [sys.executable, "tests/ui.py", url], check=True, timeout=150
+                [sys.executable, "tests/ui.py", url], check=True, timeout=150 * SLOW
             )
             if mac:
                 subprocess.run(
                     [sys.executable, "tests/mac_webkit.py", str(port)],
                     check=True,
-                    timeout=75,
+                    timeout=75 * SLOW,
                 )
             if not windows and not mac:
                 assert (Path(temp) / "opened-url").read_text().strip() == url
@@ -429,7 +432,7 @@ def main():
             windows_window(exe)
         mesh_drill([exe], Path(sys.argv[1]).resolve())
         subprocess.run(
-            [sys.executable, "tests/identity_ui.py", exe], check=True, timeout=150
+            [sys.executable, "tests/identity_ui.py", exe], check=True, timeout=150 * SLOW
         )
 
 

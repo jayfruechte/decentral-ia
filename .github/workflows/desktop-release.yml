@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [windows-2022, ubuntu-24.04, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: desktop
@@ -49,6 +49,8 @@ jobs:
       - run: python scripts/package.py
       - run: python -m playwright install chromium
       - name: Unpack the download and try it
+        env:
+          DRILL_PATIENCE: ${{ matrix.os == 'macos-15-intel' && '5' || '1' }}
         run: python tests/packaged.py ../tools/testmesh/testmesh.py
       - uses: actions/upload-artifact@v4
         with:
