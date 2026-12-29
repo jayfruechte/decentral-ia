@@ -22,7 +22,7 @@
         <h1>Make an offline map</h1>
         <p>Move the map until the box covers the area you want. You'll get a file the app can use with no internet.</p>
         <form class="find" id="find">
-          <input type="search" id="query" placeholder="City or address" aria-label="Find a place" autocomplete="off" enterkeyhint="search" />
+          <input type="search" id="query" placeholder="City, address or coordinates" aria-label="Find a place" autocomplete="off" enterkeyhint="search" />
           <button class="button">Find</button>
         </form>
         <p id="size" aria-live="polite">Loading the map…</p>
@@ -32,6 +32,12 @@
           <input type="checkbox" id="antennas" checked />
           <span>Include known antennas<small id="nodes">Checking the public list of Meshtastic radios…</small></span>
         </label>
+        <div id="byhand" hidden>
+          <ol>
+            <li>Open <a href="https://meshmap.net/nodes.json" target="_blank" rel="noreferrer">the list</a> and save it as a file.</li>
+            <li><label for="nodefile">Choose that file</label><input type="file" id="nodefile" accept=".json,application/json" /></li>
+          </ol>
+        </div>
         <button class="button" id="make" disabled>Make my map</button>
         <div class="status" id="status" role="status"></div>
       </div>
@@ -39,7 +45,7 @@
     <footer class="foot">
       <div class="wrap">
         <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License. Keep that credit if you pass a map on.</p>
-        <p>Your file is made in this browser. The area you pick goes to a public OpenStreetMap server so it can answer, and a search goes to OpenStreetMap's search service. The map you see here comes from <a href="https://openfreemap.org">OpenFreeMap</a>.</p>
+        <p>Your file is made in this browser. The area you pick goes to a public OpenStreetMap server so it can answer, and a search goes to OpenStreetMap's search service, or Photon if that's busy. The map you see here comes from <a href="https://openfreemap.org">OpenFreeMap</a>.</p>
         <p>Known antennas come from <a href="https://meshmap.net">meshmap.net</a>, which lists radios whose owners let them be shared on Meshtastic's public server. Trackers and hidden radios are left out. Not affiliated with or endorsed by Meshtastic.</p>
       </div>
     </footer>

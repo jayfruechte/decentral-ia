@@ -108,10 +108,47 @@ async function getNodes() {
     console.error("nodes", e);
     $("antennas").checked = false;
     $("antennas").disabled = true;
-    $("nodes").textContent = "The public list isn't answering right now. You can still make the map without it.";
+    $("nodes").textContent = "The public list isn't answering this page. You can make the map without it, or add it yourself:";
+    $("byhand").hidden = false;
   }
 }
 getNodes();
+
+// Some browsers can open the list but not let this page read it.
+$("nodefile").addEventListener("change", async () => {
+  const picked = $("nodefile").files[0];
+  if (!picked) return;
+  try {
+    const found = read(JSON.parse(await picked.text()));
+    if (!found.length) throw Error("empty");
+    [list, taken] = [found, new Date(Math.min(Date.now(), picked.lastModified))];
+    $("byhand").hidden = true;
+    $("antennas").disabled = false;
+    $("antennas").checked = true;
+    draw();
+    look();
+  } catch {
+    $("nodes").textContent = "That file isn't the list. Save the page that opens as nodes.json, then choose it:";
+  }
+});
+
+/** Coordinates as typed, or the first place a public search finds. */
+async function find(text) {
+  const typed = text.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (typed && Math.abs(typed[1]) <= 84 && Math.abs(typed[2]) <= 180) return { lat: Number(typed[1]), lon: Number(typed[2]), name: "" };
+  const ask = async (url) => {
+    const reply = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!reply.ok) throw Error(reply.status);
+    return reply.json();
+  };
+  try {
+    const [p] = await ask("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ q: text, format: "jsonv2", limit: "1" }));
+    return p && { lat: Number(p.lat), lon: Number(p.lon), name: p.name || text };
+  } catch {
+    const [p] = (await ask("https://photon.komoot.io/api/?" + new URLSearchParams({ q: text, limit: "1" }))).features;
+    return p && { lon: p.geometry.coordinates[0], lat: p.geometry.coordinates[1], name: p.properties.name || text };
+  }
+}
 
 $("name").addEventListener("input", () => (named = !!$("name").value.trim()));
 $("find").addEventListener("submit", async (e) => {
@@ -121,14 +158,13 @@ $("find").addEventListener("submit", async (e) => {
   const status = $("status");
   status.textContent = "";
   try {
-    const reply = await fetch("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ q: text, format: "jsonv2", limit: "1" }), { signal: AbortSignal.timeout(20_000) });
-    const [place] = await reply.json();
+    const place = await find(text);
     if (!place) return say("Nothing found. Try the town and country.", true);
-    if (!named) $("name").value = (place.name || text).slice(0, 60);
-    spot = [Number(place.lon), Number(place.lat)];
+    if (!named && place.name) $("name").value = place.name.slice(0, 60);
+    spot = [place.lon, place.lat];
     map ? map.jumpTo({ center: spot, zoom: 10.6 }) : look();
   } catch {
-    say("The search isn't answering. You can still move the map by hand.", true);
+    say(map ? "The search isn't answering. You can still move the map by hand." : "The search isn't answering. Try coordinates, such as 41.59, -93.62.", true);
   }
 });
 

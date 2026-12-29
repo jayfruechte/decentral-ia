@@ -78,3 +78,5 @@ progress { width: 100%; height: 10px; accent-color: var(--teal); }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 #map.none { display: grid; place-content: center; padding: 24px; text-align: center; background: var(--paper); color: var(--quiet); }
+#byhand { margin: -8px 0 16px; }
+#byhand input { font: inherit; font-size: 15px; max-width: 100%; }
