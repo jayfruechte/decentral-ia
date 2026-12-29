@@ -1,0 +1,48 @@
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'tools/map/**', '.github/workflows/site.yml']
+  pull_request:
+    paths: ['site/**', 'tools/map/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: site/dist
+  # Off until Pages is turned on for this repository (Settings, Pages, Source: GitHub Actions) and the
+  # variable PUBLISH_SITE is set to yes. Until then the built site is copied by hand: see site/README.md.
+  publish:
+    if: github.event_name != 'pull_request' && vars.PUBLISH_SITE == 'yes'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
