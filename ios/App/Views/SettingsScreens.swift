@@ -38,6 +38,16 @@ struct FilterScreen: View {
                                     center.latitude, center.longitude))
                     }
                 }
+                let channels = Set(model.reportChannels).union(model.filter.hiddenChannels).sorted()
+                if channels.count > 1 || !model.filter.hiddenChannels.isEmpty {
+                    Section("Channels") {
+                        ForEach(channels, id: \.self) { channel in
+                            Toggle(channel, isOn: Binding(
+                                get: { !model.filter.hiddenChannels.contains(channel) },
+                                set: { if $0 { model.filter.hiddenChannels.remove(channel) } else { model.filter.hiddenChannels.insert(channel) } }))
+                        }
+                    }
+                }
                 Section("Categories") {
                     ForEach(CategoryChoice.all(model.customCategories)) { category in
                         Toggle(category.title, isOn: Binding(

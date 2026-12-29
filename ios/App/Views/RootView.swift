@@ -626,6 +626,9 @@ struct ReportRow: View {
                           systemImage: latest.followUp.word == .ended ? "flag.checkered" : "arrow.turn.down.right")
                         .font(.caption)
                 }
+                if model.showsChannels, !report.channel.isEmpty {
+                    Label(report.channel, systemImage: "number").font(.caption).foregroundStyle(.secondary)
+                }
                 if let status = report.rowStatus {
                     Text(status).font(.caption).foregroundStyle(.secondary)
                 }
@@ -667,6 +670,7 @@ struct RadioScreen: View {
                 }
                 if hasRadio {
                     if !model.channels.isEmpty { channelSection }
+                    if !model.channels.isEmpty { alsoSection }
                     Section { Button("Forget this radio", role: .destructive) { model.forgetRadio() } }
                 } else {
                     Section("Bluetooth") {
@@ -781,6 +785,28 @@ struct RadioScreen: View {
             Text("Reports and chat channel")
         } footer: {
             Text("Everyone with a channel's key can read everything sent on it.")
+        }
+    }
+
+    /// Other channels, when each has a name of its own.
+    @ViewBuilder private var alsoSection: some View {
+        let others = model.channels.filter { one in one != model.channel && model.channels.filter { $0.title == one.title }.count == 1 }
+        if model.channel != nil, !others.isEmpty {
+            Section {
+                ForEach(others) { channel in
+                    Toggle(isOn: Binding(get: { model.alsoHearing.contains(channel.title) }, set: { model.setAlsoHearing($0, channel) })) {
+                        VStack(alignment: .leading) {
+                            Text(channel.title)
+                            Text(channel.isPrivate ? "Private key" : "Public: anyone can read and post")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Also listen to")
+            } footer: {
+                Text("Their reports go on your map too. New reports and chat still go out on \(model.channel?.title ?? "your channel"). Follow-ups go to the channel the report came from.")
+            }
         }
     }
 }

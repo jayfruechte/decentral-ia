@@ -5,16 +5,19 @@ struct ReportFilter: Equatable {
     /// Categories turned off, by `Report.categoryKey`.
     var hidden: Set<String> = []
     var signedOnly = false
+    /// Channels turned off, by name.
+    var hiddenChannels: Set<String> = []
     /// Miles around `center`; 0 means anywhere.
     var miles = 0
     var center: Coordinate?
 
-    var isOn: Bool { !hidden.isEmpty || signedOnly || (miles > 0 && center != nil) }
+    var isOn: Bool { !hidden.isEmpty || signedOnly || !hiddenChannels.isEmpty || (miles > 0 && center != nil) }
 
     /// A distress message is always shown, whatever is set.
     func shows(_ report: Report) -> Bool {
         if report.category == .sos { return true }
         if hidden.contains(report.categoryKey) { return false }
+        if hiddenChannels.contains(report.channel) { return false }
         // A report with no location can't be measured, so it stays.
         if miles > 0, let center, let place = report.coordinate, center.distance(to: place) > Double(miles) * 1609.344 { return false }
         // Anyone can make a key, so only your own and your contacts' signatures count. A revoked one doesn't.
@@ -29,6 +32,7 @@ struct ReportFilter: Equatable {
         let point = defaults.array(forKey: "filterCenter") as? [Double]
         return ReportFilter(hidden: Set(defaults.stringArray(forKey: "hiddenCategories") ?? []),
                      signedOnly: defaults.bool(forKey: "signedOnly"),
+                     hiddenChannels: Set(defaults.stringArray(forKey: "hiddenChannels") ?? []),
                      miles: defaults.integer(forKey: "filterMiles"),
                      center: point.flatMap { $0.count == 2 ? Coordinate(latitude: $0[0], longitude: $0[1]) : nil })
     }
@@ -36,6 +40,7 @@ struct ReportFilter: Equatable {
     func save(_ defaults: UserDefaults = .standard) {
         defaults.set(Array(hidden), forKey: "hiddenCategories")
         defaults.set(signedOnly, forKey: "signedOnly")
+        defaults.set(Array(hiddenChannels), forKey: "hiddenChannels")
         defaults.set(miles, forKey: "filterMiles")
         defaults.set(center.map { [$0.latitude, $0.longitude] }, forKey: "filterCenter")
     }
