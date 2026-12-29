@@ -13,6 +13,8 @@
 | Windows 10 or 11 | `Decentral-IA-Windows-x64.zip` |
 | Ubuntu 24.04 | `Decentral-IA-Linux-x64.tar.gz` |
 
+**Intel Macs:** this build starts and works in our checks, but we couldn't confirm that the map draws in its window. If the map stays blank, please [tell us](https://github.com/jayfruechte/decentral-ia/issues/new). Meanwhile, start it with `--browser` to use it in Chrome.
+
 ## Opening it the first time
 Apple and Microsoft haven't checked these builds, so your computer will object.
 

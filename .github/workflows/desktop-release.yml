@@ -51,6 +51,8 @@ jobs:
       - name: Unpack the download and try it
         env:
           DRILL_PATIENCE: ${{ matrix.os == 'macos-15-intel' && '5' || '1' }}
+          # The release notes say that this one is unchecked. Take both out once a real Intel Mac has drawn the map.
+          DRILL_SKIP_WEBKIT_MAP: ${{ matrix.os == 'macos-15-intel' && '1' || '0' }}
         run: python tests/packaged.py ../tools/testmesh/testmesh.py
       - uses: actions/upload-artifact@v4
         with:
