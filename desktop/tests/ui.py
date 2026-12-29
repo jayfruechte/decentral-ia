@@ -1,9 +1,13 @@
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+# A computer without a graphics card draws maps slowly. DRILL_PATIENCE=5 waits five times as long.
+SLOW = int(os.getenv("DRILL_PATIENCE", "1"))
 
 with sync_playwright() as p:
     browser = p.chromium.launch(
@@ -16,7 +20,7 @@ with sync_playwright() as p:
         "console",
         lambda m: print(m.text[:220]) if m.type in ("error", "warning") else None,
     )
-    page.set_default_timeout(20000)
+    page.set_default_timeout(20000 * SLOW)
     page.goto(sys.argv[1])
     page.locator('canvas[data-ready="true"]').wait_for()
     page.locator(".pin").first.wait_for()
@@ -27,7 +31,7 @@ with sync_playwright() as p:
         page.set_viewport_size({"width": width, "height": height})
         page.reload()
         page.locator('canvas[data-ready="true"]').wait_for()
-        page.get_by_label("Weather marker").click(trial=True, timeout=4000)
+        page.get_by_label("Weather marker").click(trial=True, timeout=4000 * SLOW)
         page.get_by_label("Measure", exact=True).click()
         page.mouse.click(630, 330)
         page.mouse.click(750, 410)
@@ -332,7 +336,7 @@ with sync_playwright() as p:
     other.close()
     # A shared layer is looked at first, and never joins the private map.
     shared = browser.new_page(viewport={"width": 960, "height": 650})
-    shared.set_default_timeout(8000)
+    shared.set_default_timeout(8000 * SLOW)
     shared.on("dialog", lambda d: d.accept())
     shared.goto(sys.argv[1])
     shared.locator('canvas[data-ready="true"]').wait_for()
@@ -372,7 +376,7 @@ with sync_playwright() as p:
     shared.close()
     # Antennas are where radios say they are, never incident records.
     radios = browser.new_page(viewport={"width": 960, "height": 650})
-    radios.set_default_timeout(8000)
+    radios.set_default_timeout(8000 * SLOW)
     radios.goto(sys.argv[1])
     radios.locator('canvas[data-ready="true"]').wait_for()
     assert radios.locator(".antennaMarker").count() == 4
@@ -395,7 +399,7 @@ with sync_playwright() as p:
     radios.close()
     # Useful places are offline map data, never incident records.
     places = browser.new_page(viewport={"width": 960, "height": 650})
-    places.set_default_timeout(8000)
+    places.set_default_timeout(8000 * SLOW)
     places.goto(sys.argv[1])
     places.locator('canvas[data-ready="true"]').wait_for()
     state_url = sys.argv[1].rstrip("/") + "/api/state"

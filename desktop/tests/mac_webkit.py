@@ -1,6 +1,7 @@
 """Check the Mac WebKit renderer against a packaged loopback demo."""
 
 import json
+import os
 import sys
 import time
 from concurrent.futures import Future
@@ -19,14 +20,17 @@ def main(port):
     result = Future()
 
     def wait_for(selector):
-        end = time.monotonic() + 15
+        end = time.monotonic() + 15 * int(os.getenv("DRILL_PATIENCE", "1"))
         while time.monotonic() < end:
             if window.run_js(
                 f"Boolean(document.querySelector({json.dumps(selector)}))"
             ):
                 return
             time.sleep(0.2)
-        raise AssertionError(f"WebKit did not show {selector}")
+        problem = window.run_js(
+            "document.querySelector('.maperror')?.textContent || 'no map error shown'"
+        )
+        raise AssertionError(f"WebKit did not show {selector} ({problem})")
 
     def click(selector):
         wait_for(selector)
@@ -38,9 +42,14 @@ def main(port):
             # A locked Mac suspends requestAnimationFrame in WebKit. Do not
             # claim a rendered basemap when only the DOM could be exercised.
             visible = window.run_js("document.visibilityState") == "visible"
+            # GitHub's virtual Intel Macs never finish drawing here, though Chromium on the
+            # same machine does. Whether a real Intel Mac does is NOT known from this drill.
+            if os.getenv("DRILL_SKIP_WEBKIT_MAP") == "1":
+                print("WebKit basemap NOT CHECKED: DRILL_SKIP_WEBKIT_MAP is set")
+                visible = False
             if visible:
                 wait_for('canvas[data-ready="true"]')
-            else:
+            elif os.getenv("DRILL_SKIP_WEBKIT_MAP") != "1":
                 print("WebKit basemap check skipped while the window is hidden")
             click('[aria-label="Look back"]')
             wait_for(".timeline")
