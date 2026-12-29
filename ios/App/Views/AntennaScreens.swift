@@ -24,6 +24,101 @@ struct AntennaSection: View {
     }
 }
 
+private let knownCaution = "Being listed doesn't mean a radio is on, in range or on your channel. These aren't reports."
+
+/// Radios a public list showed on the added maps. Only there when a map brought some.
+struct KnownAntennaSection: View {
+    @Environment(AppModel.self) private var model
+    var close: () -> Void
+
+    var body: some View {
+        @Bindable var model = model
+        let known = model.knownAntennas
+        if !known.isEmpty {
+            Section {
+                Toggle(isOn: $model.showingKnownAntennas) { Label("Known antennas", systemImage: "circle.circle") }
+                NavigationLink { KnownAntennaList(close: close) } label: { LabeledContent("Closest", value: "\(known.count) listed") }
+            } header: {
+                Text("Known antennas")
+            } footer: {
+                Text("From a public node map, saved with your offline maps. \(knownCaution)")
+            }
+        }
+    }
+}
+
+/// The ones under a tap, or the closest to the middle of the map.
+struct KnownAntennaList: View {
+    @Environment(AppModel.self) private var model
+    var here: [KnownAntenna]?
+    var close: () -> Void
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(KnownAntenna.nearest(here ?? model.knownAntennas, to: model.mapCenter).prefix(50), id: \.antenna.id) { antenna, miles in
+                    NavigationLink {
+                        KnownAntennaDetail(antenna: antenna, close: close)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(antenna.title)
+                            Text("\(String(format: "%.1f miles", miles)) · \(antenna.source), \(antenna.day)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } footer: {
+                Text(knownCaution)
+            }
+        }
+        .navigationTitle(here.map { "\($0.count) known antennas" } ?? "Closest known antennas")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct KnownAntennaDetail: View {
+    @Environment(AppModel.self) private var model
+    var antenna: KnownAntenna
+    var close: () -> Void
+
+    var body: some View {
+        List {
+            Section {
+                Label(antenna.title, systemImage: "circle.circle").font(.headline)
+                Text("Your radio hasn't heard this one")
+                Text("Listed by \(antenna.source) on \(antenna.day)")
+                if let heard = antenna.heardThen { Text(heard) }
+                Text(antenna.accuracy)
+                if antenna.relay == true { Text("Set up to pass messages along") }
+                LabeledContent("Location", value: String(format: "%.5f, %.5f", antenna.lat, antenna.lon)).textSelection(.enabled)
+                Button("Show on the map", systemImage: "map") {
+                    model.showingKnownAntennas = true
+                    model.mapFocus = MapFocus(place: antenna.coordinate, zoom: 13.5)
+                    close()
+                }
+            } footer: {
+                Text(knownCaution)
+            }
+        }
+        .navigationTitle("Known antenna")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// What a tap on known antennas found.
+struct KnownHereScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    var here: [KnownAntenna]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if here.count == 1 { KnownAntennaDetail(antenna: here[0]) { dismiss() } } else { KnownAntennaList(here: here) { dismiss() } }
+            }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
 /// Every radio, or only those with these numbers.
 struct AntennaList: View {
     @Environment(AppModel.self) private var model

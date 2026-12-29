@@ -14,7 +14,7 @@ struct OfflineMap: UIViewRepresentable {
     var notes: [MapNote] = []
     var openNote: (MapNote) -> Void = { _ in }
     var openStack: ([Report]) -> Void = { _ in }
-    var moved: (Coordinate) -> Void = { _ in }
+    var moved: (Coordinate, Double) -> Void = { _, _ in }
     var lines: [MapLine] = []
     /// Other people's, drawn in another color.
     var layers: [HeldLayer] = []
@@ -32,6 +32,9 @@ struct OfflineMap: UIViewRepresentable {
     var ringed: Antenna?
     /// Called with none when the tap wasn't on one.
     var openAntennas: ([Antenna]) -> Void = { _ in }
+    /// Listed by a public node map, drawn apart from radios on this mesh.
+    var known: [KnownAntenna] = []
+    var openKnown: ([KnownAntenna]) -> Void = { _ in }
     var focus: MapFocus?
     var coverage: [CoverageCell] = []
     /// Added maps. The map is drawn again when they change.
@@ -60,8 +63,9 @@ struct OfflineMap: UIViewRepresentable {
 
     static func makeMap() -> MLNMapView {
         let map = MLNMapView(frame: .zero, styleURL: try? MapPackage.style())
-        map.setCenter(CLLocationCoordinate2D(latitude: 41.595, longitude: -93.63), zoomLevel: 11.5, animated: false)
-        map.minimumZoomLevel = 8
+        let start = MapLibrary.start()
+        map.setCenter(CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude), zoomLevel: 11.5, animated: false)
+        map.minimumZoomLevel = 1
         map.maximumZoomLevel = 18
         map.allowsTilting = false
         // The credit is always visible on the map screen, so the hidden-behind-a-button version isn't needed.
@@ -78,6 +82,7 @@ struct OfflineMap: UIViewRepresentable {
         context.coordinator.show(layers, on: map)
         context.coordinator.draw(lines, measuring, on: map)
         context.coordinator.dragToDraw(on: map)
+        context.coordinator.show(known, on: map)
         context.coordinator.show(antennas, ringed: ringed, on: map)
         context.coordinator.show(places, on: map)
         context.coordinator.show(coverage, on: map)
@@ -225,8 +230,10 @@ struct OfflineMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             shownPlaces = []
             (shownAntennas, shownRing) = ([], nil)
+            shownKnown = []
             shownCoverage = []
             shownAlerts = []
+            show(parent.known, on: mapView)
             show(parent.antennas, ringed: parent.ringed, on: mapView)
             show(parent.places, on: mapView)
             show(parent.coverage, on: mapView)
@@ -449,6 +456,73 @@ struct OfflineMap: UIViewRepresentable {
             let antennas = antennas(at: point, on: map)
             if let closest, closest.1 < antennas.distance { return parent.openPlace(closest.0) }
             parent.openAntennas(antennas.found)
+            if antennas.found.isEmpty { openKnown(at: point, on: map) }
+        }
+
+        private static let knownLayer = "known-antennas"
+        private static let knownColor = UIColor(red: 0.42, green: 0.35, blue: 0.55, alpha: 1)
+        private var shownKnown: [KnownAntenna] = []
+
+        /// Rings, gathered into one numbered dot where they crowd. Under everything a person or this mesh put on the map.
+        func show(_ known: [KnownAntenna], on map: MLNMapView) {
+            guard known != shownKnown, let style = map.style else { return }
+            shownKnown = known
+            let shape = MLNShapeCollectionFeature(shapes: known.enumerated().map { i, antenna in
+                let feature = MLNPointFeature()
+                feature.coordinate = CLLocationCoordinate2D(latitude: antenna.lat, longitude: antenna.lon)
+                feature.attributes = ["index": i, "name": antenna.short ?? "", "edge": antenna.relay == true ? 4 : 2.5]
+                return feature
+            })
+            if let source = style.source(withIdentifier: Self.knownLayer) as? MLNShapeSource {
+                source.shape = shape
+                return
+            }
+            let source = MLNShapeSource(identifier: Self.knownLayer, shape: shape,
+                                        options: [.clustered: true, .clusterRadius: 34, .maximumZoomLevelForClustering: 12])
+            style.addSource(source)
+            let one = MLNCircleStyleLayer(identifier: Self.knownLayer, source: source)
+            one.predicate = NSPredicate(format: "cluster != YES")
+            one.circleColor = NSExpression(forConstantValue: UIColor.white)
+            one.circleRadius = NSExpression(forConstantValue: 7)
+            one.circleStrokeColor = NSExpression(forConstantValue: Self.knownColor)
+            one.circleStrokeWidth = NSExpression(forKeyPath: "edge")
+            let many = MLNCircleStyleLayer(identifier: Self.knownLayer + "-many", source: source)
+            many.predicate = NSPredicate(format: "cluster == YES")
+            many.circleColor = NSExpression(forConstantValue: Self.knownColor)
+            many.circleRadius = NSExpression(forConstantValue: 15)
+            many.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            many.circleStrokeWidth = NSExpression(forConstantValue: 2)
+            let count = MLNSymbolStyleLayer(identifier: Self.knownLayer + "-count", source: source)
+            count.predicate = NSPredicate(format: "cluster == YES")
+            count.text = NSExpression(format: "CAST(point_count, 'NSString')")
+            count.textColor = NSExpression(forConstantValue: UIColor.white)
+            count.textAllowsOverlap = NSExpression(forConstantValue: true)
+            let names = MLNSymbolStyleLayer(identifier: Self.knownLayer + "-names", source: source)
+            names.predicate = NSPredicate(format: "cluster != YES")
+            names.text = NSExpression(forKeyPath: "name")
+            names.textAnchor = NSExpression(forConstantValue: "top")
+            names.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 0.9)))
+            names.textColor = NSExpression(forConstantValue: Self.knownColor)
+            names.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            names.textHaloWidth = NSExpression(forConstantValue: 1.5)
+            names.minimumZoomLevel = 11
+            for text in [count, names] {
+                text.textFontNames = NSExpression(forConstantValue: ["Noto Sans Regular"])
+                text.textFontSize = NSExpression(forConstantValue: 12)
+            }
+            for layer in [one, many, count, names] as [MLNStyleLayer] { style.addLayer(layer) }
+        }
+
+        private func openKnown(at point: CGPoint, on map: MLNMapView) {
+            let found = map.visibleFeatures(in: CGRect(x: point.x - 18, y: point.y - 18, width: 36, height: 36),
+                                            styleLayerIdentifiers: [Self.knownLayer, Self.knownLayer + "-many"])
+            if let group = found.compactMap({ $0 as? MLNPointFeatureCluster }).first, let source = map.style?.source(withIdentifier: Self.knownLayer) as? MLNShapeSource {
+                let zoom = source.zoomLevel(forExpanding: group)
+                return map.setCenter(group.coordinate, zoomLevel: zoom > 0 ? zoom : map.zoomLevel + 2, animated: true)
+            }
+            let indexes = Set(found.compactMap { ($0.attribute(forKey: "index") as? NSNumber)?.intValue })
+            let known = indexes.sorted().filter(shownKnown.indices.contains).map { shownKnown[$0] }
+            if !known.isEmpty { parent.openKnown(known) }
         }
 
         private static let placeColor = UIColor(red: 0.10, green: 0.30, blue: 0.45, alpha: 1)
@@ -551,7 +625,7 @@ struct OfflineMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             let center = mapView.centerCoordinate
-            parent.moved(Coordinate(latitude: center.latitude, longitude: center.longitude))
+            parent.moved(Coordinate(latitude: center.latitude, longitude: center.longitude), mapView.zoomLevel)
         }
 
         /// Press and hold to add a note.

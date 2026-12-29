@@ -11,6 +11,7 @@ struct UsefulPlacesScreen: View {
         NavigationStack {
             List {
                 AntennaSection { dismiss() }
+                KnownAntennaSection { dismiss() }
                 Section {
                     ForEach(UsefulPlace.Kind.allCases) { kind in
                         Toggle(isOn: Binding(get: { model.shownPlaces.contains(kind) },

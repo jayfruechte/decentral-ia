@@ -107,3 +107,64 @@ struct Antennas {
         known[packet.from] = Antenna(id: packet.from, position: position, placed: placed, heard: heard, viaInternet: packet.viaInternet)
     }
 }
+
+/// A radio that a public node map listed when an offline map was made. It isn't on this mesh as far as anyone here knows.
+struct KnownAntenna: Decodable, Identifiable, Equatable {
+    var id: UInt32
+    var name: String?
+    var short: String?
+    var lat: Double
+    var lon: Double
+    /// How many meters off it could be. Nil when the list didn't say.
+    var within: Double?
+    var relay: Bool?
+    /// When the list last heard it, in seconds since 1970.
+    var heard: Double?
+    /// Whose list, and when. Filled in from the file it came in.
+    var source = ""
+    var date = ""
+
+    private enum CodingKeys: String, CodingKey { case id, name, short, lat, lon, within, relay, heard }
+
+    var coordinate: Coordinate { Coordinate(latitude: lat, longitude: lon) }
+    var title: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? String(format: "Radio !%08x", id) }
+    var accuracy: String {
+        guard let within else { return "It doesn't say how exact this is" }
+        return within <= 25 ? "Exact location" : "Approximate, within about \(MapLine.length(meters: within))"
+    }
+    var day: String { (try? Date(date, strategy: .iso8601)).map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "an unknown date" }
+    /// How long before the list was made it was last heard.
+    var heardThen: String? {
+        guard let heard, heard > 0, let made = try? Date(date, strategy: .iso8601) else { return nil }
+        return "Last heard \(Antenna.ago(Date(timeIntervalSince1970: heard), made)) when the list was made"
+    }
+
+    /// Reads the list in a map file. See tools/map/README.md for the rules. Throws if anything in it breaks them.
+    static func list(json: Data, on map: AddedMap) throws -> [KnownAntenna] {
+        struct File: Decodable { var source: String, date: String, antennas: [KnownAntenna] }
+        let file = try JSONDecoder().decode(File.self, from: json), source = file.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        func fits(_ text: String?, _ most: Int) -> Bool { (text ?? "").unicodeScalars.count <= most }
+        guard !source.isEmpty, fits(source, 60), !source.contains(where: \.isNewline), file.date.count < 40, file.antennas.count <= 5000
+        else { throw MapLibrary.Problem.damaged }
+        return try file.antennas.map {
+            var antenna = $0
+            guard antenna.id > 0, fits(antenna.name, 40), fits(antenna.short, 4), map.contains(antenna.coordinate, slack: 0.1) else { throw MapLibrary.Problem.damaged }
+            if let within = antenna.within, within <= 0 { throw MapLibrary.Problem.damaged }
+            if let heard = antenna.heard, heard < 0 { throw MapLibrary.Problem.damaged }
+            (antenna.source, antenna.date) = (source, file.date)
+            return antenna
+        }
+    }
+
+    /// Several maps together: each radio once, from the newest list.
+    static func merge(_ lists: [[KnownAntenna]]) -> [KnownAntenna] {
+        var found: [UInt32: KnownAntenna] = [:]
+        for antenna in lists.joined() where antenna.date >= found[antenna.id]?.date ?? "" { found[antenna.id] = antenna }
+        return found.values.sorted { $0.id < $1.id }
+    }
+
+    /// Closest first.
+    static func nearest(_ all: [KnownAntenna], to center: Coordinate) -> [(antenna: KnownAntenna, miles: Double)] {
+        all.map { ($0, MapLine.miles([center, $0.coordinate])) }.sorted { $0.1 < $1.1 }
+    }
+}

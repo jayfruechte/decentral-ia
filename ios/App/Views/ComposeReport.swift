@@ -117,7 +117,7 @@ struct ComposeReport: View {
                         Text("Connect a radio once to choose a channel.")
                     }
                     if !model.isConnected { Text("No radio connected. It will wait, and you'll be asked if it gets more than 15 minutes old.") }
-                    Text("This app can't summon help. In an emergency, call 911.")
+                    Text("This app can't summon help. In an emergency, call 911 or your local emergency number.")
                     if let error { Text(error).foregroundStyle(.red) }
                 }
             }

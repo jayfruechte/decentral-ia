@@ -111,6 +111,31 @@ final class AddedMapTests: XCTestCase {
         XCTAssertNil(try hear("#FIRE MLK & University").coordinate)
     }
 
+    func testKnownAntennasComeWithAMap() throws {
+        struct Cases: Decodable {
+            struct Case: Decodable { var name: String, sql: String }
+            var cases: [Case]
+        }
+        let shared = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "cases", withExtension: "json"))))
+        XCTAssertTrue(library.known(try library.add(file)).isEmpty, "Most maps have none")
+        let map = try library.add(changed(XCTUnwrap(shared.cases.first { $0.name == "known antennas" }).sql))
+        let known = library.known(map)
+        XCTAssertEqual(known.map(\.title), ["Example relay", "Radio !00000001"])
+        XCTAssertEqual(known[0].source, "example.org")
+        XCTAssertEqual(known[0].accuracy, "Approximate, within about 0.91 mi")
+        XCTAssertEqual(known[1].accuracy, "It doesn't say how exact this is")
+        XCTAssertEqual(known[0].relay, true)
+        // A newer list wins, and the closest comes first.
+        var newer = known[0]
+        (newer.date, newer.lat) = ("2027-01-01T00:00:00Z", 42.1)
+        let all = KnownAntenna.merge([[newer], known])
+        XCTAssertEqual(all.count, 2)
+        XCTAssertEqual(all.first { $0.id == newer.id }?.lat, 42.1)
+        XCTAssertEqual(KnownAntenna.nearest(all, to: newer.coordinate).first?.antenna.id, newer.id)
+        // A copy without a list takes the old one away.
+        XCTAssertTrue(library.known(try library.add(file)).isEmpty)
+    }
+
     func testStyleDrawsEveryMapFromThisPhone() throws {
         let map = try library.add(file)
         let style = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: MapPackage.style(library))) as? [String: Any])
