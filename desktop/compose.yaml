@@ -1,0 +1,21 @@
+# Linux only. Change the radio and channel below, then: docker compose up -d --build
+services:
+  station:
+    build:
+      context: ..
+      dockerfile: desktop/Dockerfile
+    # The page answers only on this computer, so the container shares its network.
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - reports:/home/station/.decentral-ia
+    # For a radio on the network instead, remove `devices` and use --radio tcp:192.168.1.50
+    command: ["--radio", "usb:/dev/ttyACM0", "--channel", "1"]
+    devices:
+      - /dev/ttyACM0:/dev/ttyACM0
+      # A weather radio receiver needs this line too:
+      # - /dev/bus/usb:/dev/bus/usb
+    # Lets the station open the radio without being root.
+    group_add: [dialout, plugdev]
+volumes:
+  reports:

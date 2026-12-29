@@ -61,3 +61,14 @@ jobs:
           path: desktop/dist/Decentral-IA-*
           if-no-files-found: error
           retention-days: 14
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -f desktop/Dockerfile -t station .
+      - run: desktop/tests/docker.sh station
+      - name: Check the compose file
+        run: docker compose -f desktop/compose.yaml config -q
