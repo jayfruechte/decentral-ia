@@ -322,7 +322,10 @@ def useful(elements):
     found = []
     for e in elements:
         t, c = e["tags"], e.get("center", e)
-        kind = "hospital" if t.get("healthcare") == "hospital" else t.get("amenity", "drinking_water")
+        # A tap can also be a fountain or a washhouse. The apps refuse a map with a kind they don't know.
+        kind = "hospital" if t.get("healthcare") == "hospital" else t.get("amenity")
+        if kind not in ("hospital", "fire_station", "library", "pharmacy", "drinking_water"):
+            kind = "drinking_water"
         if "lat" not in c or t.get("drinking_water") == "no" or (kind != "hospital" and t.get("access") in ("private", "no")):
             continue
         street = " ".join(t[k] for k in ("addr:housenumber", "addr:street") if k in t) if "addr:street" in t else ""

@@ -356,12 +356,15 @@ function meters(a, b) {
   return Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180));
 }
 
+const KINDS = ["hospital", "fire_station", "library", "pharmacy", "drinking_water"];
+
 /** Places people look for in an emergency. The map data says they exist, not that they're open. */
 export function useful(elements, keeps = () => true) {
   const found = [], five = (n) => Math.round(n * 1e5) / 1e5;
   for (const e of elements) {
     const t = e.tags ?? {}, c = e.center ?? e;
-    const kind = t.healthcare === "hospital" ? "hospital" : (t.amenity ?? "drinking_water");
+    // A tap can also be a fountain or a washhouse. The apps refuse a map with a kind they don't know.
+    const kind = t.healthcare === "hospital" ? "hospital" : KINDS.includes(t.amenity) ? t.amenity : "drinking_water";
     if (c.lat == null || !keeps(c) || t.drinking_water === "no" || (kind !== "hospital" && ["private", "no"].includes(t.access))) continue;
     const street = t["addr:street"] ? [t["addr:housenumber"], t["addr:street"]].filter(Boolean).join(" ") : "";
     const place = {
