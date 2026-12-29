@@ -107,6 +107,15 @@ A layer is a set of notes, lines and areas handed to someone as a `.dialayer` fi
 
 The signature shows the file wasn't changed. It doesn't show that what's in it is true. Shared layers stay out of your private map, sync, reports and counts. See the [format](../docs/message-format/shared-layers.md).
 
+## Group roles
+
+An organizer can say what each contact does: sends reports, adds follow-ups or checks reports. Open **Contacts**, find **Group roles** and choose the organizer of this channel. It starts as Nobody.
+
+* **If it's someone else,** their roles show beside what those people sign, such as "Ann chose them to send reports".
+* **If it's you,** unlock signing and give each contact a role. It goes out by radio after all messages. Nobody confirms getting it, so use **Send again** when someone joins or was out of range.
+
+Roles are labels, not locks. Everyone with the channel key can still read and send everything. A role never verifies, hides or moves a report. To remove someone, change the channel key. See the [format](../docs/message-format/member-roles.md).
+
 ## Radio antennas
 
 The map shows where radios on your mesh say they are, including your own. They're on by default. Choose **Antennas** to list them or turn them off.

@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import antennas, sketches, maps, coverage, layers, reports_file, bitcoin, categories, checks, sync, weather
+from . import antennas, sketches, maps, coverage, layers, reports_file, bitcoin, categories, checks, roles, sync, weather
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -158,6 +158,7 @@ def make_app(
     categories.register(app, store.categories)
     layers.register(app, store.layers)
     checks.register(app, store.checks, bool(uri))
+    roles.register(app, store.roles, bool(uri))
     maps.register(app, store)
     coverage.register(app, radio, demo)
     weather.register(app, listener)

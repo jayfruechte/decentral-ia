@@ -1,7 +1,7 @@
 import { Undo2, Users } from "lucide-react";
 import { type Entry } from "./model";
 
-const states: Record<string, string> = {
+export const states: Record<string, string> = {
   Queued: "waiting to send",
   Sending: "sending",
   "Handed to radio": "sent to radio",
@@ -45,6 +45,20 @@ export function SharedChecks({
               {checkedBy.unknown === 1
                 ? "1 key you don't know"
                 : checkedBy.unknown + " keys you don't know"}
+            </p>
+          )}
+          {checkedBy.chosen && (
+            <p>
+              {checkedBy.chosen.by ?? "You"} chose{" "}
+              {[
+                ...checkedBy.chosen.contacts,
+                ...(checkedBy.chosen.unknown === 1
+                  ? ["1 key you don't know"]
+                  : checkedBy.chosen.unknown
+                    ? [checkedBy.chosen.unknown + " keys you don't know"]
+                    : []),
+              ].join(", ")}{" "}
+              to check reports
             </p>
           )}
           <p>This doesn't verify it on your map. Decide for yourself.</p>

@@ -78,8 +78,9 @@ class Contacts:
             raise ValueError("Identity changed. Reopen Contacts.")
         if self.db.execute(
             """select 1 from entries where signer=? and delivery='Sending'
-            union select 1 from checks where pk=? and state='Sending'""",
-            (pk, pk),
+            union select 1 from checks where pk=? and state='Sending'
+            union select 1 from roles where pk=? and state='Sending'""",
+            (pk, pk, pk),
         ).fetchone():
             raise ValueError("Wait until the pending send finishes.")
         self.db.execute("insert or replace into contacts values(?,?,1)", (pk, old_name))
@@ -87,7 +88,8 @@ class Contacts:
             "update entries set delivery='Canceled' where signer=? and delivery in ('Queued','Approved','Stale','Uncertain','Refused')",
             (pk,),
         )
-        self.db.execute(
-            "update checks set state='Canceled' where pk=? and state in ('Queued','Stale','Uncertain','Refused')",
-            (pk,),
-        )
+        for table in ("checks", "roles"):
+            self.db.execute(
+                f"update {table} set state='Canceled' where pk=? and state in ('Queued','Stale','Uncertain','Refused')",
+                (pk,),
+            )

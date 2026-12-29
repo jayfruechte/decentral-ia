@@ -159,6 +159,7 @@ class Radio:
             self.store.companion(sender, d.get("payload"))
             self.store.relay.receive(sender, d.get("payload"), heard)
             self.store.checks.receive(d.get("payload"), heard)
+            self.store.roles.receive(d.get("payload"), heard)
             return
         if d.get("portnum") == "POSITION_APP":
             pos = d.get("position", {})
@@ -236,6 +237,7 @@ class Radio:
         for pid, result in answers:
             self.store.settle(pid, result)
             self.store.checks.settle(pid, result)
+            self.store.roles.settle(pid, result)
             self.store.relay.settle(pid, result)
 
     def handoff(self, payload, timeout=8):
@@ -307,11 +309,12 @@ class Radio:
                     self.status = "Connected"
                     if time.monotonic() >= next_send:
                         started = time.monotonic()
-                        # Shared checks wait for messages. Parts of a Bitcoin
+                        # Shared checks and roles wait for messages. Parts of a Bitcoin
                         # transaction wait for everything else.
                         if (
                             self.store.dispatch(self.handoff, lambda: self.sent_ref)
                             or self.store.checks.dispatch(self.handoff)
+                            or self.store.roles.dispatch(self.handoff)
                             or self.store.relay.dispatch(self.handoff)
                         ):
                             next_send = started + 10
@@ -322,6 +325,7 @@ class Radio:
                     self.settle()
                     self.store.end_session()
                     self.store.checks.end_session()
+                    self.store.roles.end_session()
                     self.store.relay.end_session()
                 with self._lock:
                     self.device = None

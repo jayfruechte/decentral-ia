@@ -108,14 +108,15 @@ def test_shares_only_what_was_picked(store):
     secret, route = sketch(store, "Secret"), sketch(store, "Route")
     with pytest.raises(ValueError, match="Unlock"):
         store.layers.make("", "Party", [route])
-    store.contacts.act("create", name="Me", password="a long passphrase")
+    store.contacts.act("create", name="My-Callsign", password="a long passphrase")
     raw, layer = store.layers.make("", " Party ", [route])
     pk, content, got = L.open_file(raw)
     assert pk == sig.public(store.contacts.key)
     assert got["name"] == "Party" and got["items"] == [
         dict(kind="line", title="Route", points=[A, B])
     ]
-    for private in (b"Secret", route.encode(), secret.encode(), b"Me"):
+    # The hyphen can't turn up by chance in the file's key or signature.
+    for private in (b"Secret", route.encode(), secret.encode(), b"My-Callsign"):
         assert private not in content and private not in raw
     # Nothing changed, so it's the same file again.
     assert store.layers.make(layer, "Party", [route])[0] == raw

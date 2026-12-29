@@ -10,6 +10,7 @@ type Identity = Partial<Person> & {
   unlocked: boolean;
 };
 import { displayKey, IdentityFile } from "./IdentityFile";
+import { Roles } from "./Roles";
 export { displayKey };
 export async function scan(file: File) {
   if (file.size > 8000000) throw Error("Choose a smaller QR image.");
@@ -39,9 +40,11 @@ export async function scan(file: File) {
 
 export function Contacts({
   temporary,
+  radio,
   onChange,
 }: {
   temporary: boolean;
+  radio: boolean;
   onChange: (active: boolean) => void;
 }) {
   const [mode, fileMode] = useState<"export" | "restore">();
@@ -53,7 +56,8 @@ export function Contacts({
     [code, edit] = useState("");
   const [replacing, replace] = useState(false),
     [confirmation, confirmText] = useState("");
-  const [preview, show] = useState<Person>();
+  const [preview, show] = useState<Person>(),
+    [open, setOpen] = useState(false);
   async function act(action: string, extra: object = {}) {
     try {
       warn("");
@@ -84,7 +88,10 @@ export function Contacts({
       <button
         className="contactToggle"
         onClick={() => {
-          void act("list").then(() => ref.current?.showModal());
+          void act("list").then(() => {
+            ref.current?.showModal();
+            setOpen(true);
+          });
         }}
       >
         <ContactRound size={17} />
@@ -94,6 +101,7 @@ export function Contacts({
         className="contacts"
         ref={ref}
         onClose={() => {
+          setOpen(false);
           fileMode(undefined);
           replace(false);
           confirmText("");
@@ -347,6 +355,14 @@ export function Contacts({
                     )}
                   </div>
                 ))}
+                {open && (
+                  <Roles
+                    me={info.pk}
+                    contacts={info.contacts}
+                    unlocked={info.unlocked}
+                    radio={radio}
+                  />
+                )}
               </div>
             </div>
             {error && (

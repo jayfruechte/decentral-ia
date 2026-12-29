@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type Entry } from "./model";
 import { displayKey } from "./IdentityFile";
+import { roleText } from "./Roles";
 
 export function FollowUps({
   report,
@@ -51,6 +52,7 @@ export function FollowUps({
               {e.delivery && " · " + e.delivery}
               {e.origin === "You" && !e.delivery && " · Local only"}
             </small>
+            {e.role && <p>{roleText(e.role, "add follow-ups")}</p>}
             {e.signer && (
               <details>
                 <summary>Signing key</summary>
