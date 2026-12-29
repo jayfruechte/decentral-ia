@@ -9,14 +9,27 @@ const MOST = 2600; // square kilometers, about one US county
 const PURPLE = "#6a5a8c";
 let list = null, taken = null, making = false, named = false;
 
-const map = new Atlas({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty", center: [-93.625, 41.59], zoom: 9.4, attributionControl: false, dragRotate: false, hash: true });
-map.addControl(new AttributionControl({ compact: false }), "bottom-right");
-map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-map.addControl(new GeolocateControl({ fitBoundsOptions: { maxZoom: 11 } }), "top-right");
-window.atlas = map;
+// Without WebGL there's no map to look at, but a searched place still gets a box around it.
+let map = null, spot = null;
+try {
+  map = new Atlas({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty", center: [-93.625, 41.59], zoom: 9.4, attributionControl: false, dragRotate: false, hash: true });
+  map.addControl(new AttributionControl({ compact: false }), "bottom-right");
+  map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+  map.addControl(new GeolocateControl({ fitBoundsOptions: { maxZoom: 11 } }), "top-right");
+} catch (e) {
+  console.error("map", e);
+  map = null;
+  $("frame").hidden = true;
+  $("map").textContent = "This browser can't draw the map. Find a place by name instead, and you'll get about 20 miles around it.";
+  $("map").classList.add("none");
+}
 
 const three = (n) => Math.round(n * 1000) / 1000;
 function box() {
+  if (!map) {
+    const [lon, lat] = spot, high = 0.145, wide = Math.min(1.4, high / Math.cos((lat * Math.PI) / 180));
+    return [lon - wide, lat - high, lon + wide, lat + high].map(three);
+  }
   const frame = $("frame").getBoundingClientRect(), stage = $("map").getBoundingClientRect();
   const nw = map.unproject([frame.left - stage.left, frame.top - stage.top]), se = map.unproject([frame.right - stage.left, frame.bottom - stage.top]);
   const turn = Math.round((nw.lng + se.lng) / 2 / 360) * 360;
@@ -30,6 +43,11 @@ function size([w, s, e, n]) {
 const inside = (b) => (list ? file(list, b, taken).antennas.length : 0);
 
 function look() {
+  if (!map && !spot) {
+    $("size").textContent = "Find a place first.";
+    if (list) $("nodes").textContent = `${list.length.toLocaleString()} radios on ${SOURCE} right now.`;
+    return;
+  }
   const b = box(), { high, wide, area } = size(b);
   const problem = crosses(b) ? "The box crosses the 180° line. Move it to one side."
     : area > MOST || b[2] - b[0] > 3 || b[3] - b[1] > 3 ? "Too big for one map. Zoom in to about one county."
@@ -45,13 +63,12 @@ function look() {
       : here ? `${here.toLocaleString()} listed in this box on ${SOURCE} right now.` : `None listed in this box on ${SOURCE} right now.`;
   }
 }
-map.on("move", look);
-map.on("resize", look);
-map.on("load", look);
-map.on("error", (e) => console.error(e.error));
+for (const moment of ["move", "resize", "load"]) map?.on(moment, look);
+map?.on("error", (e) => console.error(e.error));
+look();
 
 function draw() {
-  if (!list || !map.isStyleLoaded() || map.getSource("known")) return;
+  if (!map || !list || !map.isStyleLoaded() || map.getSource("known")) return;
   const names = map.getStyle().layers.find((l) => l.layout?.["text-font"])?.layout["text-font"] ?? ["Noto Sans Regular"];
   map.addSource("known", { type: "geojson", cluster: true, clusterRadius: 38, clusterMaxZoom: 12, data: { type: "FeatureCollection", features:
     list.map((a, i) => ({ type: "Feature", properties: { i, short: a.short, relay: !!a.relay }, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })) } });
@@ -76,7 +93,7 @@ function draw() {
   map.on("mouseenter", "known", () => (map.getCanvas().style.cursor = "pointer"));
   map.on("mouseleave", "known", () => (map.getCanvas().style.cursor = ""));
 }
-map.on("idle", draw);
+map?.on("idle", draw);
 
 async function getNodes() {
   try {
@@ -108,7 +125,8 @@ $("find").addEventListener("submit", async (e) => {
     const [place] = await reply.json();
     if (!place) return say("Nothing found. Try the town and country.", true);
     if (!named) $("name").value = (place.name || text).slice(0, 60);
-    map.jumpTo({ center: [Number(place.lon), Number(place.lat)], zoom: 10.6 });
+    spot = [Number(place.lon), Number(place.lat)];
+    map ? map.jumpTo({ center: spot, zoom: 10.6 }) : look();
   } catch {
     say("The search isn't answering. You can still move the map by hand.", true);
   }

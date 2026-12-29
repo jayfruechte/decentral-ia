@@ -77,3 +77,4 @@ progress { width: 100%; height: 10px; accent-color: var(--teal); }
   .stage { height: 52dvh; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+#map.none { display: grid; place-content: center; padding: 24px; text-align: center; background: var(--paper); color: var(--quiet); }
