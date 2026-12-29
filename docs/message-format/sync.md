@@ -6,7 +6,7 @@ Copies one owner's own decisions and private map between their iPhone and their 
 - **Reviews** of reports both devices have: accepted, verified or declined, the review note, a moved pin, and how long that one report stays on the map.
 - **Private map:** notes, lines and areas.
 
-**Never copied:** signing keys, channel keys, contacts, revocations, chat, Bitcoin transactions, radio positions, coverage, groups, [shared layers](shared-layers.md), filters and settings. Reports themselves aren't copied either; a [reports file](reports-file.md) does that.
+**Never copied:** signing keys, channel keys, contacts, revocations, chat, Bitcoin transactions, radio positions, coverage, groups, [shared layers](shared-layers.md), [member roles](member-roles.md), filters and settings. Reports themselves aren't copied either; a [reports file](reports-file.md) does that.
 
 ## Never losing anything
 The phone does all the comparing. The desktop only describes what it has and applies a list of changes.

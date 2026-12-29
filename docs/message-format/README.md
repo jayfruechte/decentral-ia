@@ -52,6 +52,9 @@ A small signed companion message follows each signed report. Until it arrives an
 ## Shared checks (proposed)
 [Shared checks](shared-checks.md) let a person tell the group they checked a report themselves. They change nothing on anyone else's map.
 
+## Member roles (proposed)
+[Member roles](member-roles.md) let a group's organizer say who sends reports, adds follow-ups or checks reports. They're labels, not locks.
+
 ## Reports file (proposed)
 [A reports file](reports-file.md) lets someone catch up from a person nearby without a radio. It is never sent by radio.
 
