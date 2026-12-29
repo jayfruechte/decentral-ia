@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from PyInstaller.__main__ import run
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 commit = subprocess.run(
     ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True
 ).stdout.strip()
