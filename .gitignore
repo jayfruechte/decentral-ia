@@ -15,3 +15,6 @@ tools/map/out/
 
 # Secrets (copy Config/Secrets.example.xcconfig to create it)
 Config/Secrets.xcconfig
+
+# Python
+__pycache__/

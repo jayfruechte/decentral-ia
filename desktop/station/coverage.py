@@ -87,7 +87,7 @@ class Coverage:
                 or not number(lat)
                 or not self.store.maps.contains(lon, lat)
             ):
-                raise ValueError("Center an installed map on the receiver first.")
+                raise ValueError("Center the map on the receiver first.")
             self.fixed = cell(lon, lat) if mode == "fixed" else None
             self.mode = mode
             self.problem = (

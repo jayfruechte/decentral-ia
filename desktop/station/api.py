@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import antennas, sketches, maps, coverage, layers, reports_file, bitcoin, categories, checks, roles, sync, weather
+from . import antennas, known, sketches, maps, coverage, layers, reports_file, bitcoin, categories, checks, roles, sync, weather
 from .protocol import ROOT, interpret
 from .radio import Radio
 from .store import Store
@@ -160,9 +160,15 @@ def make_app(
     checks.register(app, store.checks, bool(uri))
     roles.register(app, store.roles, bool(uri))
     maps.register(app, store)
+    known.register(app, store)
     coverage.register(app, radio, demo)
     weather.register(app, listener)
     sync.register(app, store.sync, demo, own_address)
+
+    @app.get("/api/world")
+    def world():
+        """A plain outline, for places without a detailed map."""
+        return FileResponse(ROOT / "data/world.json", media_type="application/json")
 
     @app.get("/api/map")
     def basemap():

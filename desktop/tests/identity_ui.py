@@ -25,7 +25,7 @@ def check_swift_contact(command, browser, home):
     station = secrets.token_hex(12)
 
     def check_revoked(page):
-        contact = page.get_by_text("Swift-drill", exact=True).locator("..")
+        contact = page.locator("strong", has_text="Swift-drill").locator("..")
         contact.filter(has_text="Revoked").wait_for()
         assert (
             contact.locator("code").inner_text().replace(" ", "")
@@ -47,7 +47,7 @@ def check_swift_contact(command, browser, home):
         page.get_by_text("Contacts · 1", exact=True).wait_for()
 
     with workspace(command, browser, home, station) as page:
-        page.get_by_text("Swift-drill", exact=True).wait_for()
+        page.locator("strong", has_text="Swift-drill").wait_for()
         page.once("dialog", lambda dialog: dialog.accept())
         page.get_by_role("button", name="Revoke key").click()
         check_revoked(page)

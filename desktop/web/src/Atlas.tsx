@@ -3,7 +3,8 @@ import { Weather, type WeatherStatus } from "./Weather";
 import { Antennas } from "./Antennas";
 import { SharedLayers } from "./SharedLayers";
 import type { Antenna } from "./antenna";
-import { Regions, metro, type Region } from "./Regions";
+import { known, type KnownFile } from "./known";
+import { MAKER, Regions, metro, type Region } from "./Regions";
 import type { Place } from "./Places";
 import { Places } from "./Places";
 import { areaLabel, closed, geometry } from "./areas";
@@ -26,7 +27,7 @@ import { PrivateMap, type Sketch } from "./PrivateMap";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { setWorkerUrl } from "maplibre-gl";
 setWorkerUrl(workerUrl);
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Map as AtlasMap, Marker, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -65,13 +66,58 @@ const width = (size: number) => [
 const style = {
   version: 8,
   sources: {
+    world: {
+      type: "geojson",
+      data: location.origin + "/api/world",
+      maxzoom: 8,
+    },
     metro: { type: "geojson", data: location.origin + "/api/map", maxzoom: 15 },
   },
   layers: [
     {
       id: "land",
       type: "background",
-      paint: { "background-color": "#e8e9e4" },
+      // Sea when zoomed out. Up close the outline is too rough to draw a shore.
+      paint: {
+        "background-color": ["step", ["zoom"], "#c4dbe6", 9, "#e8e9e4"],
+      },
+    },
+    {
+      id: "world-land",
+      type: "fill",
+      source: "world",
+      maxzoom: 9,
+      filter: filter("land"),
+      paint: { "fill-color": "#e8e9e4", "fill-antialias": false },
+    },
+    ...["state", "border"].map((k, i) => ({
+      id: "world-" + k,
+      type: "line",
+      source: "world",
+      minzoom: i ? 0 : 3,
+      filter: filter(k),
+      paint: {
+        "line-color": i ? "#8b979b" : "#b9c0c0",
+        "line-width": i ? 1.2 : 0.8,
+      },
+    })),
+    {
+      id: "world-name",
+      type: "symbol",
+      source: "world",
+      maxzoom: 7,
+      filter: filter("country"),
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Arial"],
+        "text-size": 12,
+        "symbol-sort-key": ["-", 0, ["get", "size"]],
+      },
+      paint: {
+        "text-color": "#5b686c",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1.4,
+      },
     },
     ...["park", "water"].map((k, i) => ({
       id: k,
@@ -209,6 +255,14 @@ export function Atlas({
   center: { current: [number, number] };
 }) {
   const [extras, setExtras] = useState<Place[]>([]);
+  const [files, setFiles] = useState<(KnownFile | null)[]>([]);
+  // The station answers every few seconds. Only a different set of radios matters here.
+  const heard = antennas.map((a) => a.id).join();
+  const [world, setWorld] = useState<KnownFile | null>(null);
+  const others = useMemo(
+    () => known([...files, world], antennas),
+    [files, world, heard],
+  );
   const homeCenter = regions.find((r) => r.id === home)?.center ?? metro.center;
   const ref = useRef<HTMLDivElement>(null),
     click = useRef(onPoint);
@@ -246,7 +300,8 @@ export function Atlas({
         style,
         center,
         zoom: homeZoom(ref.current!),
-        minZoom: 10,
+        minZoom: 1,
+        renderWorldCopies: true,
         maxZoom: 17,
         attributionControl: false,
         dragRotate: false,
@@ -476,6 +531,26 @@ export function Atlas({
   const picking =
     placing ||
     (!draft && (adding || (!!path && !closed(path) && path.length < 500)));
+  // Close up, a place with no installed map is only a blank background. Say so.
+  const [blank, setBlank] = useState(false);
+  useEffect(() => {
+    if (!map) return;
+    const look = () => {
+      const { lng, lat } = map.getCenter().wrap();
+      setBlank(
+        map.getZoom() >= 8.5 &&
+          ![metro, ...regions].some(
+            ({ bounds: [w, s, e, n] }) =>
+              lng >= w && lng <= e && lat >= s && lat <= n,
+          ),
+      );
+    };
+    look();
+    map.on("moveend", look);
+    return () => {
+      map.off("moveend", look);
+    };
+  }, [map, regions]);
   const [position, reportPosition] = useState("");
   const [focused, focus] = useState(false);
   useEffect(() => {
@@ -607,11 +682,15 @@ export function Atlas({
           home={home}
           refresh={refresh}
           onPlaces={setExtras}
+          onKnown={setFiles}
         />
         <Places extra={extras} map={map} paused={placing || adding || !!path} />
         <Antennas
           map={map}
           antennas={antennas}
+          known={others}
+          world={world}
+          setWorld={setWorld}
           // Where they are now says nothing about an earlier moment.
           paused={placing || adding || !!path || past}
           connected={connection === "Connected" || connection === "Radio busy"}
@@ -649,6 +728,15 @@ export function Atlas({
         />
       )}
       {error && <div className="warning maperror">{error}</div>}
+      {blank && !path && !draft && !picking && (
+        <div className="noMap" role="status">
+          No detailed map here yet.{" "}
+          <a href={MAKER} target="_blank" rel="noreferrer">
+            Make one
+          </a>
+          , then add it under Maps.
+        </div>
+      )}
       <div className="tools">
         <button
           aria-label={past ? "Stop looking back" : "Look back"}

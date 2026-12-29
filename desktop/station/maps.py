@@ -1,6 +1,7 @@
 """Workspace-local copies of checked DIA map data. Never serve the input database."""
 
 import json
+import math
 import re
 import sqlite3
 import tempfile
@@ -16,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from .protocol import CENTRAL, CORNERS, street
 
 MAX_FILE = 200_000_000
-METRO = [-93.89, 41.46, -93.38, 41.78]
+MAX_ANTENNAS = 5000
 
 
 def inside(bounds, x, y, pad=0):
@@ -60,6 +61,50 @@ def corners(data, bounds):
         for a, b in [(keys[i], keys[j]), (keys[j], keys[i])]:
             index[a[0], b[0]].append((a, b, p))
     return index
+
+
+def known_antennas(source, bounds):
+    """Radios a public node map showed there when the file was made. Optional."""
+    row = source.execute(
+        "select data from files where name='antennas.json' limit 1"
+    ).fetchone()
+    if not row:
+        return None
+    data = json.loads(inflate(row[0], 40_000_000))
+    origin, date, found = data["source"], data["date"], data["antennas"]
+    require(isinstance(origin, str) and 0 < len(origin.strip()) <= 60)
+    require(origin.isprintable() and isinstance(date, str) and len(date) < 40)
+    require(isinstance(found, list) and len(found) <= MAX_ANTENNAS)
+
+    def number(v):
+        return type(v) in (int, float) and math.isfinite(v)
+
+    antennas = []
+    for a in found:
+        name, short = a.get("name", ""), a.get("short", "")
+        within, heard = a.get("within"), a.get("heard")
+        relay = a.get("relay", False)
+        require(type(a["id"]) is int and 0 < a["id"] < 2**32)
+        require(isinstance(name, str) and len(name) <= 40)
+        require(isinstance(short, str) and len(short) <= 4)
+        require(number(a["lat"]) and number(a["lon"]))
+        require(inside(bounds, a["lon"], a["lat"], 0.1))
+        require(within is None or number(within) and within > 0)
+        require(heard is None or number(heard) and heard >= 0)
+        require(type(relay) is bool)
+        antennas.append(
+            dict(
+                id=a["id"],
+                name=name.strip() or f"Radio !{a['id']:08x}",
+                short=short.strip(),
+                lat=a["lat"],
+                lon=a["lon"],
+                within=within,
+                relay=relay,
+                heard=heard,
+            )
+        )
+    return dict(source=origin.strip(), date=date, antennas=antennas)
 
 
 def read_package(source):
@@ -126,7 +171,7 @@ def read_package(source):
         {k: p[k] for k in ("kind", "lat", "lon", "name", "address", "phone") if k in p}
         for p in places
     ]
-    return info, streets, index, places
+    return info, streets, index, places, known_antennas(source, bounds)
 
 
 def tiles(source, key):
@@ -151,6 +196,9 @@ class Maps:
         db.execute(
             "create table if not exists regions(id text primary key,info text,streets text,places text,home integer)"
         )
+        columns = [r[1] for r in db.execute("pragma table_info(regions)")]
+        if "antennas" not in columns:
+            db.execute("alter table regions add column antennas text")
         db.execute(
             "create table if not exists map_tiles(id text,z integer,x integer,y integer,data blob,primary key(id,z,x,y))"
         )
@@ -170,7 +218,7 @@ class Maps:
         with closing(
             sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
         ) as src:
-            info, streets, index, places = read_package(src)
+            info, streets, index, places, antennas = read_package(src)
             key = info["id"]
             with self.db:
                 self.db.execute("delete from map_tiles where id=?", (key,))
@@ -178,13 +226,14 @@ class Maps:
                     "insert into map_tiles values(?,?,?,?,?)", tiles(src, key)
                 )
                 self.db.execute(
-                    "insert or replace into regions values(?,?,?,?,?)",
+                    "insert or replace into regions(id,info,streets,places,home,antennas) values(?,?,?,?,?,?)",
                     (
                         key,
                         json.dumps(info),
                         json.dumps(streets),
                         json.dumps(places),
                         key == self.home,
+                        json.dumps(antennas) if antennas else None,
                     ),
                 )
             self.infos[key] = info
@@ -207,9 +256,8 @@ class Maps:
                 raise ValueError
 
     def contains(self, x, y):
-        return inside(METRO, x, y) or any(
-            inside(info["bounds"], x, y) for info in self.infos.values()
-        )
+        """Anywhere on Earth. A place without a detailed map still has coordinates."""
+        return inside([-180, -90, 180, 90], x, y)
 
     def areas(self):
         areas = {"desmoines": ("Des Moines", CENTRAL, CORNERS)}
@@ -225,9 +273,13 @@ def register(app, store):
     def listing():
         with store.lock:
             return [
-                dict(maps.infos[k], places=json.loads(p))
-                for k, p in store.db.execute(
-                    "select id,places from regions order by id"
+                dict(
+                    maps.infos[k],
+                    places=json.loads(p),
+                    known=json.loads(a) if a else None,
+                )
+                for k, p, a in store.db.execute(
+                    "select id,places,antennas from regions order by id"
                 )
             ]
 
