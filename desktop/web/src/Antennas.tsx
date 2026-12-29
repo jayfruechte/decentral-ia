@@ -4,6 +4,13 @@ import { Map as AtlasMap, Marker, type GeoJSONSource } from "maplibre-gl";
 import { Antenna as AntennaIcon, ChevronRight, X } from "lucide-react";
 import { age, exact, howExact, old, type Antenna } from "./antenna";
 import { circle, M } from "./drawing";
+import { nearest, type KnownAntenna } from "./known";
+import {
+  caution,
+  KnownDetail,
+  KnownList,
+  useKnownLayer,
+} from "./KnownAntennas";
 import { geometry } from "./areas";
 
 function AntennaMarker({
@@ -56,11 +63,14 @@ function AntennaMarker({
 export function Antennas({
   map,
   antennas,
+  known,
   paused,
   connected,
 }: {
   map: AtlasMap | undefined;
   antennas: Antenna[];
+  /** From the installed maps, and not heard by this radio. */
+  known: KnownAntenna[];
   paused: boolean;
   connected: boolean;
 }) {
@@ -73,12 +83,22 @@ export function Antennas({
   const [picked, pick] = useState<number>();
   // Its circle stays on the map after the window closes.
   const [ringed, ring] = useState<number>();
+  const [showKnown, toggleKnown] = useState(true);
+  const [pickedKnown, pickKnown] = useState<number[]>();
   const visible = show && !paused;
   const detail = antennas.find((a) => a.id === picked);
   const listed = near ? antennas.filter((a) => near.includes(a.id)) : antennas;
   const now = Date.now() / 1000;
 
+  useKnownLayer(map, known, showKnown && !paused, (ids) => {
+    open();
+    pickKnown(ids);
+  });
+  const chosen = known.filter((a) => pickedKnown?.includes(a.id));
+  const center = map?.getCenter().wrap();
+
   function open(ids?: number[]) {
+    pickKnown(undefined);
     only(ids);
     pick(ids?.length === 1 ? ids[0] : undefined);
     ring(ids?.length === 1 ? ids[0] : undefined);
@@ -98,7 +118,7 @@ export function Antennas({
   }
   useEffect(() => {
     if (active) heading.current?.focus();
-  }, [picked, active]);
+  }, [picked, pickedKnown, active]);
 
   const vague = visible ? antennas.find((a) => a.id === ringed) : undefined;
   const size = vague && !exact(vague) ? vague.within : null;
@@ -167,7 +187,10 @@ export function Antennas({
         onClick={() => open()}
       >
         <AntennaIcon size={17} />
-        Antennas{antennas.length ? " · " + antennas.length : ""}
+        Antennas
+        {antennas.length + known.length
+          ? " · " + (antennas.length + known.length)
+          : ""}
       </button>
       {map &&
         visible &&
@@ -188,11 +211,15 @@ export function Antennas({
       >
         <div className="stationHeading">
           <h2 id="antennas-title" tabIndex={-1} ref={heading}>
-            {detail
-              ? detail.name
-              : near
-                ? listed.length + " radios here"
-                : "Radio antennas"}
+            {chosen.length
+              ? chosen.length === 1
+                ? chosen[0].name
+                : chosen.length + " known antennas here"
+              : detail
+                ? detail.name
+                : near
+                  ? listed.length + " radios here"
+                  : "Radio antennas"}
           </h2>
           <button
             aria-label="Close antennas"
@@ -201,7 +228,37 @@ export function Antennas({
             <X />
           </button>
         </div>
-        {detail ? (
+        {chosen.length ? (
+          <div>
+            {chosen.length === 1 ? (
+              <KnownDetail antenna={chosen[0]} />
+            ) : (
+              <KnownList
+                found={chosen.map((a) => ({ a }))}
+                pick={(id) => pickKnown([id])}
+              />
+            )}
+            <div className="actions">
+              <button onClick={() => open()}>Back to list</button>
+              {chosen.length === 1 && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    toggleKnown(true);
+                    dialog.current?.close();
+                    map?.easeTo({
+                      center: [chosen[0].lon, chosen[0].lat],
+                      zoom: Math.max(13, map.getZoom()),
+                      duration: 400,
+                    });
+                  }}
+                >
+                  Show on map
+                </button>
+              )}
+            </div>
+          </div>
+        ) : detail ? (
           <div>
             {detail.mine && (
               <p>
@@ -290,12 +347,35 @@ export function Antennas({
                 All radios
               </button>
             )}
+            {!near && known.length > 0 && (
+              <>
+                <h3>Known antennas · {known.length}</h3>
+                <label className="row">
+                  <b>Show known antennas</b>
+                  <input
+                    type="checkbox"
+                    checked={showKnown}
+                    onChange={(e) => toggleKnown(e.target.checked)}
+                  />
+                </label>
+                <p>
+                  From a public node map, saved with your offline maps. The
+                  closest to the middle of the map are first. {caution}
+                </p>
+                <KnownList
+                  found={center ? nearest(known, [center.lng, center.lat]) : []}
+                  pick={(id) => pickKnown([id])}
+                />
+              </>
+            )}
           </>
         )}
-        <p className="placesCredit">
-          This is where each radio says it is. It isn't a report, and nothing
-          here is saved or shared.
-        </p>
+        {!chosen.length && (
+          <p className="placesCredit">
+            This is where each radio says it is. It isn't a report, and nothing
+            here is saved or shared.
+          </p>
+        )}
       </dialog>
     </>
   );

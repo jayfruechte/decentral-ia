@@ -109,9 +109,19 @@ Choose **Coverage** to view local reception. Demo mode supplies 24 fictional squ
 
 This is a record of reception, not a prediction. A blank area has no samples. Hearing a station does not establish that it can hear you. Real radio GPS and reception quality still need field testing.
 
-## Additional Iowa maps
+## Maps of anywhere
 
-[Download the Story and Linn County files and see installation instructions](maps/README.md). Use **Maps** in the upper left to manage offline regions, choose home or jump to a county.
+The station comes with Des Moines and a plain outline of the world. For streets anywhere else:
+
+1. Open the [map maker](https://jayfruechte.github.io/decentral-ia/maps/) on any device with internet. Pick a box and download the `.diamap` file.
+2. In the station, choose **Maps → Add or replace a .diamap file**. From then on it works offline.
+3. Choose **Set home** if that's where you are, so street corners mean that town.
+
+Pins, notes and lines can go anywhere on Earth, with or without a detailed map there. Weather alerts cover Iowa only for now. Ready-made [Story and Linn County files](maps/README.md) are here too.
+
+### Known antennas
+
+A map file can also carry radios that a public node map listed there when the file was made. They show as purple rings, apart from the radios on your own mesh, and **Antennas** lists the closest ones with their source and date. A thick ring is set up to pass messages along. Being listed doesn't mean a radio is on, in range or on your channel. When your own radio knows the same one, only what your radio says is shown. The station never looks them up itself. Make the map again for a newer list.
 
 ## Shared layers
 

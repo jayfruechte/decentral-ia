@@ -312,7 +312,7 @@ def test_items_it_cannot_hold_are_named_and_left_alone(store):
     state = store.sync.state()
     a, b = state["reports"]
     for bad in (
-        change(a, moved=[10_000_000, 10_000_000]),
+        change(a, moved=[100_000_000, 10_000_000]),
         change(b, verdict="verified"),
         change(a, note="n" * 201, verdict="accepted"),
         change(a, text="0" * 64),

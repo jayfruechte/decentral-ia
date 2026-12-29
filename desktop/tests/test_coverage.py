@@ -106,7 +106,7 @@ def test_capped_and_relay_only():
     assert row["relayed"] == 99 and row["signal"] is None and row["direct"] == 0
     assert observation(p | {"rxTime": 0}, time.time(), 20) == (False, -8.5)
     with pytest.raises(ValueError):
-        r.coverage.set_mode("fixed", 0, 0)
+        r.coverage.set_mode("fixed", 0, 91)
 
 
 def test_no_network_or_demo_recording():

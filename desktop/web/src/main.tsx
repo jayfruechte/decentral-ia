@@ -909,7 +909,7 @@ function App() {
           </p>
           <p>Version {data.version}</p>
           <p>
-            Offline street map · Des Moines metro
+            Built-in street map · Des Moines metro. Add others under Maps.
             <br />
             OpenStreetMap data, 23 Dec 2026 · ODbL
           </p>

@@ -81,7 +81,7 @@ Each frame is one UTF-8 JSON object.
 - A **report** is `{"id","keys","text","verdict","note","moved","keep"}`. `id` is the desktop's own and lasts for one connection. `verdict` is `null`, `"accepted"`, `"verified"` or `"declined"`. `moved` is `null` or `[lat, lon]`. The state lists every report the desktop got by radio or file, or sent by radio, reviewed or not. Distress messages and damaged text are left out.
 - A **review** to apply has the same fields without `keys`. `text` must still match.
 - A **mark** is `{"uid","kind":"note" or "line","title","points":[[lat, lon],…]}`.
-- `skipped` lists the review `id`s and mark `uid`s the desktop couldn't take, for example a pin outside its maps. The phone keeps its own and tells the owner.
+- `skipped` lists the review `id`s and mark `uid`s the desktop couldn't take, for example one with a location that doesn't exist, or on older versions a pin outside its maps. The phone keeps its own and tells the owner.
 - `hash` is opaque. The phone returns what it was given.
 
 An `apply` with nothing in it still counts as a sync.

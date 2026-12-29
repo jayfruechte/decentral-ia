@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import shutil
 from pathlib import Path
@@ -31,8 +32,12 @@ def test_home_and_restart(tmp_path):
     s.maps.action("story-county", "remove")
     assert s.maps.home == "desmoines"
     assert s.entries()[0]["lon"] == new["lon"]
-    with pytest.raises(ValueError):
-        s.update(old["id"], "Place", -93.62, 42.03)
+    # Pins can go anywhere on Earth, with or without a detailed map there.
+    s.update(old["id"], "Place", 174.777, -41.289)
+    assert s.entries()[1]["lat"] == -41.289
+    for lon, lat in [(181, 0), (0, 91), (float("nan"), 0)]:
+        with pytest.raises(ValueError):
+            s.update(old["id"], "Place", lon, lat)
 
 
 def test_upload_and_tiles(tmp_path):
@@ -75,3 +80,48 @@ def test_bad_replacement(tmp_path, sql):
         initial = c.post("/api/maps", content=STORY.read_bytes()).json()
         assert c.post("/api/maps", content=bad.read_bytes()).status_code == 400
         assert c.get("/api/state").json()["regions"] == [initial]
+
+
+SHARED = Path(__file__).resolve().parents[2] / "tools/map/cases.json"
+CASES = json.loads(SHARED.read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_shared_cases(tmp_path, case):
+    path = tmp_path / "map"
+    shutil.copyfile(STORY, path)
+    with sqlite3.connect(path) as db:
+        db.executescript(case["sql"])
+    with TestClient(make_app(tmp_path / "station"), base_url="http://127.0.0.1") as c:
+        c.headers["x-decentral"] = "1"
+        assert c.post("/api/maps", content=path.read_bytes()).is_success == case["accept"]
+
+
+def test_known_antennas(tmp_path):
+    path = tmp_path / "map"
+    shutil.copyfile(STORY, path)
+    with sqlite3.connect(path) as db:
+        db.executescript(next(c for c in CASES if c["name"] == "known antennas")["sql"])
+    station = tmp_path / "station"
+    s = Store(station)
+    # A workspace from before antennas had no column for them.
+    with s.db:
+        s.db.execute("alter table regions drop column antennas")
+    s.db.close()
+    with TestClient(make_app(station), base_url="http://127.0.0.1") as c:
+        c.headers["x-decentral"] = "1"
+        c.post("/api/maps", content=path.read_bytes())
+        c.post("/api/maps", content=LINN.read_bytes())
+        linn, story = c.get("/api/maps").json()
+        assert linn["known"] is None
+        assert story["known"]["source"] == "example.org"
+        first, second = story["known"]["antennas"]
+        assert (first["name"], first["within"], first["relay"]) == ("Example relay", 1459.5, True)
+        assert second["name"] == "Radio !00000001" and second["within"] is None
+        # They never become radios on this mesh, or reports.
+        state = c.get("/api/state").json()
+        assert state["antennas"] == [] and state["entries"] == []
+        # A newer copy without a list takes the old list away.
+        c.post("/api/maps", content=STORY.read_bytes())
+        assert c.get("/api/maps").json()[1]["known"] is None
+        assert c.get("/api/world").json()["type"] == "FeatureCollection"

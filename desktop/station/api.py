@@ -164,6 +164,11 @@ def make_app(
     weather.register(app, listener)
     sync.register(app, store.sync, demo, own_address)
 
+    @app.get("/api/world")
+    def world():
+        """A plain outline, for places without a detailed map."""
+        return FileResponse(ROOT / "data/world.json", media_type="application/json")
+
     @app.get("/api/map")
     def basemap():
         return FileResponse(

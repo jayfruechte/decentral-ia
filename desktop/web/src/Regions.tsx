@@ -3,6 +3,9 @@ import { Map as MapIcon, X } from "lucide-react";
 import type { Map as Atlas, LayerSpecification } from "maplibre-gl";
 import { api } from "./model";
 import type { Place } from "./Places";
+import type { KnownFile } from "./known";
+
+export const MAKER = "https://jayfruechte.github.io/decentral-ia/maps/";
 
 export type Region = {
   id: string;
@@ -94,12 +97,14 @@ export function Regions({
   home,
   refresh,
   onPlaces,
+  onKnown,
 }: {
   map?: Atlas;
   regions: Region[];
   home: string;
   refresh: () => Promise<void>;
   onPlaces: (places: Place[]) => void;
+  onKnown: (files: (KnownFile | null)[]) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, warn] = useState("");
@@ -143,13 +148,20 @@ export function Regions({
     let live = true;
     if (regions.length)
       api("maps")
-        .then((rows: (Region & { places: Place[] })[]) => {
-          if (live) onPlaces(rows.flatMap((r) => r.places));
-        })
+        .then(
+          (rows: (Region & { places: Place[]; known: KnownFile | null })[]) => {
+            if (!live) return;
+            onPlaces(rows.flatMap((r) => r.places));
+            onKnown(rows.map((r) => r.known));
+          },
+        )
         .catch(() => {
           if (live) warn("Could not read map places.");
         });
-    else onPlaces([]);
+    else {
+      onPlaces([]);
+      onKnown([]);
+    }
     return () => {
       live = false;
       map.off("idle", draw);
@@ -202,6 +214,14 @@ export function Regions({
         <p>
           Home is used for new street crossings. Crossings found only elsewhere
           go to review. Existing reports keep their pins.
+        </p>
+        <p>
+          <b>Somewhere else?</b> Make a map of anywhere in the world on the{" "}
+          <a href={MAKER} target="_blank" rel="noreferrer">
+            map maker page
+          </a>
+          , then add the file below. That page needs the internet. This station
+          doesn't.
         </p>
         {all.map((r) => (
           <div key={r.id} className="regionRow">
@@ -282,7 +302,14 @@ export function Regions({
                 });
                 const result = await res.json();
                 if (!res.ok) throw Error(result.detail);
-                return "Installed " + result.name + ".";
+                map?.easeTo({ center: result.center, zoom: 11.5 });
+                return (
+                  "Installed " +
+                  result.name +
+                  (home === result.id
+                    ? "."
+                    : ". If you live there, choose Set home.")
+                );
               });
             }}
           />
