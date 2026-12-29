@@ -147,6 +147,51 @@
    "name": "a trigger never runs or gets copied",
    "sql": "CREATE TRIGGER t AFTER INSERT ON tiles BEGIN DELETE FROM tiles; END",
    "accept": true
+  },
+  {
+   "name": "known antennas",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da558e4f0f82300cc5bfcab2b390fd61c0b87bf364bca8f1d0c82224b09931a286f0ddedc083244d9adf7b6d5f273ab8d1df0dad08356fe89f9d499d7fd01da1358445164ce4091789d0279e558c615da20f36186b61c099eb44db1abb2ca4d2a2544aa36fa15ff6f7eb59e24d079fb83834ce87e81c0fe7c81d44ca44ca64246791122dd35c20bedad0b451e199d2a94265bd5391e04783d818f0319b171a8345c9d8bc23bf7ff8df1b9be46dec3675becd5f3a83499a')",
+   "accept": true
+  },
+  {
+   "name": "an empty list of antennas",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78daab562ace2f2d4a4e55b252504aad48cc2dc849d5cb2f4a57d251504a492c010b1b191899e91a1ae91a5986189a581918005114483e31af24352f2fb118a8263ab616001e0f14cd')",
+   "accept": true
+  },
+  {
+   "name": "antennas that don't decompress",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'789c00')",
+   "accept": false
+  },
+  {
+   "name": "antenna far outside the map",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da258dc10a833010447f25e45c43128d1aefbdf5547a694b0f4b0d55d0a4c4485bc47fefaec2c2f2667667163e85393e1d6f18775f18df831321bef881f116d2266ba9cb4ce94cdb8b2a1a29716ee4834fce7b98f0e6bef0bec59d57b9b1ba36c6a2ef61dcfe8f7b2c8b6e801f3d4e5d88899cf3e94a3c0091924212048f90d95c941af1d3a7ae274515c60a83ca1ed3b0146787d8398854ad2a8bbdba96727dac7fd0ed3a36')",
+   "accept": false
+  },
+  {
+   "name": "antenna without a location",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da258dc10a833010447f25e45c2589468df7de7a2abdb4a587a52e5588498991b688ffde8dc2c2f2667676163ef9393c91b78ce317c6b7c5dc87173f30de41dc642554954995297391652b04cd2df9e0223a0713dddc173e74b48bbad046355a1bf21d8c5bfeb8bf65012dfc5270ea7d88c9399fae89ad77449929f24a117e86d80f4991a536b926654fb62c8619097b8490da646da84a3542ac8ff50f143c374c')",
+   "accept": false
+  },
+  {
+   "name": "antenna number too big",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da258dc10a833010447f25e45c43b226d178efada7d24b5b7a083554419312236d11ffbd1b8585e5cdeccc2e740a737c3ada10eabe767c0f8e85f8a207425b9b361938e8424001e62264c339ce2dfbd627e7bd9df0e6bed0bec52dc148a32b301a7d6fc72d7fdc6b497483fde5e0d48598b2733e5d330f366d59c6cb4cc12315a6641a103f7deafaac08a90c53a8ec3d0d497176889db331ff1695a995829af3f5b1fe01091e3a70')",
+   "accept": false
+  },
+  {
+   "name": "antenna name over 40 letters",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da8d8ed10a83300c457f45fa3c4b4dad5abf614f632fdbd84398650ada8e5ad986f8ef4bfc8285403837b9e1ae620e4b7c38d166c27d707a8d4e86f814874c749876191454790139d87351b64a515f798f3e39ef71a69bdb2a868ea6aeb5b1d0186369ef71dafdf86ff1d3b90f31b1eb74bc308fc85482549a2978a2dc6a5901e17b48fdc04a511a2b0d29d18df82521c5c511f60e23e72a6a4ba1a0516abb6f3f4edd44ee')",
+   "accept": false
+  },
+  {
+   "name": "antenna exact to less than nothing",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da258dc10a833010447f25e45c256e8c1aefbdf5547a694b0f4b0d5588498991b688ffde8dc2c2f2667666173ef9393c0d6f19375f1cdfd6e43ebcf881f10ee32683802a2b20037d29ca56089a5bf2d145e31c4e74735ff8d0d196b5541a1aa534f90ec72d7fdc6b5930167f2938f53ec4e49c4fd7c4161395900b99c83ba24ccbbc02c2cf10fb615314d1ded1b2186643d81b0ce96f516b7a0a8d10eb63fd032b8c399a')",
+   "accept": false
+  },
+  {
+   "name": "antennas with no source",
+   "sql": "INSERT INTO files(name, data) VALUES('antennas.json', x'78da258d410b83300c85ff4ae9794a9b5ab5de77db69ecb28d1dc22c28681db5b20df1bf2f711048bef7f29255ced3129f5e3642ca83902da67d060565a6210377d145a314d58d7d0cc9878033eddc57d9b7d44d65ac83da5a477ec071cf1f3f38be062fa21ff0cbc1b99b6262e77cba320fc85440ae0cd314883267f21208df7dea7a5674615d6e49f9df69448a8b27ec3c46fead2b478fa1566a7b6c3f79ca360c')",
+   "accept": false
   }
  ]
 }
