@@ -12,13 +12,14 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import HTTPException
 from pydantic import BaseModel
 
+from . import roles
 from . import signing as sig
+from .frames import FAILED, FrameQueue
 from .weather import read_message
 
 BODY = struct.Struct(">4sBIII32s32s")
 MAGIC = b"DCK1"
 KEPT = 500
-STALE = 900
 
 
 def digest(text):
@@ -68,16 +69,17 @@ def allowed(row):
     )
 
 
-class Checks:
+class Checks(FrameQueue):
     """One workspace holds one private channel, so the channel isn't stored."""
 
+    table = "checks"
+
     def __init__(self, store):
-        self.store, self.db, self.lock = store, store.db, store.lock
-        self.awaiting = {}
+        super().__init__(store)
         self.db.execute("""create table if not exists checks (pk text, node integer, number integer,
             digest blob, checked integer, time integer, heard real, frame blob, state text,
             primary key(pk,node,number,digest))""")
-        self.db.execute("update checks set state='Uncertain' where state='Sending'")
+        self._interrupted()
 
     # Receiving
 
@@ -128,7 +130,7 @@ class Checks:
                 "select * from checks where pk=? and node=? and number=? and digest=?",
                 (pk, *about),
             ).fetchone()
-            retry = last and last["state"] in ("Stale", "Uncertain", "Refused")
+            retry = last and last["state"] in FAILED
             if not checked and not (last and (last["checked"] or retry)):
                 raise ValueError("You haven't shared this one.")
             if last and last["state"] == "Sending":
@@ -153,59 +155,11 @@ class Checks:
                 (pk, *about, checked, when, last["heard"] if last else 0, frame),
             )
 
-    def _forget(self, row):
-        if row:
-            self.awaiting = {k: v for k, v in self.awaiting.items() if v != row["frame"]}
-
-    def dispatch(self, send):
-        """Sends one. Called only when no report, signature, follow-up or chat is waiting."""
-        with self.lock, self.db:
-            self.db.execute(
-                "update checks set state='Stale' where state='Queued' and time<?",
-                (time.time() - STALE,),
-            )
-            row = self.db.execute(
-                "select * from checks where state='Queued' order by time,rowid limit 1"
-            ).fetchone()
-            if not row:
-                return False
-            self.db.execute(
-                "update checks set state='Sending' where frame=?", (row["frame"],)
-            )
-        state, pending = "Uncertain", None
-        try:
-            result = send(row["frame"])
-            if isinstance(result, tuple):
-                state, pending = result
-            elif result in ("Handed to radio", "Simulated", "Refused"):
-                state = result
-        finally:
-            with self.lock, self.db:
-                self._finish(row["frame"], state)
-                if pending:
-                    self.awaiting[pending] = row["frame"]
-        return True
-
-    def _finish(self, frame, state):
-        self.db.execute(
-            "update checks set state=?,heard=case when ?='Refused' then heard else ? end where frame=?",
-            (state, state, time.time(), frame),
-        )
-
-    def settle(self, pid, result):
-        with self.lock, self.db:
-            frame = self.awaiting.pop(pid, None)
-            if frame:
-                self._finish(frame, "Refused" if result else "Handed to radio")
-
-    def end_session(self):
-        with self.lock:
-            self.awaiting.clear()
-
     # Showing
 
     def attach(self, rows, own):
         """Adds what others said, and what this station shared, to each report."""
+        _, by, members = self.store.roles.current(own) or (None, None, {})
         about = {}
         for c in self.db.execute(
             "select k.*,c.name,c.revoked from checks k left join contacts c on c.pk=k.pk order by c.name,k.heard"
@@ -220,18 +174,24 @@ class Checks:
             if not key:
                 continue
             mine = r["origin"] == "You" or (own and r["signer"] == own)
-            names, unknown = [], 0
+            names, unknown, chosen = [], 0, dict(by=by, contacts=[], unknown=0)
             for c in about.get(key, ()):
                 if c["pk"] == own:
                     if not mine:
                         r["shared"] = dict(checked=bool(c["checked"]), state=c["state"])
                 elif c["checked"] and c["pk"] != r["signer"] and not c["revoked"]:
+                    picked = members.get(c["pk"], 0) & roles.CHECKS
                     if c["name"] is None:
                         unknown += 1
+                        chosen["unknown"] += bool(picked)
                     else:
                         names.append(c["name"])
+                        if picked:
+                            chosen["contacts"].append(c["name"])
             if names or unknown:
                 r["checkedBy"] = dict(contacts=names, unknown=unknown)
+                if chosen["contacts"] or chosen["unknown"]:
+                    r["checkedBy"]["chosen"] = chosen
             if not mine and r["status"] == "Verified":
                 r["shareable"] = True
 

@@ -3,6 +3,7 @@ import { BitcoinRelay } from "./BitcoinRelay";
 import { metro } from "./Regions";
 import { FollowUps } from "./FollowUps";
 import { SharedChecks } from "./SharedChecks";
+import { roleText } from "./Roles";
 import {
   Grouping,
   sourceTotal,
@@ -337,7 +338,11 @@ function App() {
           radio={data.radio}
         />
         <ReportFiles channel={channelName} refresh={refresh} />
-        <Contacts temporary={data.demo || data.testMesh} onChange={sign} />
+        <Contacts
+          temporary={data.demo || data.testMesh}
+          radio={data.radio}
+          onChange={sign}
+        />
         <span className="connection">
           <Radio size={17} />
           {data.status}
@@ -459,6 +464,9 @@ function App() {
                     · observed{" "}
                     {new Date(selected.observed! * 1000).toLocaleString()}
                   </p>
+                  {selected.role && (
+                    <p>{roleText(selected.role, "send reports")}</p>
+                  )}
                   <code>{displayKey(selected.signer)}</code>
                 </>
               )}
@@ -750,7 +758,10 @@ function App() {
                           <time>{clock(r.created)}</time>
                         </div>
                         <div className="description">
-                          {(r.detail || r.location || r.body).replace(alert, "")}
+                          {(r.detail || r.location || r.body).replace(
+                            alert,
+                            "",
+                          )}
                         </div>
                         <div className="meta">
                           <span className={"badge " + r.status}>
@@ -766,7 +777,9 @@ function App() {
                               " · "}
                           {r.origin === "File" && "File · "}
                           {r.source}
-                          {r.lon == null && !alert.test(r.body) && " · Needs location"}
+                          {r.lon == null &&
+                            !alert.test(r.body) &&
+                            " · Needs location"}
                           {r.delivery && " · " + r.delivery}
                         </div>
                       </div>

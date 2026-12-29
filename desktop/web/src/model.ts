@@ -32,7 +32,10 @@ import {
   Trash2,
   Snowflake,
 } from "lucide-react";
+/** What the chosen organizer said about whoever signed this. `by` is null when that's you. */
+export type Role = { by: string | null; organizer: boolean };
 export type Entry = {
+  role?: Role;
   target?: string;
   parent?: number;
   followUps?: { id: number; word: string; details: string }[];
@@ -45,7 +48,11 @@ export type Entry = {
     revoked: number;
     unidentified: number;
   };
-  checkedBy?: { contacts: string[]; unknown: number };
+  checkedBy?: {
+    contacts: string[];
+    unknown: number;
+    chosen?: { by: string | null; contacts: string[]; unknown: number };
+  };
   shared?: { checked: boolean; state: string };
   shareable?: boolean;
   suggestions?: number[];

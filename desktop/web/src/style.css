@@ -1295,3 +1295,33 @@ main:has(.privatePanel, .measure, .timeline, .legend) .mapKey {
   border-radius: 14px;
   padding: 4px 10px;
 }
+
+.roles {
+  margin-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.roles select {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.roles .member {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.roles .member p {
+  margin: 4px 0 8px;
+}
+.roles label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+.roles label.check input {
+  width: auto;
+  margin: 0;
+}
