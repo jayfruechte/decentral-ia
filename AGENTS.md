@@ -20,9 +20,9 @@ Two apps share this repository. Each is its own workstream:
 - Work on a branch and open a pull request. This repository is public: no keys, personal details, real locations of people, or radio logs.
 - Neither app may imply it can summon help, or show a report as verified unless that map's owner verified it.
 
-## Where things stand (2026-12-25)
+## Where things stand (2026-12-27)
 
-Both apps receive and send reports and chat, sign reports (DIA1), exchange QR contacts, search and filter, keep private notes, lines and areas, look back, group and expire reports, add follow-ups, list useful places offline, add maps of other counties, map radio coverage, hand reports over as a file, pass along signed Bitcoin transactions, and add custom categories. They exchange signed reports over the test mesh.
+Both apps receive and send reports and chat, sign reports (DIA1), exchange QR contacts, search and filter, keep private notes, lines and areas, look back, group and expire reports, add follow-ups, list useful places offline, add maps of other counties, map radio coverage, hand reports over as a file, pass along signed Bitcoin transactions, add custom categories, sync one owner's phone and desktop, show weather alerts, confirm someone else's report, draw circles and freehand, show radio antennas, and share chosen drawings as layer files. They exchange signed reports over the test mesh.
 
 **One desktop app on the owner's Mac:** `/Applications/Decentral IA.app`. Build it from `main` with `desktop/scripts/package.py` and replace that copy only when the owner asks. Test builds stay out of Applications and get deleted when the test is over. Station details shows the version, build time and commit.
 
