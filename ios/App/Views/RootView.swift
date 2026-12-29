@@ -26,13 +26,20 @@ struct RootView: View {
                 model.mapFocus = MapFocus(place: map.middle, zoom: 11.5)
                 tab = .map
             }
+            if model.homeMap != map.id {
+                Button("Make it home") {
+                    model.homeMap = map.id
+                    model.mapFocus = MapFocus(place: map.middle, zoom: 11.5)
+                    tab = .map
+                }
+            }
             Button("OK", role: .cancel) {}
         } message: { map in
             if let old = model.replacedMap {
                 Text(old.date == map.date ? "You already had \(map.name), from the same date."
                      : "\(map.name) now uses map data from \(map.day ?? "an unknown date"). Your earlier copy was from \(old.day ?? "an unknown date").")
             } else {
-                Text("\(map.name) is on your map. Home is still \(model.homeName). You can change it under Radio > Maps.")
+                Text("\(map.name) is on your map. Home is still \(model.homeName). If you live here, make this home, so street corners mean this town.")
             }
         }
         // Opened from outside the Maps screen, a problem would otherwise go unseen.
@@ -85,7 +92,7 @@ struct MapScreen: View {
     var body: some View {
         @Bindable var model = model
         OfflineMap(reports: model.pins, selected: $model.selected, notes: model.notes, openNote: { model.editingNote = $0 },
-                   openStack: { model.stack = $0 }, moved: { model.mapCenter = $0 },
+                   openStack: { model.stack = $0 }, moved: { model.mapMoved(to: $0, zoom: $1) },
                    lines: model.lines, layers: model.layers.filter { !$0.isHidden }, openLayer: { model.shownLayer = $0 },
                    measuring: model.liveDrawing ?? model.measuring, shape: model.drawingShape,
                    preview: { model.liveDrawing = $0 }, measured: { model.measuring = $0 },
@@ -94,7 +101,9 @@ struct MapScreen: View {
                    // Where they are now says nothing about an earlier moment.
                    antennas: model.showingAntennas && model.measuring == nil && model.lookingBack == nil ? model.antennas.all : [],
                    myAntenna: model.antennas.mine, ringed: model.antennas.all.first { $0.id == model.ringedAntenna },
-                   openAntennas: { model.openAntennas = $0.map(\.id); model.ringedAntenna = $0.count == 1 ? $0[0].id : nil }, focus: model.mapFocus,
+                   openAntennas: { model.openAntennas = $0.map(\.id); model.ringedAntenna = $0.count == 1 ? $0[0].id : nil }, 
+                   known: model.showingKnownAntennas && model.measuring == nil && model.lookingBack == nil ? model.knownAntennas : [],
+                   openKnown: { model.openKnown = $0 }, focus: model.mapFocus,
                    coverage: model.showingCoverage ? model.coverage : [], maps: model.maps,
                    alerts: model.lookingBack == nil ? AlertOutline.outlines(model.weatherAlerts.map(\.alert)) : [])
             .ignoresSafeArea(edges: .top)
@@ -130,6 +139,17 @@ struct MapScreen: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .padding(.top, 58).padding(.trailing, 12)
             }
+            .overlay(alignment: .bottom) {
+                if model.noDetailedMap, model.measuring == nil, model.lookingBack == nil {
+                    VStack(spacing: 2) {
+                        Text("No detailed map here yet").font(.subheadline.weight(.medium))
+                        Link("Make one in your browser", destination: MapsScreen.maker).font(.subheadline).frame(minHeight: 36)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 8)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .padding(.bottom, 90)
+                }
+            }
             .overlay(alignment: .bottom) { if model.measuring != nil { MeasureBar(done: { stopMeasuring() }) } }
             .alert("Discard this drawing?", isPresented: Binding(get: { afterDiscarding != nil }, set: { if !$0 { afterDiscarding = nil } }),
                    presenting: afterDiscarding) { next in
@@ -153,6 +173,9 @@ struct MapScreen: View {
             }
             .sheet(isPresented: Binding(get: { !model.openAntennas.isEmpty }, set: { if !$0 { model.openAntennas = [] } })) {
                 AntennasHereScreen(ids: model.openAntennas).presentationDetents([.medium, .large])
+            }
+            .sheet(isPresented: Binding(get: { !model.openKnown.isEmpty }, set: { if !$0 { model.openKnown = [] } })) {
+                KnownHereScreen(here: model.openKnown).presentationDetents([.medium, .large])
             }
             .sheet(isPresented: Binding(get: { model.shownLayer != nil }, set: { if !$0 { model.shownLayer = nil } })) {
                 NavigationStack {
@@ -706,7 +729,7 @@ struct RadioScreen: View {
                     NavigationLink("Radio coverage") { CoverageScreen(show: showMap) }
                 }
                 Section("About") {
-                    Text("Decentral IA is not an emergency service and does not contact 911. In an emergency, call 911.")
+                    Text("Decentral IA is not an emergency service and does not contact 911 or anyone else. In an emergency, call 911 or your local emergency number.")
                     Text("Free software under the GNU GPL, version 3. Map data © OpenStreetMap contributors, under the Open Database License.")
                     Text("Meshtastic® is a registered trademark of Meshtastic LLC. This app is not affiliated with or endorsed by the Meshtastic project.")
                 }

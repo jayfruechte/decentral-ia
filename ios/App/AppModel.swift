@@ -39,7 +39,7 @@ final class AppModel {
     private(set) var identityUnreadable = false
 
     /// Where the map is looking, for "within so many miles of here".
-    @ObservationIgnored var mapCenter = Coordinate(latitude: 41.595, longitude: -93.63)
+    @ObservationIgnored var mapCenter = MapLibrary.start()
     /// Reports whose pins are on top of one another, to pick from.
     var stack: [Report] = []
     var filter = ReportFilter.load() { didSet { filter.save() } }
@@ -69,6 +69,19 @@ final class AppModel {
             if !showingAntennas { ringedAntenna = nil }
         }
     }
+    /// From the added maps, not from any radio here.
+    private var listedAntennas: [KnownAntenna] = []
+    var showingKnownAntennas = UserDefaults.standard.object(forKey: "showKnownAntennas") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showingKnownAntennas, forKey: "showKnownAntennas") }
+    }
+    /// What your own radio says about a radio beats any list.
+    var knownAntennas: [KnownAntenna] {
+        guard !listedAntennas.isEmpty else { return [] }
+        let heard = Set(antennas.all.map(\.id))
+        return heard.isEmpty ? listedAntennas : listedAntennas.filter { !heard.contains($0.id) }
+    }
+    /// The known antennas under one tap.
+    var openKnown: [KnownAntenna] = []
     /// The radios under one tap.
     var openAntennas: [UInt32] = []
     /// The one whose possible area is drawn on the map.
@@ -100,6 +113,7 @@ final class AppModel {
     private func loadMaps() {
         maps = library.all()
         places = UsefulPlaces([.bundled] + maps.map(library.places))
+        listedAntennas = KnownAntenna.merge(maps.map(library.known))
         var indexes = maps.compactMap { map in (try? library.streets(map)).map { (id: map.id, name: map.name, streets: $0) } }
         guard let home = maps.first(where: { $0.id == homeMap }), let i = indexes.firstIndex(where: { $0.id == home.id }) else {
             inbox?.use(home: .desMoines, streets: bundledStreets, others: indexes.map { ($0.name, $0.streets) })
@@ -107,6 +121,16 @@ final class AppModel {
         }
         let streets = indexes.remove(at: i).streets
         inbox?.use(home: home.home, streets: streets, others: (bundledStreets.map { [("Des Moines area", $0)] } ?? []) + indexes.map { ($0.name, $0.streets) })
+    }
+
+    /// Looking closely at a place that no map here covers.
+    private(set) var noDetailedMap = false
+
+    func mapMoved(to center: Coordinate, zoom: Double) {
+        mapCenter = center
+        let metro = (41.34...41.80).contains(center.latitude) && (-93.95 ... -93.35).contains(center.longitude)
+        let blank = zoom >= 8.5 && !metro && !maps.contains { $0.contains(center) }
+        if blank != noDetailedMap { noDetailedMap = blank }
     }
 
     /// Takes in a map file. Checking one takes a few seconds, so it's done in the background.

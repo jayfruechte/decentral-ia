@@ -54,6 +54,17 @@ struct MapLibrary {
         (try? Data(contentsOf: folder.appending(path: map.id).appending(path: "useful.json"))).flatMap { try? UsefulPlaces(json: $0) } ?? UsefulPlaces()
     }
 
+    /// Radios a public list showed there when the map was made.
+    func known(_ map: AddedMap) -> [KnownAntenna] {
+        (try? Data(contentsOf: folder.appending(path: map.id).appending(path: "antennas.json"))).flatMap { try? KnownAntenna.list(json: $0, on: map) } ?? []
+    }
+
+    /// Where the map starts: home.
+    static func start() -> Coordinate {
+        let home = UserDefaults.standard.string(forKey: "homeMap")
+        return home.flatMap { id in MapLibrary().all().first { $0.id == id } }?.middle ?? Coordinate(latitude: 41.595, longitude: -93.63)
+    }
+
     /// In the order of their names. One that can't be read is left out.
     func all() -> [AddedMap] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
@@ -109,6 +120,12 @@ struct MapLibrary {
                           && ($0.address ?? "").count <= 200 && ($0.phone ?? "").count <= 40 }) else { throw Problem.damaged }
             }
             try json.write(to: new.appending(path: name))
+        }
+
+        // Optional, but if it's there it has to be right.
+        if let row = try source.rows("SELECT CASE WHEN length(data) < \(Self.maxText) THEN data END FROM files WHERE name = 'antennas.json'", [], { $0.data(0) }).first {
+            guard let row, let json = Self.inflate(row.dropFirst(2), limit: Self.maxText), (try? KnownAntenna.list(json: json, on: map)) != nil else { throw Problem.damaged }
+            try json.write(to: new.appending(path: "antennas.json"))
         }
 
         let tiles = new.appending(path: map.file), copy = try Database(creating: tiles)

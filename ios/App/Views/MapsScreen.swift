@@ -8,6 +8,7 @@ extension UTType {
 /// The maps on this phone, and which town is home.
 struct MapsScreen: View {
     @Environment(AppModel.self) private var model
+    static let maker = URL(string: "https://jayfruechte.github.io/decentral-ia/maps/")!
     var show: () -> Void
     @State private var opening = false
     @State private var deleting: AddedMap?
@@ -33,7 +34,14 @@ struct MapsScreen: View {
                 Button("Open a map file", systemImage: "plus") { opening = true }.disabled(model.addingMap)
                 if model.addingMap { ProgressView("Checking the map…") }
             } footer: {
-                Text("Someone can AirDrop you a map of another county, or you can make one with the free tools in the project. Files end in .diamap.")
+                Text("Someone can also AirDrop you one. Files end in .diamap.")
+            }
+            Section {
+                Link(destination: Self.maker) { Label("Make a map of anywhere", systemImage: "globe") }
+            } header: {
+                Text("Somewhere else?")
+            } footer: {
+                Text("Opens the map maker in your browser, which needs the internet. Pick a box, download the file, then open it here. After that it works offline.")
             }
             if !model.maps.isEmpty {
                 Section {

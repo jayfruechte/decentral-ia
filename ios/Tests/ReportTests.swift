@@ -277,7 +277,9 @@ final class MapPackageTests: XCTestCase {
         XCTAssertEqual(nearest.map(\.miles), nearest.map(\.miles).sorted())
         func link(_ phone: String) -> String? { UsefulPlace(kind: .library, lat: 41, lon: -93, phone: phone).phoneLink?.absoluteString }
         XCTAssertEqual(link("+1 515-555-0100"), "tel:+15155550100")
-        XCTAssertEqual(link("(515) 555-0100"), "tel:+15155550100")
+        XCTAssertEqual(link("(515) 555-0100"), "tel:5155550100", "No country code, so none is guessed")
+        XCTAssertEqual(link("1 515 555 0100"), "tel:+15155550100")
+        XCTAssertEqual(link("+64 4 555 0100"), "tel:+6445550100")
         XCTAssertNil(link("911"))
     }
 
@@ -286,6 +288,8 @@ final class MapPackageTests: XCTestCase {
         XCTAssertFalse(style.contains("http"))
         XCTAssertFalse(style.contains("{tiles}"))
         XCTAssertFalse(style.contains("{fonts}"))
+        XCTAssertFalse(style.contains("{world}"))
+        XCTAssertTrue(style.contains("world.json"))
     }
 }
 

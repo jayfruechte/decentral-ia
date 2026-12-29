@@ -60,7 +60,9 @@ struct UsefulPlace: Decodable, Hashable, Identifiable {
     /// Digits only, so nothing else in the map data can end up in a link.
     var phoneLink: URL? {
         guard let digits = phone?.filter({ $0.isASCII && $0.isNumber }), (10...15).contains(digits.count) else { return nil }
-        return URL(string: "tel:+\(digits.count == 10 ? "1" : "")\(digits)")
+        // Without a country code it's a local number, and only a ten-digit one is sure to be complete.
+        if phone?.trimmingCharacters(in: .whitespaces).hasPrefix("+") == true { return URL(string: "tel:+\(digits)") }
+        return URL(string: digits.count == 11 && digits.hasPrefix("1") ? "tel:+\(digits)" : "tel:\(digits)")
     }
 }
 
