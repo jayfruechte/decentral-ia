@@ -258,7 +258,11 @@ export function Atlas({
   const [files, setFiles] = useState<(KnownFile | null)[]>([]);
   // The station answers every few seconds. Only a different set of radios matters here.
   const heard = antennas.map((a) => a.id).join();
-  const others = useMemo(() => known(files, antennas), [files, heard]);
+  const [world, setWorld] = useState<KnownFile | null>(null);
+  const others = useMemo(
+    () => known([...files, world], antennas),
+    [files, world, heard],
+  );
   const homeCenter = regions.find((r) => r.id === home)?.center ?? metro.center;
   const ref = useRef<HTMLDivElement>(null),
     click = useRef(onPoint);
@@ -685,6 +689,8 @@ export function Atlas({
           map={map}
           antennas={antennas}
           known={others}
+          world={world}
+          setWorld={setWorld}
           // Where they are now says nothing about an earlier moment.
           paused={placing || adding || !!path || past}
           connected={connection === "Connected" || connection === "Radio busy"}
