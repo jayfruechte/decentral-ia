@@ -2,7 +2,7 @@
 
 ## New
 - **Maps of anywhere.** Make one with the [map maker](https://jayfruechte.github.io/decentral-ia/maps/), then add it under **Maps**. Zoom out for a plain outline of the world.
-- **Known antennas** from a public node map, saved with each map you make. They show as purple rings, apart from the radios on your own mesh.
+- **Known antennas.** Choose **Antennas**, then **Get the public list**, to see Meshtastic radios around the world that meshmap.net lists. Maps you make can carry them too. They show as purple rings, apart from the radios on your own mesh.
 - **Group roles**, and a Docker version for a Linux server that stays on.
 
 ## Which file
