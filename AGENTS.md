@@ -39,6 +39,6 @@ The owner asked for sync on 2026-12-25. It follows [docs/message-format/sync.md]
 
 **Known antennas** come from [meshmap.net](https://meshmap.net). They aren't radios on this mesh, so keep them apart. Never commit a real list, and leave out trackers and hidden radios.
 
-**Betas:** push a tag such as `desktop-0.2.0-beta` to publish the desktop downloads. The iPhone goes to TestFlight from the owner's Mac.
+**Betas:** run the "Desktop beta" workflow on GitHub to publish the desktop downloads. The iPhone goes to TestFlight from the owner's Mac.
 
 Ask the owner before starting internet relays or sending SOS.
