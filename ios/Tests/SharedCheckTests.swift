@@ -112,7 +112,8 @@ final class SharedCheckTests: XCTestCase {
         try store.add(DIA1.Contact(publicKey: ann.publicKey.rawRepresentation, callsign: "Ann"))
         try store.add(DIA1.Contact(publicKey: gone.publicKey.rawRepresentation, callsign: "Gone"))
         try store.revoke(gone.publicKey.rawRepresentation)
-        XCTAssertEqual(try report().checks, ReportChecks(contacts: ["Ann"], unknown: 1))
+        XCTAssertEqual(try report().checks.contacts, ["Ann"])
+        XCTAssertEqual(try report().checks.unknown, 1)
     }
 
     func testOnlyOnTheSamePrivateChannel() throws {
@@ -151,7 +152,8 @@ final class SharedCheckTests: XCTestCase {
             let frame = try check(key)
             try store.save(try XCTUnwrap(SharedCheck(frame)), frame: frame, channel: "DSM", at: now.addingTimeInterval(Double(i)), keep: 5)
         }
-        XCTAssertEqual(try report().checks, ReportChecks(contacts: ["Ann"], unknown: 4))
+        XCTAssertEqual(try report().checks.contacts, ["Ann"])
+        XCTAssertEqual(try report().checks.unknown, 4)
     }
 
     // MARK: Sending

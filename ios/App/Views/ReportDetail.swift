@@ -50,6 +50,7 @@ struct ReportDetail: View {
                     SignatureStatus(report: item, signature: signature)
                 }
                 if let signer = report.signerLabel { LabeledContent("Signed by", value: signer) }
+                if let role = model.roleLabel(of: report) { Text(role).font(.callout) }
                 if let key = report.signerKey {
                     Text("Key \(DIA1.readable(key))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                 }

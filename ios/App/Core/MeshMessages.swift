@@ -236,15 +236,18 @@ struct RadioChannel: Identifiable, Equatable, Codable {
     var isEnabled = false
     /// True when the channel has its own full-length key. The published default key is sent as one byte.
     var isPrivate = false
+    /// Names a private channel's key without holding it. Nil in a list saved by an older version, until the radio connects.
+    var tag: Data?
 
     var id: Int { index }
     var title: String { name.isEmpty ? (isPrimary ? "Primary (default)" : "Channel \(index)") : name }
 
-    init(index: Int, name: String, isPrimary: Bool, isPrivate: Bool) {
+    init(index: Int, name: String, isPrimary: Bool, isPrivate: Bool, tag: Data? = nil) {
         self.index = index
         self.name = name
         self.isPrimary = isPrimary
         self.isPrivate = isPrivate
+        self.tag = tag
         isEnabled = true
     }
 
@@ -257,7 +260,10 @@ struct RadioChannel: Identifiable, Equatable, Codable {
                 guard let settings = value.data else { break }
                 var inner = ProtoReader(settings)
                 while let (field, value) = try inner.next() {
-                    if field == 2 { isPrivate = (value.data?.count ?? 0) >= 16 }
+                    if field == 2, let key = value.data {
+                        isPrivate = key.count >= 16
+                        tag = isPrivate ? MemberRole.tag(channelKey: key) : nil
+                    }
                     if field == 3 { name = value.string ?? "" }
                 }
             case 3:

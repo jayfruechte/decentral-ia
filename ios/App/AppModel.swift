@@ -453,6 +453,42 @@ final class AppModel {
         pump()
     }
 
+    // MARK: Group roles
+
+    /// The roles that count, by channel name. A name two channels share has none.
+    private(set) var groupRoles: [String: GroupRoles] = [:]
+    /// Who the owner chose for the current channel, even if that key has been revoked since.
+    private(set) var organizer: Data?
+    /// What the owner told the current channel, when they organize it.
+    private(set) var givenRoles: [Data: GivenRole] = [:]
+    var isOrganizer: Bool { organizer != nil && organizer == identity?.key.publicKey.rawRepresentation }
+
+    func chooseOrganizer(_ key: Data?) {
+        guard let tag = channel?.tag else { return }
+        perform("The organizer couldn't be saved") { try store?.setOrganizer(key, of: tag) }
+    }
+
+    /// Tells the group what a member does. Only when the person asks.
+    func give(_ rights: MemberRole.Rights, to member: Data) throws {
+        guard let identity, let outbox, let channel else { throw NoChannel() }
+        try outbox.give(rights, to: member, key: identity.key, channel: channel)
+        try refresh()
+        pump()
+    }
+
+    func roleLabel(of report: Report) -> String? {
+        report.category == .sos ? nil : groupRoles[report.channel]?.label(for: report.signerKey, .reports)
+    }
+    func roleLabel(of entry: FollowUp.Entry) -> String? { groupRoles[entry.channel]?.label(for: entry.signerKey, .followUps) }
+    func chosenCheckers(of report: Report) -> String? { groupRoles[report.channel]?.chosen(among: report.checks.others) }
+
+    private func loadRoles(_ store: Store) throws {
+        let tags = Dictionary(grouping: channels.filter(\.isPrivate), by: \.title).compactMapValues { $0.count == 1 ? $0[0].tag : nil }
+        groupRoles = try tags.compactMapValues { try store.groupRoles(of: $0) }
+        organizer = try channel?.tag.flatMap { try store.organizer(of: $0) }
+        givenRoles = if let tag = channel?.tag, let organizer, isOrganizer { try store.givenRoles(by: organizer, channel: tag) } else { [:] }
+    }
+
     func hasChannel(of report: Report) -> Bool { channels.contains { $0.title == report.channel } }
 
     // MARK: Radio coverage
@@ -881,6 +917,7 @@ final class AppModel {
         apart = try store.apart()
         suggest()
         contacts = try store.contacts()
+        try loadRoles(store)
         notes = try store.notes()
         relays = try store.relays()
         partialRelays = try store.partialRelays()

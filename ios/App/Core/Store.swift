@@ -356,6 +356,17 @@ final class Store {
                 try run("PRAGMA user_version = 14")
             }
         }
+        if version < 15 {
+            try transaction {
+                // Channels are named by their key here, so a new key starts again with no roles.
+                try run("""
+                    CREATE TABLE roles(channel BLOB, organizer BLOB, member BLOB, rights INTEGER, time INTEGER, heard_at REAL, frame BLOB, \
+                    PRIMARY KEY(channel, organizer, member))
+                    """)
+                try run("CREATE TABLE organizers(channel BLOB PRIMARY KEY, organizer BLOB)")
+                try run("PRAGMA user_version = 15")
+            }
+        }
     }
 
     deinit { sqlite3_close(db) }
@@ -885,12 +896,80 @@ final class Store {
                 if mine.contains(one.key) {
                     if !report.isOwn { report.checks.mine = .init(checked: one.checked, item: queue.last { $0.data == one.frame }) }
                 } else if one.checked, one.key != report.signerKey {
-                    if let name = one.callsign { report.checks.contacts.append(name) } else { report.checks.unknown += 1 }
+                    report.checks.others.append(.init(key: one.key, callsign: one.callsign))
                 }
             }
             return report
         }
     }
+
+    // MARK: Member roles
+
+    static let keptRoles = 200
+
+    /// Keeps the latest about each member, from contacts and the owner only. True if this one is news.
+    /// The caller has checked that it was heard on the channel it names.
+    @discardableResult
+    func save(_ role: MemberRole, frame: Data, at date: Date, keep: Int = keptRoles) throws -> Bool {
+        guard try myKeys().contains(role.organizer) || isContact(role.organizer), try !isRevoked(role.organizer) else { return false }
+        var rights = role.rights
+        if let last = try self.role(of: role.member, by: role.organizer, channel: role.channel) {
+            guard role.time >= last.time else { return false }
+            if role.time == last.time {
+                rights.formIntersection(last.rights)
+                guard rights != last.rights else { return false }
+            }
+        } else {
+            let known = try rows("SELECT COUNT(*) FROM roles WHERE channel = ? AND organizer = ?", [role.channel, role.organizer]) { $0.int(0) }
+            guard known.first ?? 0 < Int64(keep) else { return false }
+        }
+        try run("INSERT OR REPLACE INTO roles VALUES(?,?,?,?,?,?,?)",
+                [role.channel, role.organizer, role.member, Int64(rights.rawValue), Int64(role.time), date.timeIntervalSince1970, frame])
+        return true
+    }
+
+    func role(of member: Data, by organizer: Data, channel: Data) throws -> (rights: MemberRole.Rights, time: UInt32)? {
+        try rows("SELECT rights, time FROM roles WHERE channel = ? AND organizer = ? AND member = ?", [channel, organizer, member]) {
+            (MemberRole.Rights(rawValue: UInt8(truncatingIfNeeded: $0.int(0))), UInt32(truncatingIfNeeded: $0.int(1)))
+        }.first
+    }
+
+    func forgetRole(of member: Data, by organizer: Data, channel: Data) throws {
+        try run("DELETE FROM roles WHERE channel = ? AND organizer = ? AND member = ?", [channel, organizer, member])
+    }
+
+    /// Who the owner chose for a channel, even if that key has been revoked since.
+    func organizer(of channel: Data) throws -> Data? {
+        try rows("SELECT organizer FROM organizers WHERE channel = ?", [channel]) { $0.data(0) }.first ?? nil
+    }
+
+    func setOrganizer(_ key: Data?, of channel: Data) throws {
+        guard let key else { return try run("DELETE FROM organizers WHERE channel = ?", [channel]) }
+        try run("INSERT OR REPLACE INTO organizers VALUES(?,?)", [channel, key])
+    }
+
+    /// The roles that count on a channel now. Nil without an organizer, or once their key is revoked.
+    func groupRoles(of channel: Data) throws -> GroupRoles? {
+        guard let organizer = try organizer(of: channel), try !isRevoked(organizer) else { return nil }
+        let name = try myKeys().contains(organizer) ? nil : contacts().first { $0.publicKey == organizer }?.callsign
+        let members = try rows("""
+            SELECT r.member, r.rights FROM roles r LEFT JOIN contacts c ON c.public_key = r.member \
+            WHERE r.channel = ? AND r.organizer = ? AND r.rights != 0 AND COALESCE(c.revoked, 0) = 0
+            """, [channel, organizer]) { ($0.data(0) ?? Data(), MemberRole.Rights(rawValue: UInt8(truncatingIfNeeded: $0.int(1)))) }
+        return GroupRoles(organizer: organizer, organizerName: name, members: Dictionary(members) { $1 })
+    }
+
+    /// What the owner told a channel about each member, and how sending it went.
+    func givenRoles(by organizer: Data, channel: Data) throws -> [Data: GivenRole] {
+        let queue = try outgoing().filter { $0.kind == .role }
+        let given = try rows("SELECT member, rights, frame FROM roles WHERE channel = ? AND organizer = ?", [channel, organizer]) { row in
+            let frame = row.data(2)
+            return (row.data(0) ?? Data(), GivenRole(rights: .init(rawValue: UInt8(truncatingIfNeeded: row.int(1))), item: queue.last { $0.data == frame }))
+        }
+        return Dictionary(given) { $1 }
+    }
+
+    func isContact(_ key: Data) throws -> Bool { try contacts().contains { $0.publicKey == key && !$0.revoked } }
 
     // MARK: Signatures and contacts
 
@@ -1144,7 +1223,7 @@ final class Store {
         try transaction {
             try run("INSERT INTO contacts VALUES(?,?,1) ON CONFLICT(public_key) DO UPDATE SET revoked = 1", [publicKey, callsign])
             let queue = try outgoing()
-            for var check in queue where check.kind == .check && check.signingKey == publicKey {
+            for var check in queue where (check.kind == .check || check.kind == .role) && check.signingKey == publicKey {
                 switch check.state {
                 case .waiting, .failed: try drop(check)
                 case .uncertain:

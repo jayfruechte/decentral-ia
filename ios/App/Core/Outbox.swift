@@ -2,8 +2,8 @@ import CryptoKit
 import Foundation
 
 /// In the order they go out. A companion is the signature that follows a report or follow-up.
-/// A check tells the group you checked a report. A relay is part of someone's Bitcoin transaction, which waits for everything else.
-enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp, check, relay }
+/// A check tells the group you checked a report. A role tells it what a member does. A relay is part of someone's Bitcoin transaction, which waits for everything else.
+enum OutgoingKind: String, CaseIterable { case report, companion, chat, followUp, check, role, relay }
 
 /// What we know about a message on its way out. None of these says anyone received it.
 enum OutgoingState: String {
@@ -41,8 +41,8 @@ struct Outgoing: Identifiable, Equatable {
     /// A companion's bytes. Text messages have none.
     var data: Data?
 
-    /// The key that made a companion or a shared check.
-    var signingKey: Data? { data.flatMap { DIA1.check($0)?.publicKey ?? SharedCheck($0)?.publicKey } }
+    /// The key that made a companion, a shared check or a role.
+    var signingKey: Data? { data.flatMap { DIA1.check($0)?.publicKey ?? SharedCheck($0)?.publicKey ?? MemberRole($0)?.organizer } }
 
     /// Too old to send without asking again.
     func isStale(at now: Date) -> Bool { state != .sent && state != .sending && state != .dismissed && now.timeIntervalSince(approvedAt) > Outbox.staleAfter }
@@ -139,6 +139,32 @@ final class Outbox {
         }
     }
 
+    /// Tells the group what a member does, or with no rights takes that back. Asking again sends it again.
+    func give(_ rights: MemberRole.Rights, to member: Data, key: Curve25519.Signing.PrivateKey, channel: RadioChannel, now: Date = Date()) throws {
+        guard channel.isPrivate, let tag = channel.tag else { throw NeedsPrivateChannel() }
+        let mine = key.publicKey.rawRepresentation
+        guard try store.organizer(of: tag) == mine, member != mine, try !store.isRevoked(mine), try store.isContact(member) else { throw CannotShare() }
+        try store.transaction {
+            let last = try store.role(of: member, by: mine, channel: tag)
+            guard !rights.isEmpty || last != nil else { throw CannotShare() }
+            let earlier = try store.outgoing().filter { item in
+                item.kind == .role && item.data.flatMap(MemberRole.init).map { $0.member == member && $0.organizer == mine && $0.channel == tag } == true
+            }
+            let unsent = earlier.filter { $0.state == .waiting || $0.state == .failed }
+            for item in unsent { try store.drop(item) }
+            // Nobody was told, so there's nothing to take back. Without any record, another device may have told them.
+            if rights.isEmpty, !earlier.isEmpty, earlier.count == unsent.count {
+                return try store.forgetRole(of: member, by: mine, channel: tag)
+            }
+            let time = max(UInt32(clamping: Int(now.timeIntervalSince1970)), last.map { $0.time &+ 1 } ?? 1)
+            let frame = try MemberRole.frame(rights, for: member, channel: tag, time: time, key: key)
+            guard let role = MemberRole(frame) else { throw CannotShare() }
+            try store.save(role, frame: frame, at: now)
+            try store.addOutgoing(kind: .role, channel: channel.title, publicOK: false, packet: .random(in: 1...UInt32.max),
+                                  text: "", at: now, data: frame)
+        }
+    }
+
     /// Anything that was mid-handover when the app stopped may or may not have gone.
     func recover() throws {
         for var item in try store.outgoing() where item.state == .sending {
@@ -154,6 +180,7 @@ final class Outbox {
             return "The radio has no channel named \(item.channel)"
         }
         if !channel.isPrivate && !item.publicOK { return "\(item.channel) is now public" }
+        if item.kind == .role, item.data.flatMap(MemberRole.init)?.channel != channel.tag { return "\(item.channel) has a new key" }
         return nil
     }
 

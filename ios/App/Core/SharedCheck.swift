@@ -63,10 +63,17 @@ extension Report {
 
 /// What others say about having checked a report, and what this phone's owner told them.
 struct ReportChecks: Equatable {
+    struct Checker: Equatable {
+        var key: Data
+        /// Nil when it isn't a contact.
+        var callsign: String?
+    }
+
+    var others: [Checker] = []
     /// Contacts, by callsign.
-    var contacts: [String] = []
+    var contacts: [String] { others.compactMap(\.callsign) }
     /// Keys nobody here knows. One person can have any number.
-    var unknown = 0
+    var unknown: Int { others.filter { $0.callsign == nil }.count }
     var mine: Mine?
 
     struct Mine: Equatable {

@@ -691,6 +691,7 @@ struct RadioScreen: View {
                 }
                 Section {
                     NavigationLink("Signing and contacts") { ContactsScreen() }
+                    NavigationLink("Group roles") { RolesScreen() }
                     NavigationLink("Your categories") { CategoriesScreen() }
                     NavigationLink("“HERE” reports") { LimitsScreen() }
                     NavigationLink("Share and catch up") { CatchUpScreen() }
