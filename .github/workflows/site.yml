@@ -29,8 +29,10 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           path: site/dist
+  # Off until Pages is turned on for this repository (Settings, Pages, Source: GitHub Actions) and the
+  # variable PUBLISH_SITE is set to yes. Until then the built site is copied by hand: see site/README.md.
   publish:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && vars.PUBLISH_SITE == 'yes'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
