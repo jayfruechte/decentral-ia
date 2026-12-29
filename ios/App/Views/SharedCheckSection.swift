@@ -17,6 +17,7 @@ struct SharedCheckSection: View {
                     if checks.unknown > 0 {
                         LabeledContent("Keys you don't know", value: "\(checks.unknown)")
                     }
+                    if let chosen = model.chosenCheckers(of: report) { Text(chosen).font(.callout) }
                     if let mine { status(mine, at: context.date) }
                     buttons(mine, at: context.date)
                     if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }

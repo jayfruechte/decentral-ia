@@ -12,7 +12,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.
 
 ## Structure
-- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 13), `FollowUp` (news about a report already sent), `ReportsFile` (reports handed over as a file), `BitcoinRelay` (signed transactions passing through), `Grouping` (suggests reports that may be one incident), `ReportFilter` (what the map shows, and `Lifetimes` for how long).
+- `App/Core/`: no UI or Bluetooth, unit-tested. `Protobuf` + `MeshMessages` (radio bytes), `ReportParser` (report or chat?), `DIA1` (signed reports and contact codes; `../docs/message-format/DIA1.md`), `Compose` (text to send, 165-byte limit), `Outbox` (queue rules: rate, stale, public channels), `StreetIndex` (corners), `Inbox` (rules for saving and placing), `Store` (SQLite, schema in `user_version` steps, now 15), `FollowUp` (news about a report already sent), `ReportsFile` (reports handed over as a file), `BitcoinRelay` (signed transactions passing through), `Grouping` (suggests reports that may be one incident), `ReportFilter` (what the map shows, and `Lifetimes` for how long).
 - `App/Radio/`: `RadioLink` protocol, `BluetoothRadio`, `NetworkRadio` (Wi-Fi radios and the test mesh; only while the app is open), `DemoRadio` (Debug only; `Sample` also builds test packets).
 - `App/Views/`: SwiftUI, and MapLibre in `OfflineMap`.
 - `App/Resources/Map/`: copied into the app as a folder. `MapPackage.style()` fills in file paths at launch.
@@ -40,6 +40,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Bitcoin: carry transactions a wallet already signed, on private channels, after everything else. No keys, seeds, signing or submitting, ever. Say nothing is paid until someone submits it.
 - Source counts are keys and radios, each counted once. Never call them people or confirmations.
 - Shared checks: telling the group you checked a report is a separate tap, never automatic, and can be taken back. It changes nothing on anyone else's map and isn't a source. Not for distress messages, weather alerts or your own reports.
+- Group roles are labels an organizer signs, shown only to people who chose that organizer. They never lock, hide, verify or warn, and nothing says "not allowed": anyone can send unsigned or make a new key. Not on distress messages. A new channel key ends them all.
 - No TAK integration.
 - The desktop app is in `desktop/`. The apps meet at two points: Meshtastic's own protocol, and `../docs/message-format/examples.json`, which both should pass. Keep iPhone and desktop changes in separate pull requests.
 - Before a public release: check GPL-3.0 against App Store terms.

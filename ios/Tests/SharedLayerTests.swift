@@ -111,7 +111,7 @@ final class SharedLayerTests: XCTestCase {
         try Store(url: url).save(MapNote(place: Coordinate(latitude: 41.6, longitude: -93.6), text: "Mine"))
         var db: OpaquePointer?
         XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
-        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE layers; DROP TABLE my_layers; PRAGMA user_version = 13", nil, nil, nil), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, "DROP TABLE layers; DROP TABLE my_layers; DROP TABLE roles; DROP TABLE organizers; PRAGMA user_version = 13", nil, nil, nil), SQLITE_OK)
         sqlite3_close(db)
         let store = try Store(url: url)
         XCTAssertEqual(try store.notes().map(\.text), ["Mine"])

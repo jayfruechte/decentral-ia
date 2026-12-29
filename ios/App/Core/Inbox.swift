@@ -42,6 +42,9 @@ final class Inbox {
             if let check = SharedCheck(packet.payload) {
                 return try channel.isPrivate && store.save(check, frame: packet.payload, channel: channel.title, at: heardAt)
             }
+            if let role = MemberRole(packet.payload) {
+                return try channel.isPrivate && role.channel == channel.tag && store.save(role, frame: packet.payload, at: heardAt)
+            }
             guard DIA1.check(packet.payload) != nil else { return false }
             try store.save(proof: packet.payload, from: packet.from, channel: channel.title)
             return try store.matchProofs(from: packet.from, channel: channel.title)
