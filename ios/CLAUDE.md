@@ -6,7 +6,7 @@ Decentral IA (iPhone): reports from Meshtastic radios on an offline Des Moines m
 - Run these from `ios/`. The map tools, test mesh and message format are at the top of the repository.
 - XcodeGen: `xcodegen generate`. Re-run after adding or removing files, and commit the `.xcodeproj`.
 - Build/test: `xcodebuild -project DecentralIA.xcodeproj -scheme DecentralIA -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath <scratch>/dd test`.
-- Debug launch args: `-demo YES` (scripted radio with its own database), `-demoReset YES` (clear it first), `-tab reports|radio`.
+- Debug launch args: `-demo YES` (scripted radio with its own database), `-demoReset YES` (clear it first), `-tab reports|radio`, `-demoSearch none|inUse` (what a search finds, after Forget this radio).
 - Map: `../tools/map/fetch.sh` downloads OpenStreetMap data (slow public server; keep it to two requests at a time), `../tools/map/build.py` makes the package in about 4 seconds.
 - Bluetooth only works on a real iPhone. Without radios, run `../tools/testmesh/testmesh.py` and launch with `-wifi 127.0.0.1` (Debug) or connect on the Radio tab.
 - Raise `CURRENT_PROJECT_VERSION` before every TestFlight upload.

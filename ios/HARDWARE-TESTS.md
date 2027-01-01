@@ -4,6 +4,8 @@ Nothing here has been done. The simulator and test mesh can't stand in for it. U
 
 ## One radio and one iPhone
 - [ ] Pair over Bluetooth; reconnect after walking out of range, after a radio restart, and with the phone locked.
+- [ ] With the radio connected in the Meshtastic app, search here. It's listed as "In use". Swipe Meshtastic closed: the label changes within a few seconds, and it connects.
+- [ ] Search with the radio off. After 15 seconds the app says what to check. Turn the radio on: it appears without searching again.
 - [ ] Relaunch behavior after iOS ends the app, and after you swipe it away.
 - [ ] Wi-Fi radio: connect, background the app, come back.
 - [ ] Send a report, chat and a signed report. Note whether the radio answers each with `QueueStatus`, and what `res`, `free` and `maxlen` say.
