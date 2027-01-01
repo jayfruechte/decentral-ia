@@ -88,7 +88,14 @@ final class DemoRadio: RadioLink {
         }
     }
 
-    func scan() { onFound?([FoundRadio(id: UUID(), name: name, strength: -50)]) }
+    /// -demoSearch none finds nothing, and inUse finds a radio another app is holding.
+    func scan() {
+        switch UserDefaults.standard.string(forKey: "demoSearch") {
+        case "none": onFound?([])
+        case "inUse": onFound?([FoundRadio(id: UUID(), name: name, strength: nil, inUse: true)])
+        default: onFound?([FoundRadio(id: UUID(), name: name, strength: -50)])
+        }
+    }
     func stopScan() {}
     func connect(_ id: UUID) { start() }
     func forget() { onState?(.idle) }

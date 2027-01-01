@@ -24,7 +24,9 @@ final class BluetoothRadio: NSObject, RadioLink {
     private var radio: CBPeripheral?
     private var toRadio: CBCharacteristic?
     private var fromRadio: CBCharacteristic?
-    private var found: [UUID: (peripheral: CBPeripheral, info: FoundRadio)] = [:]
+    private var found: [UUID: CBPeripheral] = [:]
+    private var search = RadioSearch()
+    private var connectedCheck: Timer?
     private var wantsScan = false
     private var reading = false
     private var moreWaiting = false
@@ -52,17 +54,34 @@ final class BluetoothRadio: NSObject, RadioLink {
         start()
         guard central?.state == .poweredOn else { return }
         found = [:]
+        search = RadioSearch()
         onFound?([])
         central?.scanForPeripherals(withServices: [ID.service])
+        findConnected()
+        // Another app can take or let go of a radio during the search.
+        connectedCheck?.invalidate()
+        connectedCheck = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.findConnected() }
+    }
+
+    /// Radios this iPhone is already connected to, in any app. Scanning alone doesn't find them.
+    private func findConnected() {
+        guard let central, central.state == .poweredOn else { return }
+        let connected = central.retrieveConnectedPeripherals(withServices: [ID.service])
+        for peripheral in connected { found[peripheral.identifier] = peripheral }
+        let before = search
+        search.connected(Dictionary(connected.map { ($0.identifier, $0.name ?? "Unnamed radio") }, uniquingKeysWith: { first, _ in first }))
+        if search != before { onFound?(search.list) }
     }
 
     func stopScan() {
         wantsScan = false
+        connectedCheck?.invalidate()
+        connectedCheck = nil
         if central?.state == .poweredOn { central?.stopScan() }
     }
 
     func connect(_ id: UUID) {
-        guard let next = found[id]?.peripheral else { return }
+        guard let next = found[id] else { return }
         stopScan()
         if let radio, radio !== next { central?.cancelPeripheralConnection(radio) }
         savedID = id
@@ -153,8 +172,9 @@ extension BluetoothRadio: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi: NSNumber) {
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? "Unnamed radio"
-        found[peripheral.identifier] = (peripheral, FoundRadio(id: peripheral.identifier, name: name, strength: rssi.intValue))
-        onFound?(found.values.map(\.info).sorted { $0.name < $1.name })
+        found[peripheral.identifier] = peripheral
+        search.heard(peripheral.identifier, name: name, strength: rssi.intValue)
+        onFound?(search.list)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {

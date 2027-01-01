@@ -681,6 +681,8 @@ struct RadioScreen: View {
     var showMap: () -> Void
     @Environment(AppModel.self) private var model
     @State private var searching = false
+    /// The search has gone on long enough that it's worth saying what to check.
+    @State private var searchedAWhile = false
     @State private var searchingWiFi = false
     @State private var address = ""
 
@@ -707,12 +709,20 @@ struct RadioScreen: View {
                                 searching = false
                                 model.connect(radio)
                             } label: {
-                                LabeledContent(radio.name, value: radio.strength > -70 ? "Strong" : "Weak")
+                                LabeledContent(radio.name, value: Self.status(radio))
                             }
+                        }
+                        if searching, searchedAWhile, model.found.isEmpty {
+                            Text("No radio found yet. Still looking. Check that it's on, close by and running Meshtastic, with its Bluetooth on. If another phone or computer is connected to it, disconnect it there.")
+                                .font(.callout).foregroundStyle(.secondary)
                         }
                     }
                     Section {} footer: {
-                        Text("Works with Meshtastic radios. Close the Meshtastic app first: a radio connects to one app at a time.")
+                        if model.found.contains(where: \.inUse) {
+                            Text("“In use” means this iPhone is already connected to that radio, usually through the Meshtastic app. Swipe that app closed before you connect here, or both apps can miss messages.")
+                        } else {
+                            Text("Works with Meshtastic radios. Close the Meshtastic app first: a radio connects to one app at a time.")
+                        }
                     }
                     wiFiSection
                 }
@@ -736,6 +746,11 @@ struct RadioScreen: View {
                 .font(.footnote).foregroundStyle(.secondary)
             }
             .navigationTitle("Radio")
+            .task(id: searching) {
+                searchedAWhile = false
+                guard searching, (try? await Task.sleep(for: .seconds(15))) != nil else { return }
+                searchedAWhile = true
+            }
             .onDisappear {
                 searching = false
                 searchingWiFi = false
@@ -743,6 +758,12 @@ struct RadioScreen: View {
             }
             .onChange(of: model.link) { _, state in if case .off = state { searching = false } }
         }
+    }
+
+    private static func status(_ radio: FoundRadio) -> String {
+        if radio.inUse { return "In use" }
+        guard let strength = radio.strength else { return "" }
+        return strength > -70 ? "Strong" : "Weak"
     }
 
     private var wiFiSection: some View {
